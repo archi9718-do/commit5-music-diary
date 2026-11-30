@@ -54,12 +54,13 @@ TARGETS: dict[str, tuple[tuple[float, float, str], ...]] = {
 SIDE_TARGETS: dict[str, tuple[tuple[float, float, str], ...]] = {
     **{default: TARGETS[emotion] for emotion, (default, _) in SIDES.items()},
     "머무름": ((0.20, 0.30, "맞추기"), (0.22, 0.25, "곁에 머물기"), (0.28, 0.22, "잔잔하게 마무리")),
-    "발산": ((0.25, 0.85, "맞추기"), (0.22, 0.88, "쏟아내기"), (0.30, 0.80, "끝까지 쏟아내기")),
+    # DEAM에 밝기 < 0.45·에너지 ≥ 0.8인 곡이 1곡뿐이라 목표를 데이터 안(에너지 상위 약 4%)으로 낮춤 (11/27)
+    "발산": ((0.30, 0.70, "맞추기"), (0.28, 0.74, "쏟아내기"), (0.30, 0.78, "끝까지 쏟아내기")),
     "증폭": ((0.80, 0.70, "맞추기"), (0.83, 0.80, "더 신나게"), (0.85, 0.88, "끌어올리기")),
     "전환": ((0.50, 0.40, "맞추기"), (0.65, 0.55, "조금 밝게"), (0.78, 0.65, "활기차게")),
 }
 # 밝기·에너지가 정해진 방향으로만 이어져야 하는 쪽 (_can_follow)
-ORDERED_SIDES = {"위로", "진정"}
+ORDERED_SIDES = {"위로", "진정", "발산"}
 
 
 def load_song_scores(csv_path: Path) -> list[ScoredSong]:
@@ -144,6 +145,9 @@ def recommend_three(
     if candidates is None:
         candidates = load_recommendation_candidates()
 
+    # 발산은 서로 다른 에너지 값이 3개 미만일 때만 동률을 허용합니다.
+    allow_energy_ties = side == "발산" and len({song.arousal for song in candidates}) < 3
+
     def rank(song: ScoredSong, stage: int) -> tuple[bool, float, str]:
         target_v, target_a, _ = SIDE_TARGETS[side][stage]
         return (
@@ -157,7 +161,10 @@ def recommend_three(
         eligible = (
             song for song in candidates
             if song not in selected
-            and (not selected or _can_follow(side, selected[-1], song, stage))
+            and (
+                not selected
+                or _can_follow(side, selected[-1], song, stage, allow_energy_ties=allow_energy_ties)
+            )
         )
         best = min(eligible, key=lambda song: rank(song, stage), default=None)
         if best is None:
@@ -175,14 +182,20 @@ def recommend_three(
                 tuple(rank(song, stage) for stage, song in enumerate(path, start)),
             )
 
-        # 위로·진정은 밝기 또는 에너지가 계속 변하므로 같은 곡이 다시 나올 수 없습니다.
+        # 밝기·에너지 또는 동률일 때 곡 ID가 한 방향으로만 변하므로 곡은 중복되지 않습니다.
         # 마지막부터 각 후보가 이어 갈 수 있는 최선의 조합을 찾아 모든 유효한 첫 곡을 비교합니다.
         tails: list[tuple[ScoredSong, ...]] = [(song,) for song in candidates]
         for stage in (1, 0):
             tails.sort(key=lambda tail: path_rank(tail, stage + 1))
             paths = []
             for song in candidates:
-                tail = next((tail for tail in tails if _can_follow(side, song, tail[0], stage + 1)), None)
+                tail = next(
+                    (
+                        tail for tail in tails
+                        if _can_follow(side, song, tail[0], stage + 1, allow_energy_ties=allow_energy_ties)
+                    ),
+                    None,
+                )
                 if tail is not None:
                     paths.append((song, *tail))
             tails = paths
@@ -197,9 +210,15 @@ def recommend_three(
     ]
 
 
-def _can_follow(side: str, previous: ScoredSong, song: ScoredSong, stage: int) -> bool:
+def _can_follow(
+    side: str, previous: ScoredSong, song: ScoredSong, stage: int, *, allow_energy_ties: bool = False
+) -> bool:
     if side == "위로":
         return song.valence > previous.valence
     if side == "진정":
         return song.arousal < previous.arousal and (stage == 1 or song.valence > previous.valence)
+    if side == "발산":
+        if allow_energy_ties:
+            return (song.arousal, song.song_id) > (previous.arousal, previous.song_id)
+        return song.arousal > previous.arousal
     return True

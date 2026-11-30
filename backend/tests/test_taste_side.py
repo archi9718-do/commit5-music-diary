@@ -62,6 +62,30 @@ def test_taste_side_changes_songs_and_is_stored(client):
     assert stored_side(rid) == "머무름"
 
 
+@pytest.mark.parametrize("last_energy", [0.70, 0.78])
+def test_burst_returns_three_distinct_songs_when_energies_tie(client, monkeypatch, tmp_path, last_energy):
+    scores = tmp_path / "tied_burst_scores.csv"
+    scores.write_text(
+        "song_id,dataset,valence,arousal\n"
+        "deam_1,DEAM,0.23,0.70\n"
+        "deam_2,DEAM,0.24,0.70\n"
+        f"deam_3,DEAM,0.30,{last_energy}\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(scores))
+    rid = new_record(client)
+
+    response = recommend(client, rid, confirmed_emotion="예민함", taste_side="발산")
+
+    assert response.status_code == 200
+    songs = response.json()["songs"]
+    assert {song["song_id"] for song in songs} == {"deam_1", "deam_2", "deam_3"}
+    assert [song["energy"] for song in songs] == [0.70, 0.70, last_energy]
+    assert steps(response) == ["맞추기", "쏟아내기", "끝까지 쏟아내기"]
+    assert stored_side(rid) == "발산"
+    assert song_rows(rid) == 3
+
+
 def test_default_side_is_stored_not_null(client):
     rid = new_record(client)
     assert recommend(client, rid, taste_side="위로").status_code == 200
