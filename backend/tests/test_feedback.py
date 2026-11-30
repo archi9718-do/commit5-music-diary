@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Barrier, BrokenBarrierError, local
 
 import pytest
+from conftest import signed_in_client
 from fastapi.testclient import TestClient
 
 from app import main
@@ -48,7 +49,7 @@ def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
                 pass
         return row
 
-    with TestClient(main.app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+    with signed_in_client(main.app) as client, ThreadPoolExecutor(max_workers=2) as pool:
         record_id = make_record_with_songs(client)
         monkeypatch.setattr(main, "_feedback_row", delayed_first_read)
         like = pool.submit(feedback, client, record_id, 1, is_liked=True)
@@ -59,7 +60,7 @@ def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
 
 
 def test_like_skip_complete_and_engrave_only_liked_songs():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
 
         # 1번 곡: 좋아요 / 2번 곡: 끝까지 들음 / 3번 곡: 건너뜀
@@ -90,7 +91,7 @@ def test_like_skip_complete_and_engrave_only_liked_songs():
 
 
 def test_engrave_selection_and_record_only():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         for order in (1, 2):
             assert feedback(client, record_id, order, is_liked=True).status_code == 200
@@ -107,7 +108,7 @@ def test_engrave_selection_and_record_only():
 
 
 def test_feedback_errors():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         assert feedback(client, 9999, 1, is_liked=True).status_code == 404
         assert feedback(client, record_id, 4, is_liked=True).status_code == 422  # 순서는 1~3
@@ -131,7 +132,7 @@ def test_feedback_errors():
 
 
 def test_same_day_record_is_overwritten_but_question_state_is_kept():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         assert feedback(client, record_id, 1, is_liked=True).status_code == 200
 
@@ -163,7 +164,7 @@ def test_same_day_record_is_overwritten_but_question_state_is_kept():
 
 
 def test_recommended_songs_are_registered_in_tb_song():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client, emotion="예민함")
         con = connect()
         rows = con.execute(
@@ -179,7 +180,7 @@ def test_db_rejects_liked_and_skipped_together():
     """API를 거치지 않고 DB에 직접 넣어도 좋아요+건너뛰기는 막힙니다(CHECK 제약)."""
     import sqlite3
 
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         con = connect()
         with pytest.raises(sqlite3.IntegrityError), con:

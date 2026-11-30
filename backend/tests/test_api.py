@@ -7,7 +7,7 @@ TEST_DIR = tempfile.TemporaryDirectory()
 os.environ["MOODWAVE_DB_PATH"] = str(Path(TEST_DIR.name) / "test.db")
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_in_client
 
 from app.db import connect
 from app.main import app
@@ -22,7 +22,7 @@ def setup_recommendation_fixture(monkeypatch):
 
 
 def test_record_emotion_recommendation_lp():
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         health = client.get("/health")
         assert health.status_code == 200
 
@@ -57,7 +57,7 @@ def test_record_emotion_recommendation_lp():
 
 
 def test_missing_record_and_bad_probabilities():
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         assert client.post(
             "/api/recommendations",
             json={"record_id": 9999999, "confirmed_emotion": "무난함"},
@@ -81,7 +81,7 @@ def test_recommendations_use_only_same_users_previous_week(
     monkeypatch, tmp_path, days_ago, same_user, exclude_recent,
 ):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "recommendation_history.db"))
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         prior_id = client.post("/api/records", json={"text": "이전 기록"}).json()["record_id"]
         first = client.post(
             "/api/recommendations", json={"record_id": prior_id, "confirmed_emotion": "좋음"},

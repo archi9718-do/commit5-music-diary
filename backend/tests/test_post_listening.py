@@ -3,6 +3,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
+from conftest import signed_in_client
 from fastapi.testclient import TestClient
 
 from app import db, main
@@ -15,7 +16,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "post_listening.db"))
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
     monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
-    with TestClient(main.app) as test_client:
+    with signed_in_client(main.app) as test_client:
         yield test_client
 
 
@@ -80,7 +81,7 @@ def test_question_and_answer_are_idempotent_and_preserved(client, monkeypatch, a
     assert client.patch(f"{path}/mood-after", json={"mood_after": "그대로예요"}).status_code == 409
     assert client.get(f"{path}/lp").json()["mood_after"] == answer
     assert create_flow(client, "무난함", 0)[0] == record_id
-    with TestClient(main.app) as restarted:
+    with TestClient(main.app, headers=dict(client.headers)) as restarted:
         assert restarted.get(f"{path}/post-listening").json()["mood_after"] == answer
     monkeypatch.setattr(db, "today_kst", lambda: "2026-11-24")
     new_id, new_path = create_flow(client, "가라앉음", 2)

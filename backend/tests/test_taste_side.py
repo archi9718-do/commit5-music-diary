@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_in_client
 
 from app import db, main
 
@@ -19,7 +19,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "taste.db"))
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
     monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
-    with TestClient(main.app) as test_client:
+    with signed_in_client(main.app) as test_client:
         yield test_client
 
 

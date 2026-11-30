@@ -7,7 +7,7 @@
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_in_client
 
 from app import main
 from app.db import connect
@@ -56,7 +56,7 @@ def count_records():
 def test_analyze_then_recommend_then_lp(monkeypatch):
     """글 → 감정(자동) → 사용자 확인 감정으로 3곡 → 판 조회까지 한 번에 확인."""
     monkeypatch.setattr(main, "emotion_service", FakeEmotionService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         res = client.post("/api/records/analyze", json={"text": "오늘 좀 지쳤어"})
         assert res.status_code == 201
         body = res.json()
@@ -82,7 +82,7 @@ def test_analyze_then_recommend_then_lp(monkeypatch):
 
 def test_empty_text_returns_422_and_saves_nothing(monkeypatch):
     monkeypatch.setattr(main, "emotion_service", FakeEmotionService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         before = count_records()
         res = client.post("/api/records/analyze", json={"text": "   "})
         assert res.status_code == 422
@@ -93,7 +93,7 @@ def test_model_missing_returns_503_but_other_api_work(monkeypatch):
     """모델 폴더가 없는 컴퓨터: 서버는 켜지고, 분석 경로만 503."""
     monkeypatch.setattr(main, "emotion_service",
                         FakeEmotionService(warm_up_error=FileNotFoundError("모델 폴더 없음")))
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert client.get("/health").status_code == 200
         before = count_records()
         assert client.post("/api/records/analyze", json={"text": "테스트"}).status_code == 503
@@ -104,7 +104,7 @@ def test_model_missing_returns_503_but_other_api_work(monkeypatch):
 def test_package_missing_returns_503(monkeypatch):
     """torch·AI 패키지가 아예 없는 컴퓨터."""
     monkeypatch.setattr(main, "emotion_service", None)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert client.post("/api/records/analyze", json={"text": "테스트"}).status_code == 503
 
 
@@ -112,7 +112,7 @@ def test_package_missing_returns_503(monkeypatch):
 def test_empty_text_returns_422_even_without_model(monkeypatch, text):
     """모델·패키지가 없어도 빈 글은 503이 아니라 422 (입력 검사가 먼저)."""
     monkeypatch.setattr(main, "emotion_service", None)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         before = count_records()
         assert client.post("/api/records/analyze", json={"text": text}).status_code == 422
         assert count_records() == before
@@ -121,7 +121,7 @@ def test_empty_text_returns_422_even_without_model(monkeypatch, text):
 def test_too_long_text_returns_422_even_without_model(monkeypatch):
     """2,000자 초과도 모델 상태와 상관없이 422."""
     monkeypatch.setattr(main, "emotion_service", None)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert client.post("/api/records/analyze", json={"text": "가" * 2001}).status_code == 422
 
 
@@ -130,7 +130,7 @@ def test_analyze_error_returns_503_and_saves_nothing(monkeypatch, caplog, error_
     """모델 실행 중 오류: 아무것도 저장하지 않음."""
     monkeypatch.setattr(main, "emotion_service",
                         FakeEmotionService(analyze_error=error_type("private model detail")))
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         before = count_records()
         response = client.post("/api/records/analyze", json={"text": "테스트"})
         assert response.status_code == 503
@@ -148,7 +148,7 @@ def test_bad_result_format_returns_500_and_saves_nothing(monkeypatch):
                     "emotion": "좋음", "confidence": "높음"}
 
     monkeypatch.setattr(main, "emotion_service", BrokenService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         before = count_records()
         assert client.post("/api/records/analyze", json={"text": "테스트"}).status_code == 500
         assert count_records() == before

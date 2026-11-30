@@ -6,7 +6,7 @@
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import signed_in_client
 from test_analyze import FAKE_PROBS, FakeEmotionService, count_records
 
 from app import main
@@ -42,7 +42,7 @@ def post_voice(client, data=b"fake-webm-bytes"):
 
 def test_voice_returns_same_format_as_analyze(monkeypatch):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         res = post_voice(client)
         assert res.status_code == 201
         body = res.json()
@@ -65,7 +65,7 @@ def test_voice_returns_same_format_as_analyze(monkeypatch):
 ])
 def test_voice_errors_save_nothing(monkeypatch, stt, data, code):
     monkeypatch.setattr(main, "stt_service", stt)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert post_voice(client, data).status_code == code
         assert count_records() == 0  # 실패하면 기록이 생기지 않아야 함
 
@@ -73,7 +73,7 @@ def test_voice_errors_save_nothing(monkeypatch, stt, data, code):
 def test_voice_503_when_emotion_model_missing(monkeypatch):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
     monkeypatch.setattr(main, "emotion_service", None)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert post_voice(client).status_code == 503
         assert count_records() == 0
 
@@ -81,14 +81,14 @@ def test_voice_503_when_emotion_model_missing(monkeypatch):
 @pytest.mark.parametrize("value", ["-1", "invalid"])
 def test_voice_bad_content_length_is_rejected(monkeypatch, value):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert client.post("/api/records/voice", content=b"audio", headers={"Content-Length": value}).status_code == 400
         assert count_records() == 0
 
 
 def test_voice_checks_body_size_independently_of_header(monkeypatch):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         response = client.post(
             "/api/records/voice",
             content=iter([b"a" * main.MAX_AUDIO_BYTES, b"b"]),
@@ -100,7 +100,7 @@ def test_voice_checks_body_size_independently_of_header(monkeypatch):
 
 def test_decode_error_does_not_expose_internal_details(monkeypatch):
     monkeypatch.setattr(main, "stt_service", FakeSttService(error=ValueError("private decoder details")))
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         response = post_voice(client, b"invalid")
         assert response.status_code == 400
         assert "private decoder details" not in response.json()["detail"]
@@ -112,7 +112,7 @@ def test_uncertain_transcript_is_shown_first_and_saves_nothing(monkeypatch, tmp_
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(Path(__file__).parent / "fixtures" / "sample_song_scores.csv"))
     stt = FakeSttService(text="고마워요.")
     monkeypatch.setattr(main, "stt_service", stt)  # 서버가 켜질 때 받아쓰기가 준비돼 있어야 함
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = client.post("/api/records", json={"text": "오늘의 진짜 일기"}).json()["record_id"]
         assert client.post("/api/recommendations",
                            json={"record_id": record_id, "confirmed_emotion": "좋음"}).status_code == 200
@@ -165,7 +165,7 @@ def saved_emotion():
 def test_voice_fusion_saved_when_ready(monkeypatch):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
     monkeypatch.setattr(main, "voice_service", FakeVoiceService())
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         res = post_voice(client)
         assert res.status_code == 201
         assert res.json()["emotion"] == "좋음" and res.json()["probs"] == VOICE_PROBS
@@ -181,7 +181,7 @@ def test_voice_fusion_saved_when_ready(monkeypatch):
 def test_voice_unavailable_keeps_text_result(monkeypatch, voice):
     monkeypatch.setattr(main, "stt_service", FakeSttService())
     monkeypatch.setattr(main, "voice_service", voice)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         res = post_voice(client)
         assert res.status_code == 201
         assert res.json()["probs"] == FAKE_PROBS
@@ -191,6 +191,6 @@ def test_voice_unavailable_keeps_text_result(monkeypatch, voice):
 def test_text_records_never_use_voice(monkeypatch):
     voice = FakeVoiceService()
     monkeypatch.setattr(main, "voice_service", voice)
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         assert client.post("/api/records/analyze", json={"text": "오늘 좀 지쳤어"}).status_code == 201
     assert voice.calls == 0

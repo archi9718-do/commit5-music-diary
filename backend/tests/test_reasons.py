@@ -7,6 +7,7 @@ from threading import Event
 
 import pytest
 from ai.agent.rules import GENERIC_TEMPLATE
+from conftest import sign_in, signed_in_client
 from fastapi.testclient import TestClient
 
 from app import db, main, reasons
@@ -33,7 +34,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
     monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
     monkeypatch.setattr(reasons, "agent_ready", lambda: True)
-    with TestClient(main.app) as test_client:
+    with signed_in_client(main.app) as test_client:
         yield test_client
 
 
@@ -161,7 +162,7 @@ def test_missing_record_is_404(client, agent):
 
 
 def test_owner_gets_reasons_but_others_get_404_without_calling_agent(client, agent):
-    owner, other = {"X-Participant": "AAAA"}, {"X-Participant": "BBBB"}
+    owner, other = sign_in(client, "reasonowner"), sign_in(client, "reasonother")
     record_id = client.post("/api/records", json={"text": "오늘"}, headers=owner).json()["record_id"]
     client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": "가라앉음"}, headers=owner)
     path = f"/api/records/{record_id}/reasons"

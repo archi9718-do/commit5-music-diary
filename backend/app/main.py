@@ -12,15 +12,19 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import reasons
+from .account import router as account_router
 from .audio import router as audio_router
+from .auth import CurrentUser
+from .auth import router as auth_router
 from .db import (
     connect,
     ensure_song,
-    get_user_id,
     init_db,
+    read_lp_songs,
+    save_record_snapshot,
     save_today_record,
 )
-from .owner import Participant, owned_record, require_owner
+from .owner import owned_record, require_owner
 from .post_listening import router as post_listening_router
 from .reasons import router as reasons_router
 from .recommender import ScoreDataError, load_recommendation_candidates, recommend_three
@@ -129,14 +133,17 @@ app = FastAPI(
 app.include_router(post_listening_router)
 app.include_router(reasons_router)
 app.include_router(audio_router)
+app.include_router(auth_router)
+app.include_router(account_router)
 
 # 로컬 React(Vite/CRA 등) 개발 서버만 허용한 설정입니다.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH"],
-    allow_headers=["Content-Type", "X-Participant"],
+    allow_methods=["GET", "POST", "PATCH", "PUT"],
+    allow_headers=["Content-Type", "Authorization"],
+    expose_headers=["Retry-After"],
 )
 
 
@@ -146,22 +153,22 @@ def health():
 
 
 @app.post("/api/records", status_code=201, tags=["기록"])
-def create_record(payload: RecordCreate, x_participant: Participant = None):
+def create_record(payload: RecordCreate, user_id: CurrentUser):
     """먼저 기록 ID를 발급합니다. 이후 상현의 분석 JSON에 이 ID를 포함합니다.
 
-    하루 1건 규칙: 같은 날 다시 부르면 새 ID 대신 오늘 기록을 덮어쓰고 같은 ID를 돌려줍니다.
+    같은 날 다시 부르면 오늘의 초안을 덮어쓰고 같은 ID를 반환합니다.
     """
     con = connect()
     try:
         with con:
-            record_id = save_today_record(con, get_user_id(con, x_participant), payload.text)
+            record_id = save_today_record(con, user_id, payload.text)
     finally:
         con.close()
     return {"record_id": record_id, "text": payload.text}
 
 
 @app.post("/api/records/analyze", status_code=201, response_model=EmotionResult, tags=["감정 인식 연동"])
-def analyze_record(payload: RecordCreate, x_participant: Participant = None):
+def analyze_record(payload: RecordCreate, user_id: CurrentUser):
     """글을 받아 감정을 분석하고, 성공했을 때만 기록과 감정 결과를 한 번에 저장합니다.
 
     - 분석에 실패하면 아무것도 저장하지 않습니다(반쪽짜리 기록 없음).
@@ -172,7 +179,7 @@ def analyze_record(payload: RecordCreate, x_participant: Participant = None):
     #    (2,000자 초과는 RecordCreate가 이미 422로 막습니다.)
     if not payload.text.strip():
         raise HTTPException(status_code=422, detail="감정을 분석할 글이 비어 있습니다.")
-    return _analyze_and_save(payload.text, x_participant)
+    return _analyze_and_save(payload.text, user_id)
 
 
 def _check_emotion_ready() -> None:
@@ -190,7 +197,7 @@ def _log_model_failure(label: str, exc: Exception) -> None:
     logger.warning("%s 실패: %s [%s]", label, type(exc).__name__, locations)
 
 
-def _analyze_and_save(text: str, participant: str | None = None, audio: bytes | None = None) -> EmotionResult:
+def _analyze_and_save(text: str, user_id: int, audio: bytes | None = None) -> EmotionResult:
     """글 감정을 검증하고, 녹음이면 검증된 결합 결과를 우선해 저장합니다."""
     _check_emotion_ready()
 
@@ -222,7 +229,7 @@ def _analyze_and_save(text: str, participant: str | None = None, audio: bytes | 
     try:
         with con:
             record_id = save_today_record(
-                con, get_user_id(con, participant), checked.text,
+                con, user_id, checked.text,
                 emotion_pred=checked.emotion,
                 confidence_level=checked.confidence,
                 emotion_probs=checked.probs,
@@ -237,7 +244,7 @@ MAX_AUDIO_BYTES = 3 * 1024 * 1024  # 10초 wav(48kHz 스테레오) 약 1.9MB + �
 
 
 @app.post("/api/records/voice", status_code=201, response_model=EmotionResult, tags=["감정 인식 연동"])
-async def analyze_voice(request: Request, x_participant: Participant = None):
+async def analyze_voice(request: Request, user_id: CurrentUser):
     """녹음 파일을 요청 본문 그대로(raw body) 받아 받아쓰기와 감정 분석을 거쳐 저장합니다.
 
     - 응답·저장·같은 날 덮어쓰기 규칙은 POST /api/records/analyze와 같습니다.
@@ -262,10 +269,10 @@ async def analyze_voice(request: Request, x_participant: Participant = None):
         raise HTTPException(status_code=400, detail="녹음 파일이 비어 있습니다.")
 
     # 모델 계산은 오래 걸리므로 별도 스레드에서 (서버의 다른 요청이 멈추지 않게)
-    return await run_in_threadpool(_voice_to_result, bytes(audio), x_participant)
+    return await run_in_threadpool(_voice_to_result, bytes(audio), user_id)
 
 
-def _voice_to_result(audio: bytes, participant: str | None = None) -> EmotionResult:
+def _voice_to_result(audio: bytes, user_id: int) -> EmotionResult:
     if not STT_STATUS["ready"] or stt_service is None:
         raise HTTPException(
             status_code=503,
@@ -293,16 +300,16 @@ def _voice_to_result(audio: bytes, participant: str | None = None) -> EmotionRes
             "code": "uncertain_transcript", "text": text,
             "message": "이렇게 들었어요. 맞으면 이대로 기록하고, 아니면 다시 녹음해 주세요.",
         })
-    return _analyze_and_save(text, participant, audio)
+    return _analyze_and_save(text, user_id, audio)
 
 
 @app.post("/api/emotions", tags=["감정 인식 연동"])
-def save_emotion_result(payload: EmotionResult, x_participant: Participant = None):
+def save_emotion_result(payload: EmotionResult, user_id: CurrentUser):
     """상현의 JSON을 받아 저장하되, 예측 감정을 확정 감정으로 취급하지 않습니다."""
     con = connect()
     try:
         with con:
-            require_owner(con, payload.record_id, x_participant)
+            require_owner(con, payload.record_id, user_id)
             cursor = con.execute(
                 """UPDATE tb_record
                    SET record_text = ?, emotion_pred = ?, confidence_level = ?, emotion_probs = ?
@@ -318,13 +325,13 @@ def save_emotion_result(payload: EmotionResult, x_participant: Participant = Non
 
 
 @app.post("/api/recommendations", response_model=RecommendationResponse, tags=["3곡 추천"])
-def create_recommendations(payload: RecommendationRequest, x_participant: Participant = None):
+def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser):
     """확정 감정으로 3곡을 추천하고 결과를 DB에 저장합니다."""
     try:
-        candidates = load_recommendation_candidates()
         with closing(connect()) as con, con:
+            require_owner(con, payload.record_id, user_id)
+            candidates = load_recommendation_candidates()
             con.execute("BEGIN IMMEDIATE")
-            require_owner(con, payload.record_id, x_participant)
             recent_songs = con.execute(
                 """SELECT DISTINCT rs.song_id
                    FROM tb_record AS target
@@ -379,17 +386,9 @@ def get_today_lp(record_id: int):
         ).fetchone()
         if record is None:
             raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
-        rows = con.execute(
-            """SELECT rs.recommend_order, rs.song_id, s.title, s.artist,
-                      rs.valence_at_rec AS brightness, rs.arousal_at_rec AS energy, rs.step,
-                      rs.is_liked, rs.is_skipped, rs.is_completed, rs.is_engraved
-               FROM tb_record_song rs JOIN tb_song s ON s.song_id = rs.song_id
-               WHERE rs.record_id = ? ORDER BY rs.recommend_order""", (record_id,)
-        ).fetchall()
+        songs = read_lp_songs(con, record_id)
     finally:
         con.close()
-    flags = ("is_liked", "is_skipped", "is_completed", "is_engraved")
-    songs = [{**dict(row), **{flag: bool(row[flag]) for flag in flags}} for row in rows]
     return {
         "record_id": record_id,
         "text": record["record_text"],
@@ -460,11 +459,12 @@ def update_song_feedback(
     tags=["추천곡 반응"],
 )
 def engrave_liked_songs(payload: EngraveRequest | None = None, record_id: int = PathParam(gt=0)):
-    """선택한 좋아요 곡을 새깁니다. 본문을 생략하면 좋아요 곡을 모두 새깁니다."""
+    """선택한 좋아요 곡을 새기고 계정 내역에 기록과 곡 목록을 저장합니다."""
     orders = set(payload.recommend_orders) if payload is not None else {1, 2, 3}
     con = connect()
     try:
         with con:
+            con.execute("BEGIN IMMEDIATE")
             exists = con.execute("SELECT 1 FROM tb_record WHERE record_id = ?", (record_id,)).fetchone()
             if exists is None:
                 raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
@@ -480,6 +480,7 @@ def engrave_liked_songs(payload: EngraveRequest | None = None, record_id: int = 
                    FROM tb_record_song WHERE record_id = ? ORDER BY recommend_order""",
                 (record_id,),
             ).fetchall()
+            save_record_snapshot(con, record_id)
     finally:
         con.close()
     return [SongFeedback(**dict(row)) for row in rows]
