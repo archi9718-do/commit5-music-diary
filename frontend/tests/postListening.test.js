@@ -10,6 +10,9 @@ test("reload and returning from another tab can open a granted unanswered questi
   const selected = {recordId: 1, day: "2026-11-23", response: "그대로예요"};
   writePendingLP(selected, storage);
   assert.deepEqual(readPendingLP(storage), selected);
+  const versioned = {...selected, draftVersion: 3};
+  writePendingLP(versioned, storage);
+  assert.deepEqual(readPendingLP(storage), versioned);
   const state = {should_ask_mood: false, mood_asked_at: "2026-11-23T10:00:00Z", mood_after: null};
   assert.equal(moodDestination(state), "complete");
   assert.equal(moodDestination({...state, mood_after: "무응답"}), "engrave");

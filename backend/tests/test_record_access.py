@@ -106,9 +106,11 @@ def test_other_requests_cannot_see_or_change_record(client, accounts, signed_in,
     path = f"/api/records/{record_id}"
     headers = other if signed_in else {}
     assert client.get(f"{path}/lp", headers=headers).status_code == status
+    assert client.get(f"{path}/lp?view=saved", headers=headers).status_code == status
     assert recommend(client, headers, record_id).status_code == status
     assert client.patch(f"{path}/songs/1", json={"is_liked": True}, headers=headers).status_code == status
-    assert client.post(f"{path}/engrave", json={"recommend_orders": []}, headers=headers).status_code == status
+    assert client.post(f"{path}/engrave", json={"draft_version": 1, "recommend_orders": []},
+                       headers=headers).status_code == status
     assert client.get(f"{path}/post-listening", headers=headers).status_code == status
     assert client.post(f"{path}/flow/end", headers=headers).status_code == status
     assert client.post(f"{path}/mood-question", headers=headers).status_code == status

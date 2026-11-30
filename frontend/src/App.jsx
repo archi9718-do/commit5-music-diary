@@ -170,9 +170,9 @@ export default function App(){
   const startNew=()=>{if(pending.current)return;writePendingLP(null);setDraft(fresh());setResult(emptyResult);setPick(null);go("record");};
   const goToday=(day="")=>{if(pending.current)return;setViewDay(day);go("today");};
   useEffect(()=>{
-    if(page!=="today"||!viewRecord?.recordId||(viewRecord.recordId===draft.recordId&&!draft.saved))return;
+    if(page!=="today"||!viewRecord?.recordId)return;
     let active=true;
-    request(`/records/${viewRecord.recordId}/lp`).then(lp=>{
+    request(`/records/${viewRecord.recordId}/lp?view=saved`).then(lp=>{
       if(!active||!lp.confirmed_emotion)return;
       const mood=moodId(lp.confirmed_emotion), tracks=lpTracks(lp.songs,mood);
       setRecords(old=>old.map(record=>record===viewRecord?{
@@ -180,7 +180,7 @@ export default function App(){
       }:record));
     }).catch(()=>{if(active)setFlash("서버에서 LP를 불러오지 못해 브라우저에 저장된 기록을 표시해요.");});
     return ()=>{active=false;};
-  },[page,viewDay,viewRecord?.recordId,draft.recordId,draft.saved]);
+  },[page,viewDay,viewRecord?.recordId]);
 
   useEffect(()=>{
     if(!recovery)return;
@@ -189,6 +189,12 @@ export default function App(){
     const path=`/records/${recovery.recordId}`;
     Promise.all([request(`${path}/lp`),request(`${path}/post-listening`)]).then(([lp,state])=>{
       if(!active||!isCurrent())return;
+      if(lp.draft_version!==recovery.draftVersion){
+        writePendingLP(null);
+        setRecovery(null);
+        setFlash("기록이 바뀌어 임시 LP를 불러오지 못했어요.");
+        return;
+      }
       const mood=moodId(lp.confirmed_emotion);
       if(!mood||(!state.mood_asked_at&&state.mood_after==null)){
         writePendingLP(null);
@@ -198,7 +204,7 @@ export default function App(){
       const destination=moodDestination(state);
       const queue=lpTracks(lp.songs,mood), tracks=lpStates(lp.songs);
       reactionStates.current=tracks;
-      setDraft({...fresh(),day:recovery.day,recordId:recovery.recordId,input:lp.text,mood,queue,tracks,
+      setDraft({...fresh(),day:recovery.day,recordId:recovery.recordId,draftVersion:lp.draft_version,input:lp.text,mood,queue,tracks,
         response:state.mood_after??recovery.response??"",askMood:destination==="complete",
         engrave:queue.filter(track=>tracks[track.id]?.liked).map(track=>track.id)});
       setRecovery(null);
@@ -318,7 +324,7 @@ export default function App(){
   function recommendFor(id,{taste=parseTaste(read(TASTE_KEY,null))}={}){
     if(pending.current)return;
     return run(async()=>{
-      let recordId=draft.recordId, tracks={}, songs=recommend(id);
+      let recordId=draft.recordId, draftVersion, tracks={}, songs=recommend(id);
       if(!draft.demo){
         if(!recordId||draft.saved){
           const record=await request("/records","POST",{text:draft.input.trim()});
@@ -327,8 +333,10 @@ export default function App(){
         }
         const label=moodInfo(id).label;
         const side=tasteSideFor(taste,label);
-        await request("/recommendations","POST",{record_id:recordId,confirmed_emotion:label,...(side?{taste_side:side}:{})});
+        const recommended=await request("/recommendations","POST",{record_id:recordId,confirmed_emotion:label,...(side?{taste_side:side}:{})});
         const lp=await request(`/records/${recordId}/lp`);
+        if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
+        draftVersion=lp.draft_version;
         songs=lpTracks(lp.songs,id);
         tracks=lpStates(lp.songs);
       }
@@ -336,7 +344,7 @@ export default function App(){
       unsavedCompletions.current.clear();
       setCompletionSaveFailed(false);
       if(!draft.demo)writePendingLP(null);
-      patch({mood:id,queue:songs,tracks,response:"",askMood:false,engrave:[]});
+      patch({mood:id,queue:songs,tracks,draftVersion,response:"",askMood:false,engrave:[]});
       setIndex(0);
       go("recommend");
       // 이유 한 줄은 기다리지 않음: 단계 이름이 먼저 보이고, 응답이 오면 그 칸만 바꿈
@@ -389,8 +397,11 @@ export default function App(){
       let tracks=reactionStates.current, input=draft.input, mood=draft.mood, songs=queue, response;
       if(!draft.demo){
         const path=`/records/${draft.recordId}`;
-        await request(`${path}/engrave`,"POST",{recommend_orders:queue.filter(t=>ids.includes(t.id)).map(t=>t.order)});
-        const lp=await request(`${path}/lp`);
+        await request(`${path}/engrave`,"POST",{
+          draft_version:draft.draftVersion,
+          recommend_orders:queue.filter(t=>ids.includes(t.id)).map(t=>t.order),
+        });
+        const lp=await request(`${path}/lp?view=saved`);
         input=lp.text;
         mood=moodId(lp.confirmed_emotion);
         response=lp.mood_after??"";
@@ -414,7 +425,7 @@ export default function App(){
     },setFlash);
   }
   function rememberMood(response){
-    writePendingLP({recordId:draft.recordId,day:draft.day??today,response});
+    writePendingLP({recordId:draft.recordId,draftVersion:draft.draftVersion,day:draft.day??today,response});
   }
   function finishReaction(continueWithSaved=false){
     const isCurrent=activeView();
@@ -458,7 +469,7 @@ export default function App(){
       setCompletionSaveFailed(false);
       if(moodDestination(question)==="complete"){
         const previous=readPendingLP();
-        const response=previous?.recordId===draft.recordId?previous.response??"":"";
+        const response=previous?.recordId===draft.recordId&&previous.draftVersion===draft.draftVersion?previous.response??"":"";
         rememberMood(response);
         patch({askMood:true,response});
         go("complete");

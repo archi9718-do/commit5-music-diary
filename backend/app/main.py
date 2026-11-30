@@ -4,6 +4,7 @@ import sys
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from traceback import extract_tb
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi import Path as PathParam
@@ -312,7 +313,8 @@ def save_emotion_result(payload: EmotionResult, user_id: CurrentUser):
             require_owner(con, payload.record_id, user_id)
             cursor = con.execute(
                 """UPDATE tb_record
-                   SET record_text = ?, emotion_pred = ?, confidence_level = ?, emotion_probs = ?
+                   SET record_text = ?, emotion_pred = ?, confidence_level = ?, emotion_probs = ?,
+                       draft_version = draft_version + 1
                    WHERE record_id = ?""",
                 (payload.text, payload.emotion, payload.confidence,
                  json.dumps(payload.probs, ensure_ascii=False), payload.record_id),
@@ -348,11 +350,13 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser)
                 side=payload.taste_side, candidates=candidates,
             )
             # 새 추천 = 새 3곡 흐름 시작이므로 흐름 종료 일시도 비웁니다.
-            cursor = con.execute(
-                "UPDATE tb_record SET emotion_final = ?, taste_side = ?, flow_ended_at = NULL WHERE record_id = ?",
+            updated = con.execute(
+                """UPDATE tb_record
+                   SET emotion_final = ?, taste_side = ?, flow_ended_at = NULL, draft_version = draft_version + 1
+                   WHERE record_id = ? RETURNING draft_version""",
                 (payload.confirmed_emotion, payload.taste_side, payload.record_id),
-            )
-            if cursor.rowcount == 0:
+            ).fetchone()
+            if updated is None:
                 raise HTTPException(status_code=404, detail="record_id가 없습니다.")
             con.execute("DELETE FROM tb_record_song WHERE record_id = ?", (payload.record_id,))
             for song in songs:
@@ -367,36 +371,42 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser)
     except ScoreDataError as exc:
         # 서버 내부의 파일 경로를 사용자에게 노출하지 않습니다.
         raise HTTPException(status_code=503, detail="음악 점수 데이터가 준비되지 않았습니다. 서버 설정을 확인하세요.") from exc
-    return {"songs": songs}
+    return {"songs": songs, "draft_version": updated["draft_version"]}
 
 
 @app.get("/api/records/{record_id}/lp", tags=["오늘의 판"], dependencies=[Depends(owned_record)])
-def get_today_lp(record_id: int):
-    """오늘의 판: 기록과 추천곡 3개, 곡별 반응을 함께 돌려줍니다.
-
-    기존 응답 키(record_id, text, confirmed_emotion, songs[].song_id/brightness/energy/step)는 그대로이고,
-    곡마다 recommend_order, title, artist, is_liked, is_skipped, is_completed, is_engraved가 추가됐습니다.
-    """
-    con = connect()
-    try:
-        # 일기/감정과 곡 목록을 같은 SQLite 스냅샷에서 읽습니다.
-        con.execute("BEGIN")
-        record = con.execute(
-            "SELECT record_id, record_text, emotion_final, mood_after FROM tb_record WHERE record_id = ?", (record_id,)
-        ).fetchone()
-        if record is None:
-            raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
-        songs = read_lp_songs(con, record_id)
-    finally:
-        con.close()
-    return {
+def get_today_lp(record_id: int, view: Literal["draft", "saved"] = "draft"):
+    """감상 진행 중에는 초안을, 내역 상세에서는 마지막 저장본을 조회합니다."""
+    with closing(connect()) as con:
+        if view == "saved":
+            row = con.execute(
+                "SELECT content FROM tb_saved_record WHERE record_id = ?", (record_id,),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="저장한 기록을 찾을 수 없습니다.")
+            record = json.loads(row["content"])
+        else:
+            # 초안의 글, 곡 목록, 버전을 같은 SQLite 스냅샷에서 읽습니다.
+            con.execute("BEGIN")
+            row = con.execute(
+                """SELECT record_text, emotion_final, mood_after, draft_version
+                   FROM tb_record WHERE record_id = ?""",
+                (record_id,),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
+            record = {**dict(row), "songs": read_lp_songs(con, record_id)}
+    lp = {
         "record_id": record_id,
         "text": record["record_text"],
         "confirmed_emotion": record["emotion_final"],
         "mood_after": record["mood_after"],
-        "songs": songs,
+        "songs": record["songs"],
         "note": "LP 새김은 POST /api/records/{record_id}/engrave 로 합니다(좋아요 곡만).",
     }
+    if view == "draft":
+        lp["draft_version"] = record["draft_version"]
+    return lp
 
 
 def _feedback_row(con, record_id: int, recommend_order: int):
@@ -458,16 +468,18 @@ def update_song_feedback(
     dependencies=[Depends(owned_record)],
     tags=["추천곡 반응"],
 )
-def engrave_liked_songs(payload: EngraveRequest | None = None, record_id: int = PathParam(gt=0)):
+def engrave_liked_songs(payload: EngraveRequest, record_id: int = PathParam(gt=0)):
     """선택한 좋아요 곡을 새기고 계정 내역에 기록과 곡 목록을 저장합니다."""
-    orders = set(payload.recommend_orders) if payload is not None else {1, 2, 3}
+    orders = set(payload.recommend_orders)
     con = connect()
     try:
         with con:
             con.execute("BEGIN IMMEDIATE")
-            exists = con.execute("SELECT 1 FROM tb_record WHERE record_id = ?", (record_id,)).fetchone()
-            if exists is None:
+            record = con.execute("SELECT draft_version FROM tb_record WHERE record_id = ?", (record_id,)).fetchone()
+            if record is None:
                 raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
+            if record["draft_version"] != payload.draft_version:
+                raise HTTPException(status_code=409, detail="기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 저장해 주세요.")
             con.execute(
                 """UPDATE tb_record_song
                    SET is_engraved = is_liked AND

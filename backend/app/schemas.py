@@ -64,6 +64,7 @@ class Song(BaseModel):
 
 class RecommendationResponse(BaseModel):
     songs: list[Song] = Field(min_length=3, max_length=3)
+    draft_version: int
 
 
 class SongFeedbackUpdate(BaseModel):
@@ -80,7 +81,8 @@ class SongFeedbackUpdate(BaseModel):
 
 
 class EngraveRequest(BaseModel):
-    recommend_orders: list[Literal[1, 2, 3]] = Field(max_length=3)
+    draft_version: int = Field(ge=1, strict=True)
+    recommend_orders: list[Literal[1, 2, 3]] = Field(default_factory=lambda: [1, 2, 3], max_length=3)
 
 
 class MoodAfterUpdate(BaseModel):

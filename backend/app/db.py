@@ -70,8 +70,11 @@ def add_login_columns(con: sqlite3.Connection) -> None:
         )
     if "taste_taken_at" not in user_columns:
         con.execute("ALTER TABLE tb_user ADD COLUMN taste_taken_at TEXT")
-    if "saved_at" not in {row[1] for row in con.execute("PRAGMA table_info(tb_record)")}:
+    record_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_record)")}
+    if "saved_at" not in record_columns:
         con.execute("ALTER TABLE tb_record ADD COLUMN saved_at TEXT")
+    if "draft_version" not in record_columns:
+        con.execute("ALTER TABLE tb_record ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 1 CHECK (draft_version >= 1)")
 
 
 def record_owner(con: sqlite3.Connection, record_id: int) -> int | None:
@@ -113,7 +116,8 @@ def save_today_record(
                emotion_probs    = excluded.emotion_probs,
                emotion_final    = NULL,
                taste_side       = NULL,
-               flow_ended_at    = NULL""",
+               flow_ended_at    = NULL,
+               draft_version    = tb_record.draft_version + 1""",
         (user_id, record_date, text, emotion_pred, confidence_level, probs_json),
     )
     record_id = con.execute(

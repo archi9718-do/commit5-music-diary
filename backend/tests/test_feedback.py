@@ -81,7 +81,7 @@ def test_like_skip_complete_and_engrave_only_liked_songs():
 
         # LP 새김: 좋아요 곡(1번)만, 여러 번 불러도 같은 결과
         for _ in range(2):
-            engraved = client.post(f"/api/records/{record_id}/engrave")
+            engraved = client.post(f"/api/records/{record_id}/engrave", json={"draft_version": lp["draft_version"]})
             assert engraved.status_code == 200
             assert [s["is_engraved"] for s in engraved.json()] == [True, False, False]
 
@@ -96,11 +96,12 @@ def test_engrave_selection_and_record_only():
         for order in (1, 2):
             assert feedback(client, record_id, order, is_liked=True).status_code == 200
         path = f"/api/records/{record_id}"
-        picked = client.post(f"{path}/engrave", json={"recommend_orders": [2, 3]})
+        version = client.get(f"{path}/lp").json()["draft_version"]
+        picked = client.post(f"{path}/engrave", json={"draft_version": version, "recommend_orders": [2, 3]})
         assert picked.status_code == 200
         assert [song["is_engraved"] for song in picked.json()] == [False, True, False]
 
-        saved = client.post(f"{path}/engrave", json={"recommend_orders": []})
+        saved = client.post(f"{path}/engrave", json={"draft_version": version, "recommend_orders": []})
         assert saved.status_code == 200
         songs = client.get(f"{path}/lp").json()["songs"]
         assert [song["is_engraved"] for song in songs] == [False, False, False]
@@ -113,7 +114,7 @@ def test_feedback_errors():
         assert feedback(client, 9999, 1, is_liked=True).status_code == 404
         assert feedback(client, record_id, 4, is_liked=True).status_code == 422  # 순서는 1~3
         assert feedback(client, record_id, 1).status_code == 422  # 아무 항목도 안 보냄
-        assert client.post("/api/records/9999/engrave").status_code == 404
+        assert client.post("/api/records/9999/engrave", json={"draft_version": 1}).status_code == 404
 
         # 좋아요와 건너뛰기는 동시에 표시할 수 없음 (어느 순서로 눌러도, 한 번에 보내도)
         assert feedback(client, record_id, 1, is_liked=True).status_code == 200

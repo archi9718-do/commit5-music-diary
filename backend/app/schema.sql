@@ -98,6 +98,7 @@ CREATE TABLE IF NOT EXISTS tb_record (
   mood_asked_at    TEXT,                                                -- 감상 후 질문을 화면에 띄운 일시, 안 띄웠으면 NULL
   taste_side       TEXT    CHECK (taste_side IN ('위로','머무름','진정','발산','유지','증폭','잔잔','전환')), -- 추천에 쓴 쪽, 검사 안 했으면 NULL
   saved_at         TEXT,                                                -- 마지막으로 내역에 저장한 일시
+  draft_version    INTEGER NOT NULL DEFAULT 1 CHECK (draft_version >= 1), -- 기록 내용·추천 목록을 갱신할 때 증가
   created_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, record_date),

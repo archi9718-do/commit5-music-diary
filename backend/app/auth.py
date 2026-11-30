@@ -30,7 +30,8 @@ LOGIN_LOCK_SECONDS = 5 * 60
 MAX_TRACKED_LOGINS = 4096
 _password_slots = BoundedSemaphore(2)
 _attempt_lock = Lock()
-_attempts: OrderedDict[str, tuple[int, float | None]] = OrderedDict()
+_attempts: OrderedDict[str, int] = OrderedDict()
+_blocked_logins: OrderedDict[str, float] = OrderedDict()
 _bearer = HTTPBearer(auto_error=False)
 
 
@@ -100,28 +101,28 @@ def _verify_password(password: str, stored: str | None) -> bool:
 
 
 def _update_login_attempts(login_id: str, verified: bool | None = None) -> None:
-    now = monotonic()
     with _attempt_lock:
-        failures, blocked_until = _attempts.get(login_id, (0, None))
+        now = monotonic()
+        # 잠금은 별도로 두고, 생성 순서대로 만료된 항목만 제거합니다.
+        while _blocked_logins and next(iter(_blocked_logins.values())) <= now:
+            _blocked_logins.popitem(last=False)
+        blocked_until = _blocked_logins.get(login_id)
         if blocked_until is not None:
-            if blocked_until > now:
-                _attempts.move_to_end(login_id)
-                raise _locked(blocked_until - now)
-            del _attempts[login_id]
-            failures = 0
+            raise _locked(blocked_until - now)
         if verified is None:
             return
         if verified:
             _attempts.pop(login_id, None)
             return
-        failures += 1
-        blocked_until = now + LOGIN_LOCK_SECONDS if failures >= LOGIN_FAILURE_LIMIT else None
-        _attempts[login_id] = (failures, blocked_until)
+        failures = _attempts.get(login_id, 0) + 1
+        if failures >= LOGIN_FAILURE_LIMIT:
+            _attempts.pop(login_id, None)
+            _blocked_logins[login_id] = now + LOGIN_LOCK_SECONDS
+            raise _locked(LOGIN_LOCK_SECONDS)
+        _attempts[login_id] = failures
         _attempts.move_to_end(login_id)
         if len(_attempts) > MAX_TRACKED_LOGINS:
             _attempts.popitem(last=False)
-        if blocked_until is not None:
-            raise _locked(LOGIN_LOCK_SECONDS)
 
 
 def _locked(seconds: float) -> HTTPException:

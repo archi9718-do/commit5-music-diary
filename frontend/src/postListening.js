@@ -9,6 +9,7 @@ export function readPendingLP(storage) {
     if (!Number.isSafeInteger(saved?.recordId) || saved.recordId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saved.day)) return null;
     return {
       recordId: saved.recordId, day: saved.day,
+      ...(Number.isSafeInteger(saved.draftVersion) && saved.draftVersion > 0 ? {draftVersion: saved.draftVersion} : {}),
       response: [...RESPONSES, NO_MOOD_RESPONSE].includes(saved.response) ? saved.response : "",
     };
   } catch { return null; }
