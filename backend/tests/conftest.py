@@ -14,6 +14,12 @@ def bearer(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
+def draft_version(client: TestClient, record_id: int, headers=None) -> int:
+    response = client.get(f"/api/records/{record_id}/lp", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["draft_version"]
+
+
 def sign_in(client: TestClient, login_id: str) -> dict[str, str]:
     credentials = {"login_id": login_id, "password": TEST_PASSWORD}
     result = client.post("/api/auth/signup", json=credentials)

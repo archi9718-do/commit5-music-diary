@@ -2,12 +2,14 @@
 
 import hashlib
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from datetime import datetime, timedelta
 from pathlib import Path
+from threading import Event
 
 import pytest
-from conftest import TEST_PASSWORD, bearer, sign_in
+from conftest import TEST_PASSWORD, bearer, draft_version, sign_in
 from fastapi.testclient import TestClient
 
 from app import auth, db, main
@@ -135,11 +137,14 @@ def test_logout_account_isolation_relogin_and_same_day_replacement(client):
     assert history(client, owner) == []
     recommended = client.post(
         "/api/recommendations", headers=owner,
-        json={"record_id": rid, "confirmed_emotion": "가라앉음", "taste_side": "머무름"},
+        json={"record_id": rid, "draft_version": draft_version(client, rid, owner),
+              "confirmed_emotion": "가라앉음", "taste_side": "머무름"},
     )
     assert recommended.status_code == 200
-    assert client.patch(f"/api/records/{rid}/songs/1", headers=owner, json={"is_liked": True}).status_code == 200
-    assert engrave(client, owner, rid, recommended.json()["draft_version"], [1]).status_code == 200
+    version = recommended.json()["draft_version"]
+    assert client.patch(f"/api/records/{rid}/songs/1", headers=owner,
+                        json={"draft_version": version, "is_liked": True}).status_code == 200
+    assert engrave(client, owner, rid, version, [1]).status_code == 200
     [saved] = history(client, owner)
     assert saved["record_text"] == "첫 저장본"
     assert saved["emotion_final"] == "가라앉음" and saved["taste_side"] == "머무름"
@@ -178,13 +183,14 @@ def test_saved_lp_and_stale_engrave_are_isolated_from_active_draft(client):
 
     def recommend(emotion):
         response = client.post("/api/recommendations", headers=owner, json={
-            "record_id": rid, "confirmed_emotion": emotion,
+            "record_id": rid, "draft_version": draft_version(client, rid, owner), "confirmed_emotion": emotion,
         })
         assert response.status_code == 200
         return response.json()["draft_version"]
 
     saved_version = recommend("좋음")
-    assert client.patch(f"/api/records/{rid}/songs/1", headers=owner, json={"is_liked": True}).status_code == 200
+    assert client.patch(f"/api/records/{rid}/songs/1", headers=owner,
+                        json={"draft_version": saved_version, "is_liked": True}).status_code == 200
     assert client.post(f"/api/records/{rid}/engrave", headers=owner, json={"recommend_orders": [1]}).status_code == 422
     assert engrave(client, owner, rid, saved_version, [1]).status_code == 200
     [saved] = history(client, owner)
@@ -201,14 +207,65 @@ def test_saved_lp_and_stale_engrave_are_isolated_from_active_draft(client):
     assert draft_lp["confirmed_emotion"] == "가라앉음"
     assert draft_lp["draft_version"] == new_version > before_recommend > saved_version
     assert client.get(path, params={"view": "saved"}, headers=owner).json() == saved_lp
+    assert draft_lp["songs"][0]["song_id"] != saved_lp["songs"][0]["song_id"]
 
-    assert engrave(client, owner, rid, saved_version, [1]).status_code == 409
+    record_path = f"/api/records/{rid}"
+    state_path = f"{record_path}/post-listening"
+    state = client.get(state_path, headers=owner).json()
+    stale_writes = [
+        ("POST", "/api/emotions", {
+            "record_id": rid, "text": "이전 초안", "emotion": "좋음", "confidence": "높음",
+            "probs": {"좋음": 0.7, "가라앉음": 0.1, "무난함": 0.1, "예민함": 0.1},
+        }),
+        ("POST", "/api/recommendations", {"record_id": rid, "confirmed_emotion": "좋음"}),
+        ("PATCH", f"{record_path}/songs/1", {"is_liked": True}),
+        ("POST", f"{record_path}/flow/end", {}),
+        ("POST", f"{record_path}/mood-question", {}),
+        ("PATCH", f"{record_path}/mood-after", {"mood_after": "그대로예요"}),
+        ("POST", f"{record_path}/engrave", {"recommend_orders": [1]}),
+    ]
+    for method, url, body in stale_writes:
+        rejected = client.request(method, url, headers=owner, json={**body, "draft_version": saved_version})
+        assert rejected.status_code == 409, (url, rejected.text)
+        assert rejected.json()["detail"]["code"] == "stale_draft"
+    assert client.get(state_path, headers=owner).json() == state
+
     assert engrave(client, owner, rid, before_recommend, []).status_code == 409
     assert history(client, owner) == [saved]
     assert client.get(path, headers=owner).json() == draft_lp
 
     assert engrave(client, owner, rid, new_version, []).status_code == 200
     assert client.get(path, params={"view": "saved"}, headers=owner).json()["text"] == "새 초안"
+
+
+def test_recommendation_rechecks_version_after_loading_scores(client, monkeypatch):
+    owner = sign_in(client, "eval01")
+    record_id = start_record(client, owner, "첫 초안")
+    version = draft_version(client, record_id, owner)
+    load_scores = main.load_recommendation_candidates
+    loading, resume = Event(), Event()
+
+    def delayed_scores():
+        loading.set()
+        assert resume.wait(timeout=5)
+        return load_scores()
+
+    monkeypatch.setattr(main, "load_recommendation_candidates", delayed_scores)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.post, "/api/recommendations", headers=owner, json={
+            "record_id": record_id, "draft_version": version, "confirmed_emotion": "좋음",
+        })
+        try:
+            assert loading.wait(timeout=5)
+            assert start_record(client, owner, "재기록한 초안") == record_id
+        finally:
+            resume.set()
+        response = pending.result(timeout=5)
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "stale_draft"
+    lp = client.get(f"/api/records/{record_id}/lp", headers=owner).json()
+    assert lp["text"] == "재기록한 초안"
+    assert lp["confirmed_emotion"] is None and lp["songs"] == []
 
 
 @pytest.mark.parametrize("answers", [["가"] * 11, ["다"] * 12, ["나"] * 13])

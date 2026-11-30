@@ -38,9 +38,9 @@ python -m uvicorn app.main:app --reload
 
 먼저 `POST /api/auth/signup` 또는 `POST /api/auth/login`으로 토큰을 받은 뒤, Swagger의 **Authorize**에 토큰 값을 입력하세요. 화면 연동용 응답 형식은 `API_CONTRACT.md` 2.1절에 있습니다.
 
-1. `POST /api/records` — `{"text":"오늘 좀 지쳤어"}` → `record_id` 기억
-2. `POST /api/emotions` — `API_CONTRACT.md` 감정 JSON의 `record_id`를 1번 결과로 변경
-3. `POST /api/recommendations` — `{"record_id":1,"confirmed_emotion":"가라앉음"}` (여기 1은 실제 발급받은 ID로 변경)
+1. `POST /api/records` — `{"text":"오늘 좀 지쳤어"}` → `record_id`, `draft_version`을 확인합니다.
+2. `POST /api/emotions` — `API_CONTRACT.md`의 감정 JSON에 1번의 `record_id`, `draft_version`을 넣습니다.
+3. `POST /api/recommendations` — `{"record_id":1,"draft_version":2,"confirmed_emotion":"가라앉음"}`에서 숫자를 2번 응답의 값으로 바꿉니다.
 4. `GET /api/records/{record_id}/lp` — 기록과 임시 추천 3곡 확인
 
 ## 4. 테스트

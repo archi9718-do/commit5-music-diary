@@ -22,6 +22,10 @@ class RecordCreate(BaseModel):
     text: str = Field(default="", max_length=MAX_RECORD_TEXT_LENGTH)
 
 
+class DraftVersionRequest(BaseModel):
+    draft_version: int = Field(ge=1, strict=True)
+
+
 class EmotionResult(BaseModel):
     """상현 -> 건호: 전달받은 JSON의 키를 그대로 사용합니다."""
     record_id: int = Field(gt=0)
@@ -41,7 +45,11 @@ class EmotionResult(BaseModel):
         return self
 
 
-class RecommendationRequest(BaseModel):
+class DraftEmotionResult(EmotionResult, DraftVersionRequest):
+    """기록과 연결된 감정 결과 및 현재 초안 버전."""
+
+
+class RecommendationRequest(DraftVersionRequest):
     record_id: int = Field(gt=0)
     # 예측 emotion이 아닌 '사용자가 최종 확인한 감정'을 받아야 합니다.
     confirmed_emotion: Emotion
@@ -67,7 +75,7 @@ class RecommendationResponse(BaseModel):
     draft_version: int
 
 
-class SongFeedbackUpdate(BaseModel):
+class SongFeedbackUpdate(DraftVersionRequest):
     """추천곡 1곡에 대한 반응. 보낸 항목만 바꿉니다(보내지 않은 항목은 그대로)."""
     is_liked: bool | None = None
     is_skipped: bool | None = None
@@ -80,18 +88,17 @@ class SongFeedbackUpdate(BaseModel):
         return self
 
 
-class EngraveRequest(BaseModel):
-    draft_version: int = Field(ge=1, strict=True)
+class EngraveRequest(DraftVersionRequest):
     recommend_orders: list[Literal[1, 2, 3]] = Field(default_factory=lambda: [1, 2, 3], max_length=3)
 
 
-class MoodAfterUpdate(BaseModel):
+class MoodAfterUpdate(DraftVersionRequest):
     model_config = ConfigDict(extra="forbid")
 
     mood_after: MoodAfter
 
 
-class MoodAfterState(BaseModel):
+class MoodAfterState(DraftVersionRequest):
     record_id: int
     mood_asked_at: str | None
     mood_after: MoodAfter | None

@@ -4,7 +4,7 @@ from contextlib import closing
 from pathlib import Path
 
 import pytest
-from conftest import sign_in
+from conftest import draft_version, sign_in
 from fastapi.testclient import TestClient
 from test_analyze import FakeEmotionService
 from test_voice import FakeSttService
@@ -47,9 +47,12 @@ def new_record(client, headers, text="오늘 기록"):
     return response.json()["record_id"]
 
 
-def recommend(client, headers, record_id):
-    return client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": "가라앉음"},
-                       headers=headers)
+def recommend(client, headers, record_id, *, version=None, emotion="가라앉음"):
+    if version is None:
+        version = draft_version(client, record_id, headers)
+    return client.post("/api/recommendations", headers=headers, json={
+        "record_id": record_id, "draft_version": version, "confirmed_emotion": emotion,
+    })
 
 
 def test_participant_header_no_longer_grants_access(client):
@@ -105,18 +108,20 @@ def test_other_requests_cannot_see_or_change_record(client, accounts, signed_in,
     assert recommend(client, owner, record_id).status_code == 200
     path = f"/api/records/{record_id}"
     headers = other if signed_in else {}
+    version = {"draft_version": draft_version(client, record_id, owner)}
     assert client.get(f"{path}/lp", headers=headers).status_code == status
     assert client.get(f"{path}/lp?view=saved", headers=headers).status_code == status
-    assert recommend(client, headers, record_id).status_code == status
-    assert client.patch(f"{path}/songs/1", json={"is_liked": True}, headers=headers).status_code == status
-    assert client.post(f"{path}/engrave", json={"draft_version": 1, "recommend_orders": []},
+    assert recommend(client, headers, record_id, version=version["draft_version"]).status_code == status
+    assert client.patch(f"{path}/songs/1", json={**version, "is_liked": True}, headers=headers).status_code == status
+    assert client.post(f"{path}/engrave", json={**version, "recommend_orders": []},
                        headers=headers).status_code == status
     assert client.get(f"{path}/post-listening", headers=headers).status_code == status
-    assert client.post(f"{path}/flow/end", headers=headers).status_code == status
-    assert client.post(f"{path}/mood-question", headers=headers).status_code == status
-    assert client.patch(f"{path}/mood-after", json={"mood_after": "그대로예요"}, headers=headers).status_code == status
+    assert client.post(f"{path}/flow/end", json=version, headers=headers).status_code == status
+    assert client.post(f"{path}/mood-question", json=version, headers=headers).status_code == status
+    assert client.patch(f"{path}/mood-after", json={**version, "mood_after": "그대로예요"},
+                        headers=headers).status_code == status
     assert client.post(f"{path}/reasons", headers=headers).status_code == status
-    emotion = {"record_id": record_id, "text": "남의 기록", "emotion": "좋음", "confidence": "높음",
+    emotion = {**version, "record_id": record_id, "text": "남의 기록", "emotion": "좋음", "confidence": "높음",
                "probs": {"좋음": 0.7, "무난함": 0.1, "가라앉음": 0.1, "예민함": 0.1}}
     assert client.post("/api/emotions", json=emotion, headers=headers).status_code == status
     # 주인의 기록은 그대로
@@ -148,16 +153,14 @@ def test_invalid_record_id_is_422_not_500(client, bad):
 def test_one_accounts_history_does_not_change_anothers_recommendation(client, accounts):
     owner, other = accounts
     yesterday = new_record(client, owner, "어제")
-    first = client.post("/api/recommendations", json={"record_id": yesterday, "confirmed_emotion": "좋음"},
-                        headers=owner).json()["songs"]
+    first = recommend(client, owner, yesterday, emotion="좋음").json()["songs"]
     with closing(db.connect()) as con, con:
         con.execute("UPDATE tb_record SET record_date = date(record_date, '-1 days') WHERE record_id = ?", (yesterday,))
     seen = {song["song_id"] for song in first}
 
     def today_songs(headers):
         record_id = new_record(client, headers, "오늘")
-        response = client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": "좋음"},
-                               headers=headers)
+        response = recommend(client, headers, record_id, emotion="좋음")
         return {song["song_id"] for song in response.json()["songs"]}
 
     assert today_songs(other) == seen

@@ -46,7 +46,7 @@ def test_voice_returns_same_format_as_analyze(monkeypatch):
         res = post_voice(client)
         assert res.status_code == 201
         body = res.json()
-        assert set(body) == {"record_id", "text", "probs", "emotion", "confidence"}
+        assert set(body) == {"record_id", "draft_version", "text", "probs", "emotion", "confidence"}
         assert body["text"] == "오늘 좀 지쳤어"  # 받아쓴 글이 그대로 저장·응답됨
         assert body["probs"] == FAKE_PROBS
         # 같은 날 다시 녹음하면 같은 기록을 덮어씀 (analyze와 같은 규칙)
@@ -113,9 +113,11 @@ def test_uncertain_transcript_is_shown_first_and_saves_nothing(monkeypatch, tmp_
     stt = FakeSttService(text="고마워요.")
     monkeypatch.setattr(main, "stt_service", stt)  # 서버가 켜질 때 받아쓰기가 준비돼 있어야 함
     with signed_in_client(main.app) as client:
-        record_id = client.post("/api/records", json={"text": "오늘의 진짜 일기"}).json()["record_id"]
-        assert client.post("/api/recommendations",
-                           json={"record_id": record_id, "confirmed_emotion": "좋음"}).status_code == 200
+        record = client.post("/api/records", json={"text": "오늘의 진짜 일기"}).json()
+        record_id = record["record_id"]
+        assert client.post("/api/recommendations", json={
+            "record_id": record_id, "draft_version": record["draft_version"], "confirmed_emotion": "좋음",
+        }).status_code == 200
         before = client.get(f"/api/records/{record_id}/lp").json()
 
         response = post_voice(client)

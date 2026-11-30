@@ -16,6 +16,23 @@ def require_owner(con, record_id: int, user_id: int) -> None:
         raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
 
 
+def check_draft_version(current: int, expected: int) -> None:
+    if current != expected:
+        raise HTTPException(status_code=409, detail={
+            "code": "stale_draft",
+            "message": "기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 시도해 주세요.",
+        })
+
+
+def require_draft_version(con, record_id: int, expected: int) -> None:
+    record = con.execute(
+        "SELECT draft_version FROM tb_record WHERE record_id = ?", (record_id,),
+    ).fetchone()
+    if record is None:
+        raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
+    check_draft_version(record["draft_version"], expected)
+
+
 def owned_record(record_id: Annotated[int, PathParam(gt=0)], user_id: CurrentUser) -> int:
     """경로의 {record_id}를 FastAPI가 검증한 그 값 그대로 주인 확인 (잘못된 id는 422, 남의 기록은 404).
 

@@ -7,7 +7,7 @@ from threading import Event
 
 import pytest
 from ai.agent.rules import GENERIC_TEMPLATE
-from conftest import sign_in, signed_in_client
+from conftest import draft_version, sign_in, signed_in_client
 from fastapi.testclient import TestClient
 
 from app import db, main, reasons
@@ -46,8 +46,9 @@ def agent(monkeypatch):
 
 
 def recommend(client, text="오늘 좀 지쳤어", emotion="가라앉음", **extra):
-    record_id = client.post("/api/records", json={"text": text}).json()["record_id"]
-    body = {"record_id": record_id, "confirmed_emotion": emotion, **extra}
+    record = client.post("/api/records", json={"text": text}).json()
+    record_id = record["record_id"]
+    body = {"record_id": record_id, "draft_version": record["draft_version"], "confirmed_emotion": emotion, **extra}
     assert client.post("/api/recommendations", json=body).status_code == 200
     return record_id
 
@@ -109,7 +110,8 @@ def test_agent_reads_same_recommendation_when_songs_are_replaced(client, agent, 
         try:
             assert before_songs.wait(timeout=5)
             updated = client.post("/api/recommendations", json={
-                "record_id": record_id, "confirmed_emotion": "가라앉음", "taste_side": "머무름",
+                "record_id": record_id, "draft_version": draft_version(client, record_id),
+                "confirmed_emotion": "가라앉음", "taste_side": "머무름",
             })
             assert updated.status_code == 200
             assert updated.json()["songs"][1]["step"] == "곁에 머물기"
@@ -163,8 +165,11 @@ def test_missing_record_is_404(client, agent):
 
 def test_owner_gets_reasons_but_others_get_404_without_calling_agent(client, agent):
     owner, other = sign_in(client, "reasonowner"), sign_in(client, "reasonother")
-    record_id = client.post("/api/records", json={"text": "오늘"}, headers=owner).json()["record_id"]
-    client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": "가라앉음"}, headers=owner)
+    record = client.post("/api/records", json={"text": "오늘"}, headers=owner).json()
+    record_id = record["record_id"]
+    client.post("/api/recommendations", headers=owner, json={
+        "record_id": record_id, "draft_version": record["draft_version"], "confirmed_emotion": "가라앉음",
+    })
     path = f"/api/records/{record_id}/reasons"
     assert client.post(path, headers=other).status_code == 404 and agent.facts == []
     assert client.post(path, headers=owner).status_code == 200 and len(agent.facts) == 1

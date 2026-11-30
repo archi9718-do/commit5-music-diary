@@ -61,7 +61,7 @@ def test_analyze_then_recommend_then_lp(monkeypatch):
         assert res.status_code == 201
         body = res.json()
         # 감정 결과 양식 그대로인지 확인
-        assert set(body) == {"record_id", "text", "probs", "emotion", "confidence"}
+        assert set(body) == {"record_id", "draft_version", "text", "probs", "emotion", "confidence"}
         assert body["record_id"] > 0
         assert body["text"] == "오늘 좀 지쳤어"
         assert body["probs"] == FAKE_PROBS
@@ -69,8 +69,9 @@ def test_analyze_then_recommend_then_lp(monkeypatch):
         assert body["confidence"] == "높음"
 
         # 사용자가 예측과 다른 감정을 골랐다고 가정 → 확인된 감정으로 추천
-        rec = client.post("/api/recommendations",
-                          json={"record_id": body["record_id"], "confirmed_emotion": "가라앉음"})
+        rec = client.post("/api/recommendations", json={
+            "record_id": body["record_id"], "draft_version": body["draft_version"], "confirmed_emotion": "가라앉음",
+        })
         assert rec.status_code == 200
         assert len(rec.json()["songs"]) == 3
 

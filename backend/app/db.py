@@ -97,15 +97,15 @@ def save_today_record(
     emotion_pred: str | None = None,
     confidence_level: str | None = None,
     emotion_probs: dict[str, float] | None = None,
-) -> int:
-    """오늘 기록을 저장하고 record_id를 돌려줍니다. (팀 결정 2: 같은 날 다시 기록하면 덮어쓰기)
+) -> tuple[int, int]:
+    """오늘 초안을 저장하고 기록 ID와 초안 버전을 반환합니다.
 
     덮어쓸 때 감정·취향 쪽·흐름 종료·추천곡은 새로 시작하고,
     감상 후 응답(mood_after)과 질문 표시 일시(mood_asked_at)는 남겨서 질문이 하루 1번만 나오게 합니다.
     """
     probs_json = json.dumps(emotion_probs, ensure_ascii=False) if emotion_probs is not None else None
     record_date = today_kst()
-    con.execute(
+    record = con.execute(
         """INSERT INTO tb_record
                (user_id, record_date, record_text, emotion_pred, confidence_level, emotion_probs)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -117,15 +117,13 @@ def save_today_record(
                emotion_final    = NULL,
                taste_side       = NULL,
                flow_ended_at    = NULL,
-               draft_version    = tb_record.draft_version + 1""",
+               draft_version    = tb_record.draft_version + 1
+           RETURNING record_id, draft_version""",
         (user_id, record_date, text, emotion_pred, confidence_level, probs_json),
-    )
-    record_id = con.execute(
-        "SELECT record_id FROM tb_record WHERE user_id = ? AND record_date = ?",
-        (user_id, record_date),
-    ).fetchone()["record_id"]
+    ).fetchone()
+    record_id = record["record_id"]
     con.execute("DELETE FROM tb_record_song WHERE record_id = ?", (record_id,))
-    return record_id
+    return record_id, record["draft_version"]
 
 
 def ensure_song(con: sqlite3.Connection, song_id: str, valence: float, arousal: float) -> None:

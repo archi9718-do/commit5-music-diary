@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from conftest import signed_in_client
+from conftest import draft_version, signed_in_client
 
 from app import db, main
 
@@ -28,8 +28,10 @@ def new_record(client):
 
 
 def recommend(client, record_id, **extra):
-    return client.post("/api/recommendations",
-                       json={"record_id": record_id, "confirmed_emotion": "가라앉음", **extra})
+    return client.post("/api/recommendations", json={
+        "record_id": record_id, "draft_version": draft_version(client, record_id),
+        "confirmed_emotion": "가라앉음", **extra,
+    })
 
 
 def stored_side(record_id):

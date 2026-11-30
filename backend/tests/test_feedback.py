@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import Barrier, BrokenBarrierError, local
 
 import pytest
-from conftest import signed_in_client
+from conftest import draft_version, signed_in_client
 from fastapi.testclient import TestClient
 
 from app import main
@@ -23,14 +23,19 @@ def isolated_env(monkeypatch, tmp_path):
 
 
 def make_record_with_songs(client: TestClient, emotion: str = "가라앉음") -> int:
-    record_id = client.post("/api/records", json={"text": "오늘 좀 지쳤어"}).json()["record_id"]
-    res = client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": emotion})
+    record = client.post("/api/records", json={"text": "오늘 좀 지쳤어"}).json()
+    record_id = record["record_id"]
+    res = client.post("/api/recommendations", json={
+        "record_id": record_id, "draft_version": record["draft_version"], "confirmed_emotion": emotion,
+    })
     assert res.status_code == 200
     return record_id
 
 
-def feedback(client: TestClient, record_id: int, order: int, **body):
-    return client.patch(f"/api/records/{record_id}/songs/{order}", json=body)
+def feedback(client: TestClient, record_id: int, order: int, *, version=None, **body):
+    if version is None:
+        version = draft_version(client, record_id)
+    return client.patch(f"/api/records/{record_id}/songs/{order}", json={"draft_version": version, **body})
 
 
 def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
@@ -111,7 +116,7 @@ def test_engrave_selection_and_record_only():
 def test_feedback_errors():
     with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
-        assert feedback(client, 9999, 1, is_liked=True).status_code == 404
+        assert feedback(client, 9999, 1, version=1, is_liked=True).status_code == 404
         assert feedback(client, record_id, 4, is_liked=True).status_code == 422  # 순서는 1~3
         assert feedback(client, record_id, 1).status_code == 422  # 아무 항목도 안 보냄
         assert client.post("/api/records/9999/engrave", json={"draft_version": 1}).status_code == 404

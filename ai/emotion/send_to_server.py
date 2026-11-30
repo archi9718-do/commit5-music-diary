@@ -49,6 +49,7 @@ def main():
 
         # 2) 감정 예측 (결과 양식 dict, 확률 합은 이미 1로 보정됨)
         result = predict_emotion(text, record_id)
+        result["draft_version"] = record["draft_version"]
 
         # 3) 서버로 보내기
         saved = post_json("/api/emotions", result, token)

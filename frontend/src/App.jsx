@@ -4,7 +4,7 @@ import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPO
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript} from "./api.js";
 import {readParticipant, startNextParticipant} from "./participant.js";
 import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
-import {moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
+import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
 
 const PAGES={
   start:["시작","시작"],
@@ -189,7 +189,7 @@ export default function App(){
     const path=`/records/${recovery.recordId}`;
     Promise.all([request(`${path}/lp`),request(`${path}/post-listening`)]).then(([lp,state])=>{
       if(!active||!isCurrent())return;
-      if(lp.draft_version!==recovery.draftVersion){
+      if(lp.draft_version!==recovery.draftVersion||state.draft_version!==recovery.draftVersion){
         writePendingLP(null);
         setRecovery(null);
         setFlash("기록이 바뀌어 임시 LP를 불러오지 못했어요.");
@@ -243,11 +243,14 @@ export default function App(){
       const body=action==="finish"?{is_skipped:false,is_completed:true}
         :{is_liked:next.liked,is_skipped:next.skipped};
       try{
-        const saved=await request(`/records/${draft.recordId}/songs/${track.order}`,"PATCH",body);
+        const saved=await request(`/records/${draft.recordId}/songs/${track.order}`,"PATCH",{
+          ...body,draft_version:draft.draftVersion,
+        });
         reactionStates.current={...reactionStates.current,[id]:songState(saved)};
       }catch(error){
-        if(error.status!==409)throw error;
+        if(error.status!==409||isStaleDraft(error))throw error;
         const lp=await request(`/records/${draft.recordId}/lp`);
+        if(lp.draft_version!==draft.draftVersion)throw error;
         reactionStates.current=lpStates(lp.songs);
       }
     }else{
@@ -265,7 +268,7 @@ export default function App(){
     if(pending.current)return;
     if(action==="finish"&&!queueCompletion(unsavedCompletions.current,id,reactionStates.current[id]?.completed))return;
     reactions.current=reactions.current.then(()=>action==="finish"?saveCompletion(id):saveReaction(id,action))
-      .catch(()=>setFlash(action==="finish"?"완청 기록을 저장하지 못했어요. 감상 마치기를 누르면 다시 저장해요.":"곡 반응을 저장하지 못했어요. 다시 시도해주세요."));
+      .catch(error=>setFlash(isStaleDraft(error)?error.message:action==="finish"?"완청 기록을 저장하지 못했어요. 감상 마치기를 누르면 다시 저장해요.":"곡 반응을 저장하지 못했어요. 다시 시도해주세요."));
   }
   function analyze(words,kind,isDemo=false){
     if(pending.current)return;
@@ -283,19 +286,17 @@ export default function App(){
     go("loading");
     return run(async()=>{
       const body={text:words.trim()};
-      let recordId, output;
+      let record, output;
       try{
-        const data=await request("/records/analyze","POST",body);
-        recordId=data.record_id;
-        output=analysisResult(data);
+        record=await request("/records/analyze","POST",body);
+        output=analysisResult(record);
       }catch(error){
         if(error.status!==503)throw error;
-        const record=await request("/records","POST",body);
-        recordId=record.record_id;
+        record=await request("/records","POST",body);
         output=emptyResult;
         setFlash("자동 분석을 사용할 수 없어 감정을 직접 선택해주세요.");
       }
-      patch({recordId});
+      patch({recordId:record.record_id,draftVersion:record.draft_version});
       setResult(output);
       go(output.kind,false);
     },failed);
@@ -324,16 +325,19 @@ export default function App(){
   function recommendFor(id,{taste=parseTaste(read(TASTE_KEY,null))}={}){
     if(pending.current)return;
     return run(async()=>{
-      let recordId=draft.recordId, draftVersion, tracks={}, songs=recommend(id);
+      let recordId=draft.recordId, draftVersion=draft.draftVersion, tracks={}, songs=recommend(id);
       if(!draft.demo){
         if(!recordId||draft.saved){
           const record=await request("/records","POST",{text:draft.input.trim()});
           recordId=record.record_id;
-          patch({recordId,replacing:true,saved:false});
+          draftVersion=record.draft_version;
+          patch({recordId,draftVersion,replacing:true,saved:false});
         }
         const label=moodInfo(id).label;
         const side=tasteSideFor(taste,label);
-        const recommended=await request("/recommendations","POST",{record_id:recordId,confirmed_emotion:label,...(side?{taste_side:side}:{})});
+        const recommended=await request("/recommendations","POST",{
+          record_id:recordId,draft_version:draftVersion,confirmed_emotion:label,...(side?{taste_side:side}:{}),
+        });
         const lp=await request(`/records/${recordId}/lp`);
         if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
         draftVersion=lp.draft_version;
@@ -377,7 +381,7 @@ export default function App(){
       // ponytail: 위험 문장 검사가 서버 저장 뒤에 일어남. 글 경로처럼 앞에서 막으려면 받아쓰기 전용 API 필요
       if(classify(data.text).kind==="risk"){go("risk",false);return;}
       const output=analysisResult(data);
-      setDraft({...fresh(),input:data.text,mode:"voice",replacing:true,recordId:data.record_id});
+      setDraft({...fresh(),input:data.text,mode:"voice",replacing:true,recordId:data.record_id,draftVersion:data.draft_version});
       setResult(output);
       setFlash(`받아쓴 글: ${data.text}`);
       go(output.kind,false);
@@ -449,20 +453,23 @@ export default function App(){
         }
       }
       const path=`/records/${draft.recordId}`;
-      const state=await request(`${path}/flow/end`,"POST");
+      const draftRequest={draft_version:draft.draftVersion};
+      const state=await request(`${path}/flow/end`,"POST",draftRequest);
       if(!isCurrent())return;
       const lp=await request(`${path}/lp`);
       if(!isCurrent())return;
+      if(lp.draft_version!==draft.draftVersion)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
       reactionStates.current=lpStates(lp.songs);
       patch({tracks:reactionStates.current});
       let question=state;
       if(state.should_ask_mood){
         try{
-          question=await request(`${path}/mood-question`,"POST");
+          question=await request(`${path}/mood-question`,"POST",draftRequest);
         }catch(error){
           if(!isCurrent())return;
-          if(error.status!==409)throw error;
+          if(error.status!==409||isStaleDraft(error))throw error;
           question=await request(`${path}/post-listening`);
+          if(question.draft_version!==draft.draftVersion)throw error;
         }
       }
       if(!isCurrent())return;
@@ -488,7 +495,7 @@ export default function App(){
       const path=`/records/${draft.recordId}`;
       rememberMood(response);
       patch({response});
-      const saved=await saveMoodAnswer(request,path,response);
+      const saved=await saveMoodAnswer(request,path,response,draft.draftVersion);
       if(isCurrent())prepareLP(saved.mood_after);
     },message=>{if(isCurrent())setFlash(message);});
   }
