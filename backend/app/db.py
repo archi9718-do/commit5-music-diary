@@ -7,8 +7,11 @@
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from .schemas import DraftBaseline
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "moodwave.db"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
@@ -86,6 +89,24 @@ def today_kst() -> str:
     return datetime.now(KST).date().isoformat()
 
 
+def today_draft(con: sqlite3.Connection, user_id: int) -> DraftBaseline:
+    record_date = today_kst()
+    row = con.execute(
+        "SELECT record_id, draft_version FROM tb_record WHERE user_id = ? AND record_date = ?",
+        (user_id, record_date),
+    ).fetchone()
+    return DraftBaseline(
+        record_date=record_date,
+        record_id=row["record_id"] if row else None,
+        draft_version=row["draft_version"] if row else None,
+    )
+
+
+def read_today_draft(user_id: int) -> DraftBaseline:
+    with closing(connect()) as con:
+        return today_draft(con, user_id)
+
+
 def utc_timestamp(value: datetime) -> str:
     return value.isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -97,6 +118,8 @@ def save_today_record(
     emotion_pred: str | None = None,
     confidence_level: str | None = None,
     emotion_probs: dict[str, float] | None = None,
+    *,
+    record_date: str | None = None,
 ) -> tuple[int, int]:
     """오늘 초안을 저장하고 기록 ID와 초안 버전을 반환합니다.
 
@@ -104,7 +127,7 @@ def save_today_record(
     감상 후 응답(mood_after)과 질문 표시 일시(mood_asked_at)는 남겨서 질문이 하루 1번만 나오게 합니다.
     """
     probs_json = json.dumps(emotion_probs, ensure_ascii=False) if emotion_probs is not None else None
-    record_date = today_kst()
+    record_date = record_date if record_date is not None else today_kst()
     record = con.execute(
         """INSERT INTO tb_record
                (user_id, record_date, record_text, emotion_pred, confidence_level, emotion_probs)

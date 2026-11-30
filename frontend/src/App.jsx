@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript} from "./api.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation} from "./api.js";
 import {readParticipant, startNextParticipant} from "./participant.js";
 import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
 import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
@@ -125,6 +125,7 @@ export default function App(){
   const navigation=useRef({page,revision:0});
   const [recovery,setRecovery]=useState(()=>["react","complete","engrave"].includes(route())?readPendingLP():null);
   const [recoveryError,setRecoveryError]=useState("");
+  const [recommendationRecovery,setRecommendationRecovery]=useState(null);
   const [entry,setEntry]=useState(()=>read(PREF,"record")==="history"?"history":"record");
   const [records,setRecords]=useState(()=>{const a=read(STORE,[]);return Array.isArray(a)?a.filter(r=>r&&typeof r.day==="string"):[];});
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
@@ -291,8 +292,8 @@ export default function App(){
         record=await request("/records/analyze","POST",body);
         output=analysisResult(record);
       }catch(error){
-        if(error.status!==503)throw error;
-        record=await request("/records","POST",body);
+        if(error.status!==503||error.detail?.code!=="analysis_unavailable"||!error.detail.expected_draft)throw error;
+        record=await request("/records","POST",{...body,expected_draft:error.detail.expected_draft});
         output=emptyResult;
         setFlash("자동 분석을 사용할 수 없어 감정을 직접 선택해주세요.");
       }
@@ -322,8 +323,34 @@ export default function App(){
     setQuiz({...quiz,answers,taste,tasteSaved});
     go("taste-result",false);
   }
+  function showRecommendation(update){
+    reactionStates.current=update.tracks;
+    unsavedCompletions.current.clear();
+    setCompletionSaveFailed(false);
+    setRecommendationRecovery(null);
+    if(!draft.demo)writePendingLP(null);
+    patch({...update,askMood:false,engrave:[]});
+    setIndex(0);
+    go("recommend");
+  }
+  function resumeRecommendation(){
+    const isCurrent=activeView();
+    return run(async()=>{
+      const current=await loadDraftRecommendation(request,recommendationRecovery.recordId);
+      if(!isCurrent())return;
+      if(!current){
+        setFlash("이어갈 추천이 아직 없어요. 감정을 다시 확인해 주세요.");
+        return;
+      }
+      reasonSeq.current++;
+      showRecommendation({...current,replacing:true,saved:false});
+    },message=>{if(isCurrent())setFlash(message);});
+  }
   function recommendFor(id,{taste=parseTaste(read(TASTE_KEY,null))}={}){
     if(pending.current)return;
+    const view=navigation.current;
+    const isCurrent=activeView();
+    setRecommendationRecovery(null);
     return run(async()=>{
       let recordId=draft.recordId, draftVersion=draft.draftVersion, tracks={}, songs=recommend(id);
       if(!draft.demo){
@@ -335,22 +362,22 @@ export default function App(){
         }
         const label=moodInfo(id).label;
         const side=tasteSideFor(taste,label);
-        const recommended=await request("/recommendations","POST",{
-          record_id:recordId,draft_version:draftVersion,confirmed_emotion:label,...(side?{taste_side:side}:{}),
-        });
-        const lp=await request(`/records/${recordId}/lp`);
-        if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
-        draftVersion=lp.draft_version;
-        songs=lpTracks(lp.songs,id);
-        tracks=lpStates(lp.songs);
+        try{
+          const recommended=await request("/recommendations","POST",{
+            record_id:recordId,draft_version:draftVersion,confirmed_emotion:label,...(side?{taste_side:side}:{}),
+          });
+          const lp=await request(`/records/${recordId}/lp`);
+          if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
+          draftVersion=lp.draft_version;
+          songs=lpTracks(lp.songs,id);
+          tracks=lpStates(lp.songs);
+        }catch(error){
+          if(isCurrent())setRecommendationRecovery({recordId,view});
+          throw error;
+        }
       }
-      reactionStates.current=tracks;
-      unsavedCompletions.current.clear();
-      setCompletionSaveFailed(false);
-      if(!draft.demo)writePendingLP(null);
-      patch({mood:id,queue:songs,tracks,draftVersion,response:"",askMood:false,engrave:[]});
-      setIndex(0);
-      go("recommend");
+      if(!isCurrent())return;
+      showRecommendation({mood:id,queue:songs,tracks,draftVersion,response:""});
       // 이유 한 줄은 기다리지 않음: 단계 이름이 먼저 보이고, 응답이 오면 그 칸만 바꿈
       const seq=++reasonSeq.current;
       if(!draft.demo)request(`/records/${recordId}/reasons`,"POST").then(data=>{
@@ -605,6 +632,8 @@ export default function App(){
       <main ref={main} className={`screen page-${page}`} inert={busy?"":undefined} aria-busy={busy}>
         {pendingMood&&<Btn variant="secondary" onClick={()=>{setRecoveryError("");setRecovery(pendingMood);go("complete");}}>감상 후 기록 이어서 하기</Btn>}
         {screen()}
+        {recommendationRecovery?.view===navigation.current&&recommendationRecovery.recordId===draft.recordId&&
+          <div className="actions"><Btn variant="secondary" disabled={busy} onClick={resumeRecommendation}>현재 초안의 추천 이어보기</Btn></div>}
       </main>
       {!noTabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(!pending.current)(id==="today"?goToday():go(id));}}><Icon name={ico}/><span>{label}</span></button>)}</nav>}
       {flash&&<div className="toast" role="status">{flash}</div>}

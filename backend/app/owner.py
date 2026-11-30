@@ -7,7 +7,8 @@ from fastapi import HTTPException
 from fastapi import Path as PathParam
 
 from .auth import CurrentUser
-from .db import connect, record_owner
+from .db import connect, record_owner, today_draft
+from .schemas import DraftBaseline
 
 
 def require_owner(con, record_id: int, user_id: int) -> None:
@@ -16,12 +17,21 @@ def require_owner(con, record_id: int, user_id: int) -> None:
         raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
 
 
+def _stale_draft() -> HTTPException:
+    return HTTPException(status_code=409, detail={
+        "code": "stale_draft",
+        "message": "기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 시도해 주세요.",
+    })
+
+
 def check_draft_version(current: int, expected: int) -> None:
     if current != expected:
-        raise HTTPException(status_code=409, detail={
-            "code": "stale_draft",
-            "message": "기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 시도해 주세요.",
-        })
+        raise _stale_draft()
+
+
+def require_unchanged_today_draft(con, user_id: int, expected: DraftBaseline) -> None:
+    if today_draft(con, user_id) != expected:
+        raise _stale_draft()
 
 
 def require_draft_version(con, record_id: int, expected: int) -> None:

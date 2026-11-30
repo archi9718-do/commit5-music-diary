@@ -22,21 +22,29 @@ from .db import (
     ensure_song,
     init_db,
     read_lp_songs,
+    read_today_draft,
     save_record_snapshot,
     save_today_record,
 )
-from .owner import owned_record, require_draft_version, require_owner
+from .owner import (
+    owned_record,
+    require_draft_version,
+    require_owner,
+    require_unchanged_today_draft,
+)
 from .post_listening import router as post_listening_router
 from .reasons import router as reasons_router
 from .recommender import ScoreDataError, load_recommendation_candidates, recommend_three
 from .schemas import (
     MAX_RECORD_TEXT_LENGTH,
+    DraftBaseline,
     DraftEmotionResult,
     EmotionResult,
     EngraveRequest,
     RecommendationRequest,
     RecommendationResponse,
     RecordCreate,
+    RecordStart,
     SongFeedback,
     SongFeedbackUpdate,
 )
@@ -155,17 +163,19 @@ def health():
 
 
 @app.post("/api/records", status_code=201, tags=["기록"])
-def create_record(payload: RecordCreate, user_id: CurrentUser):
+def create_record(payload: RecordStart, user_id: CurrentUser):
     """먼저 기록 ID를 발급합니다. 이후 상현의 분석 JSON에 이 ID를 포함합니다.
 
     같은 날 다시 부르면 오늘의 초안을 덮어쓰고 같은 ID를 반환합니다.
     """
-    con = connect()
-    try:
-        with con:
-            record_id, draft_version = save_today_record(con, user_id, payload.text)
-    finally:
-        con.close()
+    with closing(connect()) as con, con:
+        if payload.expected_draft is not None:
+            con.execute("BEGIN IMMEDIATE")
+            require_unchanged_today_draft(con, user_id, payload.expected_draft)
+        record_id, draft_version = save_today_record(
+            con, user_id, payload.text,
+            record_date=payload.expected_draft.record_date if payload.expected_draft else None,
+        )
     return {"record_id": record_id, "draft_version": draft_version, "text": payload.text}
 
 
@@ -181,7 +191,20 @@ def analyze_record(payload: RecordCreate, user_id: CurrentUser):
     #    (2,000자 초과는 RecordCreate가 이미 422로 막습니다.)
     if not payload.text.strip():
         raise HTTPException(status_code=422, detail="감정을 분석할 글이 비어 있습니다.")
-    return _analyze_and_save(payload.text, user_id)
+    expected = read_today_draft(user_id)
+    try:
+        return _analyze_and_save(payload.text, user_id, expected)
+    except HTTPException as exc:
+        if exc.status_code != 503:
+            raise
+        with closing(connect()) as con:
+            require_unchanged_today_draft(con, user_id, expected)
+        # 자동 분석 없이 이어갈 때도 최초 초안에 대한 검사 결과를 재사용합니다.
+        raise HTTPException(status_code=503, detail={
+            "code": "analysis_unavailable",
+            "message": exc.detail,
+            "expected_draft": expected.model_dump(),
+        }) from exc
 
 
 def _check_emotion_ready() -> None:
@@ -199,7 +222,9 @@ def _log_model_failure(label: str, exc: Exception) -> None:
     logger.warning("%s 실패: %s [%s]", label, type(exc).__name__, locations)
 
 
-def _analyze_and_save(text: str, user_id: int, audio: bytes | None = None) -> DraftEmotionResult:
+def _analyze_and_save(
+    text: str, user_id: int, expected: DraftBaseline, audio: bytes | None = None,
+) -> DraftEmotionResult:
     """글 감정을 검증하고, 녹음이면 검증된 결합 결과를 우선해 저장합니다."""
     _check_emotion_ready()
 
@@ -227,17 +252,16 @@ def _analyze_and_save(text: str, user_id: int, audio: bytes | None = None) -> Dr
             _log_model_failure("목소리 감정", exc)
 
     # 3) 기록과 감정 결과를 한 번에 저장 (/api/emotions와 같은 칸에 저장)
-    con = connect()
-    try:
-        with con:
-            record_id, draft_version = save_today_record(
-                con, user_id, checked.text,
-                emotion_pred=checked.emotion,
-                confidence_level=checked.confidence,
-                emotion_probs=checked.probs,
-            )
-    finally:
-        con.close()
+    with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
+        require_unchanged_today_draft(con, user_id, expected)
+        record_id, draft_version = save_today_record(
+            con, user_id, checked.text,
+            emotion_pred=checked.emotion,
+            confidence_level=checked.confidence,
+            emotion_probs=checked.probs,
+            record_date=expected.record_date,
+        )
 
     return DraftEmotionResult.model_validate(
         checked.model_dump() | {"record_id": record_id, "draft_version": draft_version}
@@ -264,6 +288,7 @@ async def analyze_voice(request: Request, user_id: CurrentUser):
         raise HTTPException(status_code=400, detail="녹음 요청의 길이 정보가 올바르지 않습니다.") from exc
     if declared_size > MAX_AUDIO_BYTES:
         raise HTTPException(status_code=413, detail="녹음 파일은 3MB 이하여야 합니다.")
+    expected = await run_in_threadpool(read_today_draft, user_id)
     audio = bytearray()
     async for chunk in request.stream():
         if len(audio) + len(chunk) > MAX_AUDIO_BYTES:
@@ -273,10 +298,10 @@ async def analyze_voice(request: Request, user_id: CurrentUser):
         raise HTTPException(status_code=400, detail="녹음 파일이 비어 있습니다.")
 
     # 모델 계산은 오래 걸리므로 별도 스레드에서 (서버의 다른 요청이 멈추지 않게)
-    return await run_in_threadpool(_voice_to_result, bytes(audio), user_id)
+    return await run_in_threadpool(_voice_to_result, bytes(audio), user_id, expected)
 
 
-def _voice_to_result(audio: bytes, user_id: int) -> DraftEmotionResult:
+def _voice_to_result(audio: bytes, user_id: int, expected: DraftBaseline) -> DraftEmotionResult:
     if not STT_STATUS["ready"] or stt_service is None:
         raise HTTPException(
             status_code=503,
@@ -304,7 +329,7 @@ def _voice_to_result(audio: bytes, user_id: int) -> DraftEmotionResult:
             "code": "uncertain_transcript", "text": text,
             "message": "이렇게 들었어요. 맞으면 이대로 기록하고, 아니면 다시 녹음해 주세요.",
         })
-    return _analyze_and_save(text, user_id, audio)
+    return _analyze_and_save(text, user_id, expected, audio)
 
 
 @app.post("/api/emotions", tags=["감정 인식 연동"])

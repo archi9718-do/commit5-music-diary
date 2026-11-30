@@ -75,6 +75,17 @@ export const lpStates = songs => Object.fromEntries(
   songs.map(song => [`server:${song.song_id}`, songState(song)]),
 );
 
+export async function loadDraftRecommendation(read, recordId) {
+  const lp = await read(`/records/${recordId}/lp`);
+  const mood = moodId(lp.confirmed_emotion);
+  if (lp.record_id !== recordId || !mood || !Array.isArray(lp.songs) || lp.songs.length !== 3
+      || !Number.isSafeInteger(lp.draft_version) || lp.draft_version < 1) return null;
+  return {
+    recordId, draftVersion: lp.draft_version, input: lp.text ?? "", mood,
+    queue: lpTracks(lp.songs, mood), tracks: lpStates(lp.songs), response: lp.mood_after ?? "",
+  };
+}
+
 // 추천 이유 응답을 큐에 반영. 기다리는 사이 기록이나 곡이 바뀌었으면 null(버림).
 export function applyReasons(queue, sentRecordId, currentRecordId, data) {
   const ids = data?.reasons?.map(r => `server:${r.song_id}`) ?? [];

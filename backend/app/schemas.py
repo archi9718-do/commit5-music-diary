@@ -22,6 +22,23 @@ class RecordCreate(BaseModel):
     text: str = Field(default="", max_length=MAX_RECORD_TEXT_LENGTH)
 
 
+class DraftBaseline(BaseModel):
+    record_date: str
+    record_id: int | None = Field(ge=1, strict=True)
+    draft_version: int | None = Field(ge=1, strict=True)
+
+    @model_validator(mode="after")
+    def check_record_and_version(self):
+        if (self.record_id is None) != (self.draft_version is None):
+            raise ValueError("기록 ID와 초안 버전은 함께 보내야 합니다.")
+        return self
+
+
+class RecordStart(RecordCreate):
+    # 자동 분석을 대신해 글만 기록할 때도 처음 봤던 초안이 유지되는지 확인합니다.
+    expected_draft: DraftBaseline | None = None
+
+
 class DraftVersionRequest(BaseModel):
     draft_version: int = Field(ge=1, strict=True)
 

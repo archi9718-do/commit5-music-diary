@@ -3,7 +3,9 @@
 진짜 Whisper·감정 모델 대신 가짜 함수를 끼워 넣어 torch가 없는 컴퓨터에서도 돌아갑니다.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from conftest import signed_in_client
@@ -52,6 +54,32 @@ def test_voice_returns_same_format_as_analyze(monkeypatch):
         # 같은 날 다시 녹음하면 같은 기록을 덮어씀 (analyze와 같은 규칙)
         assert post_voice(client).json()["record_id"] == body["record_id"]
         assert count_records() == 1
+
+
+def test_delayed_transcription_cannot_replace_newer_draft(monkeypatch):
+    started, resume = Event(), Event()
+
+    class SlowSttService(FakeSttService):
+        def transcribe(self, audio_bytes):
+            started.set()
+            assert resume.wait(timeout=5)
+            return super().transcribe(audio_bytes)
+
+    monkeypatch.setattr(main, "stt_service", SlowSttService())
+    with signed_in_client(main.app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(post_voice, client)
+        try:
+            assert started.wait(timeout=5)
+            newer = client.post("/api/records", json={"text": "받아쓰기 도중에 작성한 글"})
+            assert newer.status_code == 201
+        finally:
+            resume.set()
+        response = pending.result(timeout=5)
+        assert response.status_code == 409 and response.json()["detail"]["code"] == "stale_draft"
+        record = newer.json()
+        lp = client.get(f"/api/records/{record['record_id']}/lp").json()
+        assert lp["text"] == record["text"]
+        assert lp["draft_version"] == record["draft_version"]
 
 
 @pytest.mark.parametrize(("stt", "data", "code"), [

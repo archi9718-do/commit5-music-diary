@@ -4,7 +4,9 @@
 그래서 torch·모델 폴더가 없는 컴퓨터에서도 이 시험은 그대로 돌아갑니다.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import pytest
 from conftest import signed_in_client
@@ -81,6 +83,35 @@ def test_analyze_then_recommend_then_lp(monkeypatch):
         assert len(lp.json()["songs"]) == 3
 
 
+@pytest.mark.parametrize("existing_draft", [False, True])
+def test_delayed_analysis_cannot_replace_newer_draft(monkeypatch, existing_draft):
+    started, resume = Event(), Event()
+
+    class SlowEmotionService(FakeEmotionService):
+        def analyze_text(self, text, record_id=None):
+            started.set()
+            assert resume.wait(timeout=5)
+            return super().analyze_text(text, record_id)
+
+    monkeypatch.setattr(main, "emotion_service", SlowEmotionService())
+    with signed_in_client(main.app) as client, ThreadPoolExecutor(max_workers=1) as pool:
+        if existing_draft:
+            assert client.post("/api/records", json={"text": "처음 초안"}).status_code == 201
+        pending = pool.submit(client.post, "/api/records/analyze", json={"text": "먼저 분석 요청한 글"})
+        try:
+            assert started.wait(timeout=5)
+            newer = client.post("/api/records", json={"text": "나중에 작성한 글"})
+            assert newer.status_code == 201
+        finally:
+            resume.set()
+        response = pending.result(timeout=5)
+        assert response.status_code == 409 and response.json()["detail"]["code"] == "stale_draft"
+        record = newer.json()
+        lp = client.get(f"/api/records/{record['record_id']}/lp").json()
+        assert lp["text"] == record["text"]
+        assert lp["draft_version"] == record["draft_version"]
+
+
 def test_empty_text_returns_422_and_saves_nothing(monkeypatch):
     monkeypatch.setattr(main, "emotion_service", FakeEmotionService())
     with signed_in_client(main.app) as client:
@@ -97,9 +128,21 @@ def test_model_missing_returns_503_but_other_api_work(monkeypatch):
     with signed_in_client(main.app) as client:
         assert client.get("/health").status_code == 200
         before = count_records()
-        assert client.post("/api/records/analyze", json={"text": "테스트"}).status_code == 503
+        failed = client.post("/api/records/analyze", json={"text": "자동 분석 요청"})
+        assert failed.status_code == 503
+        expected = failed.json()["detail"]["expected_draft"]
         assert count_records() == before
-        assert client.post("/api/records", json={"text": "테스트"}).status_code == 201  # 기존 경로는 정상
+        assert expected["record_id"] is None and expected["draft_version"] is None
+        assert client.post("/api/records", json={"text": "새 초안"}).status_code == 201
+        stale = client.post("/api/records", json={"text": "이전 글", "expected_draft": expected})
+        assert stale.status_code == 409 and stale.json()["detail"]["code"] == "stale_draft"
+        current = client.post("/api/records/analyze", json={"text": "다시 분석 요청"})
+        assert current.status_code == 503
+        latest = current.json()["detail"]["expected_draft"]
+        plain = client.post("/api/records", json={"text": "감정 직접 선택", "expected_draft": latest})
+        assert plain.status_code == 201
+        assert plain.json()["record_id"] == latest["record_id"]
+        assert plain.json()["draft_version"] == latest["draft_version"] + 1
 
 
 def test_package_missing_returns_503(monkeypatch):
