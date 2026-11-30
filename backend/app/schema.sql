@@ -1,6 +1,6 @@
 -- MoodWave DB 스키마 v5 (SQLite)
 -- 기준: 테이블 명세서 v5 (2026-11-13). 서버가 켜질 때 db.init_db()가 이 파일을 실행합니다.
--- 이미 있는 표는 건드리지 않습니다(IF NOT EXISTS). 구조를 바꿨다면 개발용 DB 파일을 지우고 다시 켜세요.
+-- 새 표는 IF NOT EXISTS로 만들고, 로그인·취향 관련 열은 db.init_db()에서 기존 DB에도 추가합니다.
 -- 외래키 검사는 db.connect()에서 연결마다 켭니다(PRAGMA foreign_keys = ON).
 
 -- ---------------------------------------------------------------------
@@ -8,11 +8,20 @@
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tb_user (
   user_id               INTEGER PRIMARY KEY AUTOINCREMENT,              -- 회원 ID
-  email                 TEXT    NOT NULL UNIQUE,                        -- 로그인 ID
+  email                 TEXT    NOT NULL UNIQUE,                        -- 이메일 또는 로그인 아이디
   password_hash         TEXT    NOT NULL,                               -- 비밀번호 해시(원문 저장 금지)
   created_at            TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,     -- 가입 일시
   record_consent_agreed INTEGER NOT NULL DEFAULT 0
-                        CHECK (record_consent_agreed IN (0, 1))         -- 녹음·기록 동의 0/1
+                        CHECK (record_consent_agreed IN (0, 1)),        -- 녹음·기록 동의 0/1
+  taste_answers         TEXT    CHECK (taste_answers IS NULL OR json_valid(taste_answers)),
+  taste_taken_at        TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tb_session (
+  token_hash TEXT PRIMARY KEY NOT NULL,
+  user_id    INTEGER NOT NULL UNIQUE REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
 );
 
 -- ---------------------------------------------------------------------
@@ -88,6 +97,8 @@ CREATE TABLE IF NOT EXISTS tb_record (
   mood_after       TEXT    CHECK (mood_after IN ('조금 나아졌어요', '그대로예요', '더 무거워졌어요', '무응답')), -- 감상 후 응답
   mood_asked_at    TEXT,                                                -- 감상 후 질문을 화면에 띄운 일시, 안 띄웠으면 NULL
   taste_side       TEXT    CHECK (taste_side IN ('위로','머무름','진정','발산','유지','증폭','잔잔','전환')), -- 추천에 쓴 쪽, 검사 안 했으면 NULL
+  saved_at         TEXT,                                                -- 마지막으로 내역에 저장한 일시
+  draft_version    INTEGER NOT NULL DEFAULT 1 CHECK (draft_version >= 1), -- 기록 내용·추천 목록을 갱신할 때 증가
   created_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at       TEXT    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   UNIQUE (user_id, record_date),
@@ -102,6 +113,12 @@ FOR EACH ROW WHEN NEW.updated_at = OLD.updated_at
 BEGIN
   UPDATE tb_record SET updated_at = CURRENT_TIMESTAMP WHERE record_id = NEW.record_id;
 END;
+
+-- 재기록 중에도 계정 내역에 보여 줄 마지막 저장본.
+CREATE TABLE IF NOT EXISTS tb_saved_record (
+  record_id INTEGER PRIMARY KEY REFERENCES tb_record (record_id) ON DELETE CASCADE,
+  content   TEXT NOT NULL CHECK (json_valid(content))
+);
 
 -- ---------------------------------------------------------------------
 -- 6. 하루 추천곡 및 반응 (tb_record_song)

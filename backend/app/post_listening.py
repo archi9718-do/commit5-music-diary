@@ -4,8 +4,9 @@ from sqlite3 import Connection, Row
 from fastapi import APIRouter, Depends, HTTPException, Path
 
 from .db import connect
-from .owner import owned_record
+from .owner import check_draft_version, owned_record
 from .schemas import (
+    DraftVersionRequest,
     MoodAfterState,
     MoodAfterUpdate,
     MoodQuestionState,
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/api/records", tags=["감상 후 기분"], dependenci
 
 def _read_record(con: Connection, record_id: int) -> Row:
     record = con.execute(
-        """SELECT r.record_id, r.emotion_final, r.mood_after,
+        """SELECT r.record_id, r.draft_version, r.emotion_final, r.mood_after,
                   strftime('%Y-%m-%dT%H:%M:%SZ', r.flow_ended_at) AS flow_ended_at,
                   strftime('%Y-%m-%dT%H:%M:%SZ', r.mood_asked_at) AS mood_asked_at,
                   COUNT(s.recommend_order) AS song_count,
@@ -55,10 +56,11 @@ def get_post_listening(record_id: int = Path(gt=0)):
 
 
 @router.post("/{record_id}/flow/end", response_model=PostListeningState)
-def end_listening(record_id: int = Path(gt=0)):
+def end_listening(payload: DraftVersionRequest, record_id: int = Path(gt=0)):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         record = _read_record(con, record_id)
+        check_draft_version(record["draft_version"], payload.draft_version)
         if record["emotion_final"] is None or record["song_count"] != 3:
             raise HTTPException(status_code=409, detail="감정을 확정하고 3곡을 추천받은 뒤 감상을 마칠 수 있습니다.")
         if record["flow_ended_at"] is None:
@@ -71,10 +73,11 @@ def end_listening(record_id: int = Path(gt=0)):
 
 
 @router.post("/{record_id}/mood-question", response_model=MoodQuestionState)
-def allow_mood_question(record_id: int = Path(gt=0)):
+def allow_mood_question(payload: DraftVersionRequest, record_id: int = Path(gt=0)):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         record = _read_record(con, record_id)
+        check_draft_version(record["draft_version"], payload.draft_version)
         if record["mood_asked_at"] is not None:
             return MoodQuestionState(**dict(record), show_question=False)
         if not _should_ask(record):
@@ -91,6 +94,7 @@ def save_mood_after(payload: MoodAfterUpdate, record_id: int = Path(gt=0)):
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
         record = _read_record(con, record_id)
+        check_draft_version(record["draft_version"], payload.draft_version)
         if record["mood_asked_at"] is None:
             raise HTTPException(status_code=409, detail="감상 후 기분 질문이 표시된 뒤에 응답할 수 있습니다.")
         if record["mood_after"] is not None:

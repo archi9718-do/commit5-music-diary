@@ -7,20 +7,15 @@
 import json
 import os
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from .schemas import DraftBaseline
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "moodwave.db"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 AUDIO_SCHEMA_PATH = SCHEMA_PATH.with_name("audio_schema.sql")
-
-# 로그인 구현 전까지 모든 기록을 이 시연용 회원 1명에게 저장합니다.
-# 로그인이 붙으면 get_demo_user_id() 대신 로그인한 회원의 user_id를 넘기면 됩니다.
-DEMO_USER_EMAIL = "demo@moodwave.local"
-DEMO_PASSWORD_HASH = "login-not-implemented"
-# 12/7 평가: 시연 기기 한 대를 돌려 쓰므로 화면이 만든 4자리 참여자 코드(X-Participant 헤더)마다 회원을 나눕니다.
-# 참여자 코드는 인증이 아닙니다(헤더는 바꿀 수 있음). 참여자끼리 기록이 섞이지 않게 하는 용도입니다.
-PARTICIPANT_PATTERN = r"^[A-Z0-9]{4}$"
 
 # 기록 날짜는 한국 날짜로 정합니다. (SQLite CURRENT_TIMESTAMP는 UTC라서 쓰지 않음)
 # zoneinfo 대신 고정 +9시간을 써서 Windows에 tzdata가 없어도 동작합니다.
@@ -50,11 +45,8 @@ def init_db() -> None:
             # 여러 서버가 같은 기존 DB를 열어도 열 확인과 추가를 한 번에 실행합니다.
             con.execute("BEGIN IMMEDIATE")
             add_taste_side_column(con)
+            add_login_columns(con)
             init_audio_catalog(con)
-            con.execute(
-                "INSERT OR IGNORE INTO tb_user (email, password_hash) VALUES (?, ?)",
-                (DEMO_USER_EMAIL, DEMO_PASSWORD_HASH),
-            )
     finally:
         con.close()
 
@@ -72,24 +64,20 @@ def init_audio_catalog(con: sqlite3.Connection) -> None:
     con.execute(AUDIO_SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
-def get_demo_user_id(con: sqlite3.Connection) -> int:
-    row = con.execute("SELECT user_id FROM tb_user WHERE email = ?", (DEMO_USER_EMAIL,)).fetchone()
-    if row is None:  # init_db 전에 불린 경우를 대비
-        cursor = con.execute(
-            "INSERT INTO tb_user (email, password_hash) VALUES (?, ?)",
-            (DEMO_USER_EMAIL, DEMO_PASSWORD_HASH),
+def add_login_columns(con: sqlite3.Connection) -> None:
+    user_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_user)")}
+    if "taste_answers" not in user_columns:
+        con.execute(
+            "ALTER TABLE tb_user ADD COLUMN taste_answers TEXT "
+            "CHECK (taste_answers IS NULL OR json_valid(taste_answers))"
         )
-        return cursor.lastrowid
-    return row["user_id"]
-
-
-def get_user_id(con: sqlite3.Connection, participant: str | None) -> int:
-    """참여자 코드가 없으면 시연 회원, 있으면 그 코드의 회원(없으면 만듦)."""
-    if participant is None:
-        return get_demo_user_id(con)
-    email = f"participant-{participant}@moodwave.local"
-    con.execute("INSERT OR IGNORE INTO tb_user (email, password_hash) VALUES (?, ?)", (email, DEMO_PASSWORD_HASH))
-    return con.execute("SELECT user_id FROM tb_user WHERE email = ?", (email,)).fetchone()["user_id"]
+    if "taste_taken_at" not in user_columns:
+        con.execute("ALTER TABLE tb_user ADD COLUMN taste_taken_at TEXT")
+    record_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_record)")}
+    if "saved_at" not in record_columns:
+        con.execute("ALTER TABLE tb_record ADD COLUMN saved_at TEXT")
+    if "draft_version" not in record_columns:
+        con.execute("ALTER TABLE tb_record ADD COLUMN draft_version INTEGER NOT NULL DEFAULT 1 CHECK (draft_version >= 1)")
 
 
 def record_owner(con: sqlite3.Connection, record_id: int) -> int | None:
@@ -101,6 +89,28 @@ def today_kst() -> str:
     return datetime.now(KST).date().isoformat()
 
 
+def today_draft(con: sqlite3.Connection, user_id: int) -> DraftBaseline:
+    record_date = today_kst()
+    row = con.execute(
+        "SELECT record_id, draft_version FROM tb_record WHERE user_id = ? AND record_date = ?",
+        (user_id, record_date),
+    ).fetchone()
+    return DraftBaseline(
+        record_date=record_date,
+        record_id=row["record_id"] if row else None,
+        draft_version=row["draft_version"] if row else None,
+    )
+
+
+def read_today_draft(user_id: int) -> DraftBaseline:
+    with closing(connect()) as con:
+        return today_draft(con, user_id)
+
+
+def utc_timestamp(value: datetime) -> str:
+    return value.isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
 def save_today_record(
     con: sqlite3.Connection,
     user_id: int,
@@ -108,15 +118,17 @@ def save_today_record(
     emotion_pred: str | None = None,
     confidence_level: str | None = None,
     emotion_probs: dict[str, float] | None = None,
-) -> int:
-    """오늘 기록을 저장하고 record_id를 돌려줍니다. (팀 결정 2: 같은 날 다시 기록하면 덮어쓰기)
+    *,
+    record_date: str | None = None,
+) -> tuple[int, int]:
+    """오늘 초안을 저장하고 기록 ID와 초안 버전을 반환합니다.
 
     덮어쓸 때 감정·취향 쪽·흐름 종료·추천곡은 새로 시작하고,
     감상 후 응답(mood_after)과 질문 표시 일시(mood_asked_at)는 남겨서 질문이 하루 1번만 나오게 합니다.
     """
     probs_json = json.dumps(emotion_probs, ensure_ascii=False) if emotion_probs is not None else None
-    record_date = today_kst()
-    con.execute(
+    record_date = record_date if record_date is not None else today_kst()
+    record = con.execute(
         """INSERT INTO tb_record
                (user_id, record_date, record_text, emotion_pred, confidence_level, emotion_probs)
            VALUES (?, ?, ?, ?, ?, ?)
@@ -127,15 +139,14 @@ def save_today_record(
                emotion_probs    = excluded.emotion_probs,
                emotion_final    = NULL,
                taste_side       = NULL,
-               flow_ended_at    = NULL""",
+               flow_ended_at    = NULL,
+               draft_version    = tb_record.draft_version + 1
+           RETURNING record_id, draft_version""",
         (user_id, record_date, text, emotion_pred, confidence_level, probs_json),
-    )
-    record_id = con.execute(
-        "SELECT record_id FROM tb_record WHERE user_id = ? AND record_date = ?",
-        (user_id, record_date),
-    ).fetchone()["record_id"]
+    ).fetchone()
+    record_id = record["record_id"]
     con.execute("DELETE FROM tb_record_song WHERE record_id = ?", (record_id,))
-    return record_id
+    return record_id, record["draft_version"]
 
 
 def ensure_song(con: sqlite3.Connection, song_id: str, valence: float, arousal: float) -> None:
@@ -153,3 +164,32 @@ def ensure_song(con: sqlite3.Connection, song_id: str, valence: float, arousal: 
            ON CONFLICT (song_id) DO NOTHING""",
         (song_id, dataset, original_id, valence, arousal),
     )
+
+
+def read_lp_songs(con: sqlite3.Connection, record_id: int) -> list[dict]:
+    rows = con.execute(
+        """SELECT rs.recommend_order, rs.song_id, s.title, s.artist,
+                  rs.valence_at_rec AS brightness, rs.arousal_at_rec AS energy, rs.step,
+                  rs.is_liked, rs.is_skipped, rs.is_completed, rs.is_engraved
+           FROM tb_record_song rs JOIN tb_song s ON s.song_id = rs.song_id
+           WHERE rs.record_id = ? ORDER BY rs.recommend_order""",
+        (record_id,),
+    )
+    flags = ("is_liked", "is_skipped", "is_completed", "is_engraved")
+    return [{**dict(row), **{flag: bool(row[flag]) for flag in flags}} for row in rows]
+
+
+def save_record_snapshot(con: sqlite3.Connection, record_id: int) -> None:
+    """새김과 같은 트랜잭션에서 계정 내역에 표시하는 내용을 갱신합니다."""
+    record = con.execute(
+        "SELECT record_text, emotion_final, taste_side, mood_after FROM tb_record WHERE record_id = ?",
+        (record_id,),
+    ).fetchone()
+    content = {**dict(record), "songs": read_lp_songs(con, record_id)}
+    con.execute(
+        """INSERT INTO tb_saved_record (record_id, content) VALUES (?, ?)
+           ON CONFLICT (record_id) DO UPDATE SET content = excluded.content""",
+        (record_id, json.dumps(content, ensure_ascii=False)),
+    )
+    con.execute("UPDATE tb_record SET saved_at = ? WHERE record_id = ?",
+                (utc_timestamp(datetime.now(timezone.utc)), record_id))

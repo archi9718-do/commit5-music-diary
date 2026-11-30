@@ -1,5 +1,6 @@
 """상현 감정 결과를 건호 서버로 보내는 연결 시험 코드"""
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
@@ -15,13 +16,13 @@ TEST_TEXTS = [
 ]
 
 
-def post_json(path, data):
+def post_json(path, data, token):
     """서버에 JSON을 보내고 응답 JSON을 돌려받는다."""
     body = json.dumps(data, ensure_ascii=False).encode("utf-8")  # 한글이 깨지지 않게
     req = urllib.request.Request(
         SERVER + path,
         data=body,
-        headers={"Content-Type": "application/json; charset=utf-8"},
+        headers={"Content-Type": "application/json; charset=utf-8", "Authorization": f"Bearer {token}"},
         method="POST",
     )
     try:
@@ -38,16 +39,20 @@ def post_json(path, data):
 
 
 def main():
+    token = os.environ.get("MOODWAVE_AUTH_TOKEN")
+    if not token:
+        sys.exit("로그인 응답의 토큰을 MOODWAVE_AUTH_TOKEN 환경 변수에 설정해 주세요.")
     for text in TEST_TEXTS:
         # 1) 기록 만들기 → record_id 받기
-        record = post_json("/api/records", {"text": text})
+        record = post_json("/api/records", {"text": text}, token)
         record_id = record["record_id"]
 
         # 2) 감정 예측 (결과 양식 dict, 확률 합은 이미 1로 보정됨)
         result = predict_emotion(text, record_id)
+        result["draft_version"] = record["draft_version"]
 
         # 3) 서버로 보내기
-        saved = post_json("/api/emotions", result)
+        saved = post_json("/api/emotions", result, token)
 
         total = sum(result["probs"].values())
         ok = "성공" if saved.get("saved") is True else "실패"

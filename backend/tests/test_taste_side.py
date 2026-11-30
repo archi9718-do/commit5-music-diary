@@ -7,7 +7,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import draft_version, signed_in_client
 
 from app import db, main
 
@@ -19,7 +19,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "taste.db"))
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
     monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
-    with TestClient(main.app) as test_client:
+    with signed_in_client(main.app) as test_client:
         yield test_client
 
 
@@ -28,8 +28,10 @@ def new_record(client):
 
 
 def recommend(client, record_id, **extra):
-    return client.post("/api/recommendations",
-                       json={"record_id": record_id, "confirmed_emotion": "가라앉음", **extra})
+    return client.post("/api/recommendations", json={
+        "record_id": record_id, "draft_version": draft_version(client, record_id),
+        "confirmed_emotion": "가라앉음", **extra,
+    })
 
 
 def stored_side(record_id):

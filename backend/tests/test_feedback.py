@@ -5,6 +5,7 @@ from pathlib import Path
 from threading import Barrier, BrokenBarrierError, local
 
 import pytest
+from conftest import draft_version, signed_in_client
 from fastapi.testclient import TestClient
 
 from app import main
@@ -22,14 +23,19 @@ def isolated_env(monkeypatch, tmp_path):
 
 
 def make_record_with_songs(client: TestClient, emotion: str = "가라앉음") -> int:
-    record_id = client.post("/api/records", json={"text": "오늘 좀 지쳤어"}).json()["record_id"]
-    res = client.post("/api/recommendations", json={"record_id": record_id, "confirmed_emotion": emotion})
+    record = client.post("/api/records", json={"text": "오늘 좀 지쳤어"}).json()
+    record_id = record["record_id"]
+    res = client.post("/api/recommendations", json={
+        "record_id": record_id, "draft_version": record["draft_version"], "confirmed_emotion": emotion,
+    })
     assert res.status_code == 200
     return record_id
 
 
-def feedback(client: TestClient, record_id: int, order: int, **body):
-    return client.patch(f"/api/records/{record_id}/songs/{order}", json=body)
+def feedback(client: TestClient, record_id: int, order: int, *, version=None, **body):
+    if version is None:
+        version = draft_version(client, record_id)
+    return client.patch(f"/api/records/{record_id}/songs/{order}", json={"draft_version": version, **body})
 
 
 def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
@@ -48,7 +54,7 @@ def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
                 pass
         return row
 
-    with TestClient(main.app) as client, ThreadPoolExecutor(max_workers=2) as pool:
+    with signed_in_client(main.app) as client, ThreadPoolExecutor(max_workers=2) as pool:
         record_id = make_record_with_songs(client)
         monkeypatch.setattr(main, "_feedback_row", delayed_first_read)
         like = pool.submit(feedback, client, record_id, 1, is_liked=True)
@@ -59,7 +65,7 @@ def test_concurrent_partial_feedback_keeps_both_updates(monkeypatch):
 
 
 def test_like_skip_complete_and_engrave_only_liked_songs():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
 
         # 1번 곡: 좋아요 / 2번 곡: 끝까지 들음 / 3번 곡: 건너뜀
@@ -80,7 +86,7 @@ def test_like_skip_complete_and_engrave_only_liked_songs():
 
         # LP 새김: 좋아요 곡(1번)만, 여러 번 불러도 같은 결과
         for _ in range(2):
-            engraved = client.post(f"/api/records/{record_id}/engrave")
+            engraved = client.post(f"/api/records/{record_id}/engrave", json={"draft_version": lp["draft_version"]})
             assert engraved.status_code == 200
             assert [s["is_engraved"] for s in engraved.json()] == [True, False, False]
 
@@ -90,16 +96,17 @@ def test_like_skip_complete_and_engrave_only_liked_songs():
 
 
 def test_engrave_selection_and_record_only():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         for order in (1, 2):
             assert feedback(client, record_id, order, is_liked=True).status_code == 200
         path = f"/api/records/{record_id}"
-        picked = client.post(f"{path}/engrave", json={"recommend_orders": [2, 3]})
+        version = client.get(f"{path}/lp").json()["draft_version"]
+        picked = client.post(f"{path}/engrave", json={"draft_version": version, "recommend_orders": [2, 3]})
         assert picked.status_code == 200
         assert [song["is_engraved"] for song in picked.json()] == [False, True, False]
 
-        saved = client.post(f"{path}/engrave", json={"recommend_orders": []})
+        saved = client.post(f"{path}/engrave", json={"draft_version": version, "recommend_orders": []})
         assert saved.status_code == 200
         songs = client.get(f"{path}/lp").json()["songs"]
         assert [song["is_engraved"] for song in songs] == [False, False, False]
@@ -107,12 +114,12 @@ def test_engrave_selection_and_record_only():
 
 
 def test_feedback_errors():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
-        assert feedback(client, 9999, 1, is_liked=True).status_code == 404
+        assert feedback(client, 9999, 1, version=1, is_liked=True).status_code == 404
         assert feedback(client, record_id, 4, is_liked=True).status_code == 422  # 순서는 1~3
         assert feedback(client, record_id, 1).status_code == 422  # 아무 항목도 안 보냄
-        assert client.post("/api/records/9999/engrave").status_code == 404
+        assert client.post("/api/records/9999/engrave", json={"draft_version": 1}).status_code == 404
 
         # 좋아요와 건너뛰기는 동시에 표시할 수 없음 (어느 순서로 눌러도, 한 번에 보내도)
         assert feedback(client, record_id, 1, is_liked=True).status_code == 200
@@ -131,7 +138,7 @@ def test_feedback_errors():
 
 
 def test_same_day_record_is_overwritten_but_question_state_is_kept():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         assert feedback(client, record_id, 1, is_liked=True).status_code == 200
 
@@ -163,7 +170,7 @@ def test_same_day_record_is_overwritten_but_question_state_is_kept():
 
 
 def test_recommended_songs_are_registered_in_tb_song():
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client, emotion="예민함")
         con = connect()
         rows = con.execute(
@@ -179,7 +186,7 @@ def test_db_rejects_liked_and_skipped_together():
     """API를 거치지 않고 DB에 직접 넣어도 좋아요+건너뛰기는 막힙니다(CHECK 제약)."""
     import sqlite3
 
-    with TestClient(main.app) as client:
+    with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)
         con = connect()
         with pytest.raises(sqlite3.IntegrityError), con:

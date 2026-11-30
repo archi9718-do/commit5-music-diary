@@ -1,8 +1,39 @@
 """모든 시험 공통 설정."""
 
+from contextlib import contextmanager
+
 import pytest
+from fastapi.testclient import TestClient
 
 from app import main
+
+TEST_PASSWORD = "moodwave-test-password"
+
+
+def bearer(token: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {token}"}
+
+
+def draft_version(client: TestClient, record_id: int, headers=None) -> int:
+    response = client.get(f"/api/records/{record_id}/lp", headers=headers)
+    assert response.status_code == 200, response.text
+    return response.json()["draft_version"]
+
+
+def sign_in(client: TestClient, login_id: str) -> dict[str, str]:
+    credentials = {"login_id": login_id, "password": TEST_PASSWORD}
+    result = client.post("/api/auth/signup", json=credentials)
+    if result.status_code == 409:
+        result = client.post("/api/auth/login", json=credentials)
+    assert result.status_code in (200, 201), result.text
+    return bearer(result.json()["token"])
+
+
+@contextmanager
+def signed_in_client(app):
+    with TestClient(app) as client:
+        client.headers.update(sign_in(client, "testuser"))
+        yield client
 
 
 @pytest.fixture(autouse=True)

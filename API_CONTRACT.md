@@ -1,8 +1,7 @@
 # MoodWave API 연동 명세서 — 건호 ↔ 상현 ↔ 프론트엔드
 
 - **작성 기준:** 2026-11-17 (PR #10 DB v5 및 합의된 확신도 0.7 기준 반영)
-- **근거:** `archi9718-do/commit5-music-diary` 저장소 `main` 브랜치의 `backend/app/main.py`, `backend/app/schemas.py`, `backend/app/recommender.py`, `backend/app/db.py` 확인
-- **상태:** 3.1~3.7은 현재 구현된 *MVP 개발용 API*입니다. 배포 주소는 팀에서 확정합니다.
+- **상태:** 2.1의 로그인 API는 서버 작업 브랜치 구현을 기준으로 한 화면 연동 초안입니다. 요청·응답 형식은 서버·화면 담당 협의 뒤 확정합니다. 배포 주소는 팀에서 확정합니다.
 - **주의:** 기존 `API_CONTRACT.md`의 `mock_*` 예시는 오래된 정보입니다. 현재 추천 서버는 별도 CSV에 저장된 DEAM·PMEmo **점수**를 이용합니다.
 
 
@@ -19,7 +18,7 @@
    │  중간: 버튼 2개 (probs 상위 2개)     + "다른 감정이에요" → 4개 버튼
    │  낮음: 버튼 4개 (좋음·무난함·가라앉음·예민함)
    │  사용자가 버튼을 눌러야 다음으로 넘어감
-   │  POST /api/recommendations  {"record_id": ..., "confirmed_emotion": "사용자가 누른 감정"}
+   │  POST /api/recommendations  {"record_id": ..., "draft_version": ..., "confirmed_emotion": "사용자가 누른 감정"}
    ▼
 [추천 화면] songs 3곡을 받은 순서대로 표시 (step 순서에 의미 있음)
    │  GET /api/records/{record_id}/lp
@@ -29,14 +28,14 @@
 
 1. 프론트엔드가 **`POST /api/records/analyze`**를 한 번 호출합니다. 서버 안에서 `기록 생성 → 감정 분석 → 감정 결과 저장`이 끝나고, `record_id`와 감정 결과가 함께 돌아옵니다.
 2. 프론트엔드는 `confidence`에 맞는 **감정 확인 화면**을 보여 줍니다. 예측값을 자동 확정하지 않습니다. 높음·중간 화면의 "다른 감정이에요"(4개 버튼으로 이동)는 AI가 틀렸을 때 사용자가 고칠 수 있게 하는 **제안**이며 팀 확인이 필요합니다.
-3. 사용자가 누른 감정을 `confirmed_emotion`으로 **`POST /api/recommendations`**를 호출합니다. 추천은 예측 감정(`emotion`)이 아니라 이 값으로 합니다.
+3. 사용자가 누른 감정을 `confirmed_emotion`으로 **`POST /api/recommendations`**를 호출합니다. 기록 생성 응답에서 받은 `draft_version`도 보냅니다.
 4. **`GET /api/records/{record_id}/lp`**로 기록과 3곡을 조회합니다.
 
 ### 1.2. 감정 분석을 쓸 수 없을 때 (대체 흐름)
 
 `POST /api/records/analyze`가 **`503`**을 돌려주면:
 
-1. **`POST /api/records`**로 글만 저장하고 `record_id`를 받습니다.
+1. **`POST /api/records`**로 글과 이전 오류의 `detail.expected_draft`를 `expected_draft`에 넣어 보냅니다. 이전 초안이 유지되면 `record_id`, `draft_version`을 받습니다. 그사이 초안이 바뀌었으면 `409 stale_draft`를 반환합니다.
 2. 감정 확인 화면을 **버튼 4개(낮음과 같은 화면)**로 보여 줍니다.
 3. 이후는 기본 흐름 3~4번과 같습니다.
 
@@ -45,6 +44,7 @@
 ### 1.3. 개발·시험용 흐름
 
 감정 결과를 서버 밖에서 만들어 넣을 때(상현의 `ai/emotion/send_to_server.py` 등)는 `POST /api/records` → **`POST /api/emotions`** 순서로 호출합니다. 프론트엔드는 이 흐름을 쓰지 않습니다.
+연결 시험 스크립트를 실행하기 전에 로그인 응답의 토큰을 `MOODWAVE_AUTH_TOKEN` 환경 변수에 설정합니다.
 
 **업무 구분**
 - 상현: 감정 모델 추론, `probs`, `emotion`, `confidence` 산출, `POST /api/records/analyze`의 감정 분석 부분, 추천 이유 생성·에이전트 흐름(후속 통합)
@@ -59,25 +59,30 @@
 | Swagger | `http://127.0.0.1:8000/docs` | API 직접 시험 |
 | 헬스체크 | `GET /health` | `{"status":"ok","service":"moodwave-backend"}` |
 | 데이터 저장 | SQLite | 기본 위치 `backend/moodwave.db`, GitHub 제외 |
-| 콘텐츠 유형 | `application/json` | 요청 본문이 있는 POST·PATCH 기준 |
+| 콘텐츠 유형 | `application/json` | JSON 본문이 있는 POST·PATCH·PUT 기준 |
 | 프론트 로컬 CORS | `http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:3000` | 현재 코드 기준 |
-| 참여자 코드 (선택) | 요청 헤더 `X-Participant: K7QM` | 아래 2.1 |
+| 세션 인증 | 요청 헤더 `Authorization: Bearer <token>` | 아래 2.1 |
 
 **네트워크 주의:** `127.0.0.1`은 해당 PC 자기 자신입니다. 상현의 PC에서 건호의 PC에 직접 접속하려면 공용 서버/접근 가능한 주소 및 접근 정책을 별도 정해야 합니다.
 
-### 2.1. 참여자 코드 — `X-Participant` 헤더 (선택)
+### 2.1. 로그인과 내 계정 API (화면 연동 초안)
 
-12/7 평가에서 시연 기기 한 대를 여러 참여자가 돌려 쓰므로, 참여자마다 기록을 나눕니다.
+| Method | 경로 | 요청 본문 | 정상 응답 |
+|---|---|---|---|
+| POST | `/api/auth/signup` | `{"login_id":"eval01","password":"<비밀번호>"}` | **201** `{"token":"<token>","login_id":"eval01"}` |
+| POST | `/api/auth/login` | 가입과 같은 형식 | **200** 가입과 같은 응답 |
+| POST | `/api/auth/logout` | 없음 | **204** (본문 없음) |
+| GET | `/api/me` | 없음 | **200** `{"login_id":"eval01"}` |
+| GET | `/api/me/records` | 없음 | **200** `{"records":[...]}` |
+| GET | `/api/me/taste` | 없음 | **200** 취향 결과 또는 `null` |
+| PUT | `/api/me/taste` | `{"answers":[...]}` | **200** 저장한 취향 결과 |
 
-- 화면 마이 → **다음 참여자로 시작**을 누르면 그 기기의 기록(`moodwave.mvp.*`)을 지우고 4자리 코드를 새로 만듭니다. 이후 모든 요청에 헤더를 붙입니다.
-- 헤더가 **없으면** 지금처럼 시연 회원 한 명에게 저장합니다 (평소 사용은 그대로).
-- 헤더가 **있으면** 코드마다 회원(`participant-<코드>@moodwave.local`)을 찾거나 만듭니다. 새 테이블은 없습니다.
-- 형식은 `^[A-Z0-9]{4}$`. 틀리면 **422**이고 아무것도 저장하지 않습니다.
-- **본인 기록만**: 경로에 `{record_id}`가 있는 API 전부와 본문에 `record_id`가 있는 `POST /api/emotions`·`POST /api/recommendations`는, 다른 참여자(또는 헤더 없는 시연 회원)의 기록이면 **404**를 돌려줍니다.
-  - 경로의 주인 확인은 FastAPI가 검증한 그 `record_id`로 합니다 (`backend/app/owner.py`의 `owned_record`). 잘못된 id(`0`, `-1`, `abc`, `²`)는 **422**입니다.
-- 화면의 **다음 참여자로 시작**은 `localStorage`와 `sessionStorage`의 `moodwave.mvp.*`를 모두 지웁니다 (감상 후 "이어서 하기" 정보 포함).
-- 최근 7일 추천곡 제외도 참여자별로 계산됩니다 (같은 `user_id` 기준).
-- 참여자 코드는 **인증이 아닙니다**. 헤더는 바꿀 수 있으므로, 참여자끼리 기록이 섞이지 않게 하는 용도로만 씁니다.
+- 가입·로그인·헬스체크·음원 API에는 Bearer 토큰이 필요 없습니다. 음원은 기존 접근 설정을 따릅니다. 로그아웃, 내 계정, 기록·감정·추천과 기록별 API는 모두 Bearer 토큰을 사용합니다. 토큰 만료는 30일이며 같은 계정으로 다시 로그인하거나 로그아웃하면 기존 토큰이 무효가 됩니다.
+- 토큰이 없거나 무효라면 **401**, 다른 계정 소유 또는 없는 기록은 **404**입니다. 가입 아이디 중복은 **409**, 아이디·비밀번호 형식 오류는 **422**입니다. 아이디는 영문 소문자·숫자 4~20자, 비밀번호는 8~64자입니다.
+- 로그인 정보 불일치는 **401**과 `{"detail":"아이디나 비밀번호가 맞지 않아요"}`를 반환합니다. 같은 아이디로 5회 연속 실패하면 5분간 **429**와 초 단위의 `Retry-After`를 반환합니다.
+- 내역은 한국 날짜 기준 최신순입니다. 각 항목은 `record_id`, `record_date`, `record_text`, `emotion_final`, `taste_side`, `mood_after`, `saved_at`(UTC), `songs`를 반환합니다. `songs`는 3.4의 곡·반응 형식입니다. 내역 상세에서는 `/lp?view=saved`를 호출합니다. 목록과 상세 모두 마지막 저장본을 표시합니다.
+- 취향 답변은 화면 표시 순서를 원래 문항 번호 순으로 되돌린 `가`·`나` 12개입니다. 가라앉음, 예민함, 좋음, 무난함 순으로 3개씩 묶습니다. 응답은 `answers`, 감정별 추천 쪽 `sides`, 저장 시간 `taken_at`(UTC)입니다. 결과가 없으면 GET은 `null`을 반환합니다.
+- 잘못된 기록 ID 형식은 **422**입니다. 소유권 검사는 FastAPI가 검증한 ID로 수행하고, 최근 7일 추천곡 제외는 로그인 계정 단위로 계산합니다.
 
 ## 3. 구현된 API
 
@@ -92,6 +97,8 @@
 | 7 | `POST` | `/api/records/{record_id}/engrave` | `200` | 좋아요 곡만 LP에 새기기 (3.6.2) | 프론트엔드 |
 | 8 | `POST` | `/api/records/{record_id}/reasons` | `200` | 곡별 추천 이유 한 줄 (3.8) | 프론트엔드 |
 
+**초안 변경 공통 규칙** · 감정 결과, 추천, 곡 반응, 감상 종료, 질문 표시, 기분 응답, 새김 요청에 양의 정수 `draft_version`을 보냅니다. 기록 생성·글 분석·녹음 분석 응답에서 최초 버전을 받고, 감정 결과 저장·재추천 등이 새 버전을 반환하면 그 응답에 해당하는 화면부터 새 버전을 사용합니다. 이전 버전의 변경 요청에는 `409`와 `{"detail":{"code":"stale_draft","message":"기록이 바뀌었어요. 현재 기록을 확인한 뒤 다시 시도해 주세요."}}`를 반환합니다. 초안과 저장본은 그대로 유지되며, 화면은 최신 버전으로 바꿔 같은 요청을 자동 재전송하지 않습니다.
+
 ### 3.1. 기록 생성 — `POST /api/records`
 
 **요청 예시**
@@ -101,12 +108,13 @@
 
 **응답 예시 · 201**
 ```json
-{"record_id":123,"text":"오늘 좀 지쳤어"}
+{"record_id":123,"draft_version":1,"text":"오늘 좀 지쳤어"}
 ```
 
 - `text`: 문자열, 최대 2,000자. 기본값은 빈 문자열입니다.
+- `expected_draft`는 글 분석 `503` 후 자동으로 다시 저장할 때 사용하는 선택 필드입니다. 오류 응답이 준 `record_date`, `record_id`, `draft_version`을 그대로 보냅니다. 당시 초안이 없었다면 두 ID·버전 값은 `null`입니다.
 - 반환된 `record_id`는 이후 요청에 동일하게 사용합니다. 123은 예시이며 실제로는 서버가 발급합니다.
-- 한국 날짜 기준 회원당 하루 1건입니다. 같은 날 재기록하면 **같은 ID**를 반환하고 글·예측 감정·확신도·확률을 새 값으로 바꿉니다. 확정 감정·추천곡·반응·`flow_ended_at`은 초기화하고 `mood_asked_at`, `mood_after`는 보존합니다. 이 규칙은 `POST /api/records/analyze`에도 적용됩니다.
+- 한국 날짜 기준 회원당 하루 1건입니다. 같은 날 재기록하면 **같은 ID**를 반환하고 초안의 글·예측 감정·확신도·확률을 새 값으로 바꿉니다. 초안의 확정 감정·추천곡·반응·`flow_ended_at`은 초기화하고 `mood_asked_at`, `mood_after`는 보존합니다. 새 초안이 새김을 마치기 전까지 마지막 저장본은 계정 내역에 남습니다. 이 규칙은 `POST /api/records/analyze`에도 적용됩니다.
 
 ### 3.2. 감정 인식 결과 — `POST /api/emotions`
 
@@ -114,6 +122,7 @@
 ```json
 {
   "record_id":123,
+  "draft_version":1,
   "text":"오늘 좀 지쳤어",
   "probs":{"좋음":0.05,"무난함":0.10,"가라앉음":0.72,"예민함":0.13},
   "emotion":"가라앉음",
@@ -123,7 +132,7 @@
 
 **응답 예시 · 200**
 ```json
-{"record_id":123,"predicted_emotion":"가라앉음","saved":true}
+{"record_id":123,"draft_version":2,"predicted_emotion":"가라앉음","saved":true}
 ```
 
 **필드 및 검증 규칙 (현재 `schemas.py`)**
@@ -131,6 +140,7 @@
 | 필드 | 타입 | 조건 |
 |---|---|---|
 | `record_id` | 정수 | 0보다 크고, 이미 생성된 ID여야 함 |
+| `draft_version` | 정수 | 기록 생성 응답 또는 보고 있는 초안에서 받은 현재 버전 |
 | `text` | 문자열 | 최대 2,000자 |
 | `probs` | 문자열 → 실수 객체 | `좋음`, `무난함`, `가라앉음`, `예민함` 네 키가 **정확히** 있어야 함 |
 | `probs` 각 값 | 실수 | 0~1 |
@@ -155,13 +165,13 @@
 
 **요청 JSON**
 ```json
-{"record_id":123,"confirmed_emotion":"가라앉음"}
+{"record_id":123,"draft_version":1,"confirmed_emotion":"가라앉음"}
 ```
 
 취향 유형 검사를 했으면 선택 항목 `taste_side`를 더합니다.
 
 ```json
-{"record_id":123,"confirmed_emotion":"가라앉음","taste_side":"머무름"}
+{"record_id":123,"draft_version":1,"confirmed_emotion":"가라앉음","taste_side":"머무름"}
 ```
 
 **응답 예시 · 200**
@@ -170,6 +180,7 @@
 
 ```json
 {
+  "draft_version": 2,
   "songs":[
     {"song_id":"deam_1146","brightness":0.2,"energy":0.3,"step":"맞추기"},
     {"song_id":"deam_1147","brightness":0.45,"energy":0.325,"step":"조금 밝게"},
@@ -184,6 +195,8 @@
   - `confirmed_emotion`의 두 쪽이 아니면 **422** (예: 가라앉음 + 발산). 추천곡은 저장하지 않습니다.
   - 같은 날 다시 기록하면(`POST /api/records` 덮어쓰기) `taste_side`도 `NULL`로 비웁니다.
 - `songs`: **정확히 3개**.
+- `draft_version`: 이번 추천곡에 해당하는 초안 버전입니다. 초안 LP 조회와 새김에 같은 버전을 사용합니다.
+- 추천 응답이나 직후의 LP 조회가 끊기면 화면에서 **현재 초안의 추천 이어보기**를 선택할 수 있습니다. 이때 `GET /api/records/{record_id}/lp`로 현재 초안을 읽고, 완성된 추천 3곡과 해당 버전을 확인해 보여 줍니다.
 - 각 곡: `song_id` (문자열), `brightness` (0~1), `energy` (0~1), `step` (추천 단계 문자열).
 - 기록 날짜(한국 시간) 기준으로 같은 사용자의 이전 7일에 추천된 곡을 피합니다. 감정별 흐름을 지키는 새 곡 3개를 구성할 수 없을 때만 이전 추천곡을 필요한 최소 개수만큼 포함합니다.
 - 같은 `record_id`로 다시 호출하면 이전 3곡 추천·반응은 **새 결과로 교체**되고 `flow_ended_at`이 초기화됩니다. `mood_asked_at`, `mood_after`는 보존합니다. 같은 날 다른 감정을 시험할 때는 같은 ID로 다시 추천합니다.
@@ -196,12 +209,14 @@
 
 ### 3.4. LP 기록·추천곡·반응 조회 — `GET /api/records/{record_id}/lp`
 
-예시 경로: `GET /api/records/123/lp`
+- 감상·추천 진행 중에는 `GET /api/records/123/lp` 또는 `?view=draft`를 사용합니다. 초안의 글·추천곡·반응과 `draft_version`을 반환합니다.
+- 내역 상세와 새김 성공 직후에는 `GET /api/records/123/lp?view=saved`를 사용합니다. 마지막으로 새긴 글·추천곡·반응을 반환하며, 저장본이 아직 없으면 **404**입니다. 저장본 응답에는 `draft_version`이 없습니다.
 
 **응답 예시 · 200**
 ```json
 {
   "record_id": 123,
+  "draft_version": 2,
   "text": "오늘 좀 지쳤어",
   "confirmed_emotion": "가라앉음",
   "mood_after": null,
@@ -267,6 +282,7 @@
 ```json
 {
   "record_id":124,
+  "draft_version":1,
   "text":"오늘 좀 지쳤어",
   "probs":{"좋음":0.02,"무난함":0.03,"가라앉음":0.23,"예민함":0.72},
   "emotion":"예민함",
@@ -277,11 +293,13 @@
 - `emotion`은 **AI 예측**입니다. 화면은 `confidence`에 따라 확인 버튼을 보여 주고(높음: 1개 / 중간: 상위 2개 / 낮음: 4개), 사용자가 고른 감정을 `POST /api/recommendations`의 `confirmed_emotion`으로 보냅니다.
 - 저장 위치는 `/api/emotions`와 같습니다(DB v5 `tb_record`의 `emotion_pred`, `confidence_level`, `emotion_probs`).
 - **실패 처리:** 감정 분석이 성공했을 때만 기록과 감정을 **한 번에** 저장합니다. 실패하면 아무것도 저장하지 않습니다.
+- 분석 시작 시 확인한 초안과 저장 직전 초안을 비교합니다. 분석 중 다른 요청이 초안을 바꾸거나 한국 날짜가 바뀌면 `409 stale_draft`를 반환합니다. 녹음 분석에도 동일하게 적용합니다.
 
 | 상태 코드 | 원인 | 화면 처리 제안 |
 |---|---|---|
 | `422` | 빈 글, 2,000자 초과 (모델이 없어도 먼저 검사) | 글 다시 입력 |
-| `503` | 감정 모델·AI 패키지 없음, 모델 실행 오류 | `POST /api/records`로 기록 후 감정 버튼 4개로 진행 |
+| `409` | 분석 중 초안이나 기록 날짜 변경 | 현재 기록 확인 |
+| `503` | 감정 모델·AI 패키지 없음, 모델 실행 오류 | `detail.expected_draft`를 함께 보내 글을 기록한 뒤 감정 직접 선택 |
 | `500` | 모델 결과가 감정 결과 양식과 다름 | 서버 로그 확인 (저장 안 됨) |
 
 **실행 조건**
@@ -298,7 +316,11 @@
 **요청:** 녹음 파일을 요청 본문에 **그대로**(raw body) 보냅니다. multipart(`FormData`)가 아닙니다.
 ```js
 // MediaRecorder로 모은 Blob을 그대로 보냄
-fetch(`${base}/api/records/voice`, {method: "POST", headers: {"Content-Type": blob.type}, body: blob});
+fetch(`${base}/api/records/voice`, {
+  method: "POST",
+  headers: {"Content-Type": blob.type, Authorization: `Bearer ${token}`},
+  body: blob,
+});
 ```
 - 형식: webm(opus), wav, m4a 등 ffmpeg가 읽는 형식이면 됩니다. `Content-Type`은 참고용이고 서버가 내용으로 판단합니다.
 - 크기: **3MB 이하** (10초 wav 48kHz 스테레오 약 1.9MB). 길이는 앞 **10초**만 받아씁니다.
@@ -312,6 +334,7 @@ fetch(`${base}/api/records/voice`, {method: "POST", headers: {"Content-Type": bl
 | `413` | 3MB 초과 | 다시 녹음 (10초 제한 확인) |
 | `422` | 말소리 없음(무음·고른 잡음), 받아쓴 글이 빔 | 다시 녹음 또는 글로 기록 |
 | `422` (`detail.code` = `"uncertain_transcript"`) | 인사말 한 마디만 받아씀. `detail.text`에 받아쓴 글, `detail.message`에 안내 문구 반환 | 받아쓴 글을 보여 줍니다. [이대로 기록하기]를 누르면 감정 직접 선택 화면으로 이동하고, 감정을 확정하면 `POST /api/records`와 `POST /api/recommendations`를 호출합니다. |
+| `409` (`detail.code` = `"stale_draft"`) | 녹음 요청을 처리하는 동안 초안이나 기록 날짜가 바뀜 | 현재 기록 확인 |
 | `503` | 받아쓰기나 글 감정 분석에 필요한 모델·패키지가 없거나 모델 실행 오류 | 글로 기록(3.5) 또는 `POST /api/records` 후 감정 버튼 4개 |
 | `500` | 글 감정 모델 결과가 감정 결과 양식과 다름 | 서버 로그 확인 |
 
@@ -342,7 +365,7 @@ PR #10으로 main에 통합된 `backend/app/main.py`, `backend/app/schemas.py`, 
 **요청 예시** (1번 곡에 좋아요)
 
 ```json
-{"is_liked":true}
+{"draft_version":2,"is_liked":true}
 ```
 
 **응답 예시 · 200**
@@ -359,12 +382,14 @@ PR #10으로 main에 통합된 `backend/app/main.py`, `backend/app/schemas.py`, 
 | 상태 | 원인 |
 |---|---|
 | `404` | 해당 기록·추천 순서의 곡이 없음 |
-| `409` | 기존 상태와 합친 결과에 좋아요+건너뛰기 또는 건너뛰기+완청이 동시에 참 |
+| `409` | 초안 버전 불일치 또는 기존 상태와 합친 결과에 좋아요+건너뛰기 또는 건너뛰기+완청이 동시에 참 |
 | `422` | 잘못된 ID·순서·필드 타입 또는 유효한 반응 필드가 없음 |
 
 #### 3.6.2. 좋아요 곡 LP 새김 — `POST /api/records/{record_id}/engrave`
 
-요청 본문을 생략하면 좋아요 곡을 모두 새깁니다. `{"recommend_orders":[1,3]}`을 보내면 선택한 추천 순서 중 좋아요한 곡만 새깁니다. 프론트의 ‘기록만 저장하기’는 빈 배열을 보내 새김을 모두 해제합니다. 같은 선택과 반응 상태에서 반복 호출하면 결과가 같습니다.
+화면이 보고 있는 초안의 `draft_version`을 요청 본문에 보냅니다. 예를 들어 `{"draft_version":2,"recommend_orders":[1,3]}`은 해당 추천 순서 중 좋아요한 곡만 새깁니다. `recommend_orders`를 생략하면 좋아요 곡을 모두 새기며, ‘기록만 저장하기’는 빈 배열을 보냅니다.
+
+재기록하거나 감정 결과·추천 목록을 갱신하면 초안 버전이 바뀝니다. 새김 요청의 버전이 현재 초안과 다르면 **409**를 반환하고 저장본과 초안을 그대로 둡니다. 화면은 저장을 누르기 직전에 새 버전을 자동으로 가져오지 않고, 사용자가 검토한 초안의 버전을 보냅니다.
 
 **응답 예시 · 200** (좋아요한 곡은 1번뿐인 상태)
 
@@ -389,7 +414,7 @@ PR #10으로 main에 통합된 `backend/app/main.py`, `backend/app/schemas.py`, 
 | 건너뛴 곡에서 좋아요 (2026-11-19 확정) | 같은 PATCH 본문에 `{"is_liked":true,"is_skipped":false}`를 함께 전송합니다. | `is_liked=true`, `is_skipped=false` |
 | 이미 완청한 곡을 다시 재생하다가 건너뛰기 | 프론트는 해당 곡의 건너뛰기 PATCH를 전송하지 않습니다. 완청을 취소하는 PATCH도 보내지 않습니다. | 기존 `is_completed=true`, `is_skipped=false` 유지 |
 
-**409 응답 처리:** 이 PATCH에서 `409`를 받으면 일반 오류 화면이나 오류 팝업을 띄우지 않고 넘어갑니다. 실패한 변경은 성공으로 반영하지 않고 기존 상태를 유지하며, LP를 다시 조회하여 화면 상태를 서버와 맞춥니다.
+**409 응답 처리** · 초안 버전 불일치(`detail.code = "stale_draft"`)는 현재 기록을 다시 확인하도록 안내합니다. 반응 조합 충돌일 때는 같은 버전의 LP를 다시 조회해 상태를 맞춥니다.
 
 
 ### 3.7. 감상 종료·감상 후 기분
@@ -411,7 +436,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 | `POST` | `/api/records/{record_id}/mood-question` | `200` | 하루 한 번 질문 표시 권한 확보 및 시각 기록 |
 | `PATCH` | `/api/records/{record_id}/mood-after` | `200` | 감상 후 응답 또는 명시적 무응답 저장 |
 
-- `record_id`는 0보다 큰 정수입니다. 로그인 전에는 기존 시연용 회원의 기록을 사용하는 개발용 API이며, 운영용 접근 제어는 별도 구현 대상입니다.
+- `record_id`는 0보다 큰 정수이며 로그인 계정 소유의 기록만 접근할 수 있습니다.
 - GET과 두 POST에는 요청 본문이 없습니다. PATCH에는 아래 JSON만 보냅니다.
 - 시각은 클라이언트가 보내지 않고 서버가 정합니다. 응답은 UTC ISO 8601 문자열(`2026-11-17T03:00:00Z`), 미설정은 `null`입니다. 하루 구분은 기존 `record_date`의 한국 날짜를 따릅니다.
 - 완료한 서로 다른 `song_id` 수를 `completed_song_count`로 계산합니다. 같은 곡의 반복 재생·PATCH 재시도는 중복으로 세지 않으며 좋아요·건너뛰기·재생 실패를 완청으로 추정하지 않습니다.
@@ -425,6 +450,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 ```json
 {
   "record_id": 123,
+  "draft_version": 2,
   "flow_ended_at": null,
   "completed_song_count": 2,
   "should_ask_mood": false,
@@ -433,7 +459,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 }
 ```
 
-`POST /api/records/123/flow/end`도 같은 여섯 필드를 반환합니다. 종료 후에는 `flow_ended_at`이 채워지고 질문 조건을 만족하면 `should_ask_mood`가 `true`입니다.
+`POST /api/records/123/flow/end`의 요청 본문은 `{"draft_version":2}`입니다. 응답 필드는 상태 조회와 같습니다. 종료 후에는 `flow_ended_at`이 채워지고 질문 조건을 만족하면 `should_ask_mood`가 `true`입니다.
 
 - 확정 감정과 추천 3곡이 준비되지 않았으면 종료 요청은 `409`입니다. 준비됐으면 완청 0~1곡인 경우에도 흐름은 종료하며 질문은 생략합니다.
 - 처음 요청만 `flow_ended_at`을 기록합니다. 반복 요청은 최초 시각을 유지하고 현재 상태를 반환합니다. 질문 표시·응답·LP 새김을 자동 실행하지 않습니다.
@@ -442,11 +468,14 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 
 #### 3.7.3. 질문 표시 — `POST /api/records/{record_id}/mood-question`
 
+요청 본문은 `{"draft_version":2}`입니다.
+
 **응답 예시 · 200** (최초로 표시 권한을 얻은 요청)
 
 ```json
 {
   "record_id": 123,
+  "draft_version": 2,
   "show_question": true,
   "mood_asked_at": "2026-11-17T03:00:00Z",
   "mood_after": null
@@ -464,7 +493,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 **요청 예시**
 
 ```json
-{"mood_after":"조금 나아졌어요"}
+{"draft_version":2,"mood_after":"조금 나아졌어요"}
 ```
 
 **응답 예시 · 200**
@@ -472,6 +501,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 ```json
 {
   "record_id": 123,
+  "draft_version": 2,
   "mood_asked_at": "2026-11-17T03:00:00Z",
   "mood_after": "조금 나아졌어요"
 }
@@ -498,7 +528,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 | `422` | 네 API 공통: 잘못된 ID. PATCH: 허용하지 않는 본문 | 입력 수정, DB 변경 없음 |
 | `409` | 종료: 감정·추천곡 미준비. 질문: 최초 표시 조건 미충족. 응답: 질문 전 저장·기존 응답 변경 | 상태를 다시 조회, DB 변경 없음 |
 
-오류 본문은 기존 API와 같이 `{"detail":"오류 설명"}` 형태이며 `422`는 FastAPI 검증 오류 배열입니다. **PR #10의 곡별 반응 PATCH에 대한 409 무표시 규칙은 해당 PATCH에 한정**합니다. 이 절의 409는 상태를 재조회해 질문을 생략하거나 이미 저장된 결과를 안내하며, 실패한 요청을 성공으로 표시하지 않습니다.
+초안 버전이 달라진 경우 3절의 `stale_draft` 오류를 반환합니다. 다른 오류 본문은 `{"detail":"오류 설명"}` 형태이며 `422`는 FastAPI 검증 오류 배열입니다. 상태 재조회로 응답을 복구할 때는 같은 `draft_version`의 응답만 사용합니다.
 
 같은 날 재기록·재추천 시 기존 코드대로 `flow_ended_at`을 초기화하고 질문·응답은 보존합니다. 다음 날에는 다른 `record_id`가 생성돼 질문 상태가 새로 시작됩니다. 질문 횟수는 회원·기록 날짜당 최대 한 번의 **표시 허용**이며, 세션당 한 번이 아닙니다.
 
@@ -539,7 +569,7 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 ```
 
 - `song_id`: 그사이 같은 기록으로 다시 추천받아 곡이 바뀌었으면 화면이 이 응답을 버릴 수 있게 넣었습니다
-- `404`: 기록이 없거나 다른 참여자의 기록(2.1절) / `409`: 아직 추천 전 / `422`: 잘못된 `record_id`
+- `401`: 유효한 세션 없음 / `404`: 기록이 없거나 다른 계정의 기록 / `409`: 아직 추천 전 / `422`: 잘못된 `record_id`
 
 ### 3.9. 로그인·내 기록·내 취향 (PR #46 서버 기준)
 
@@ -721,8 +751,8 @@ python -m uvicorn app.main:app --reload
 Swagger(`http://127.0.0.1:8000/docs`)에서 각 경로를 펼치고 `Try it out` → 입력 → `Execute` 순서로 시험합니다.
 
 **6.1. 기본 흐름 (방법 B로 실행)**
-1. `POST /api/records/analyze` `{"text":"오늘 좀 지쳤어"}` → `201`, 감정 결과 5개 키(`record_id`, `text`, `probs`, `emotion`, `confidence`) 확인. `record_id` 기록
-2. `POST /api/recommendations` `{"record_id": 1번 ID, "confirmed_emotion": "가라앉음"}` → `200`, 서로 다른 곡 **3개**
+1. `POST /api/records/analyze` `{"text":"오늘 좀 지쳤어"}` → `201`, 감정 결과와 `record_id`, `draft_version` 확인
+2. `POST /api/recommendations`에 1번의 `record_id`, `draft_version`과 `"confirmed_emotion":"가라앉음"`을 전송 → `200`, 서로 다른 곡 **3개**와 새 `draft_version`
 3. `GET /api/records/{record_id}/lp` → 같은 글·확정 감정·3곡
 4. 서버 재시작 후 3번을 반복해 데이터 유지 확인
 

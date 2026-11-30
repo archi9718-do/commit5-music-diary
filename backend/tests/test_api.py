@@ -7,7 +7,7 @@ TEST_DIR = tempfile.TemporaryDirectory()
 os.environ["MOODWAVE_DB_PATH"] = str(Path(TEST_DIR.name) / "test.db")
 
 import pytest
-from fastapi.testclient import TestClient
+from conftest import draft_version, signed_in_client
 
 from app.db import connect
 from app.main import app
@@ -22,7 +22,7 @@ def setup_recommendation_fixture(monkeypatch):
 
 
 def test_record_emotion_recommendation_lp():
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         health = client.get("/health")
         assert health.status_code == 200
 
@@ -32,6 +32,7 @@ def test_record_emotion_recommendation_lp():
 
         emotion_result = {
             "record_id": record_id,
+            "draft_version": created.json()["draft_version"],
             "text": "오늘 좀 지쳤어",
             "probs": {"좋음": 0.10, "무난함": 0.15, "가라앉음": 0.62, "예민함": 0.13},
             "emotion": "가라앉음",
@@ -42,7 +43,8 @@ def test_record_emotion_recommendation_lp():
 
         recommended = client.post(
             "/api/recommendations",
-            json={"record_id": record_id, "confirmed_emotion": "가라앉음"},
+            json={"record_id": record_id, "draft_version": accepted.json()["draft_version"],
+                  "confirmed_emotion": "가라앉음"},
         )
         assert recommended.status_code == 200
         songs = recommended.json()["songs"]
@@ -57,14 +59,15 @@ def test_record_emotion_recommendation_lp():
 
 
 def test_missing_record_and_bad_probabilities():
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         assert client.post(
             "/api/recommendations",
-            json={"record_id": 9999999, "confirmed_emotion": "무난함"},
+            json={"record_id": 9999999, "draft_version": 1, "confirmed_emotion": "무난함"},
         ).status_code == 404
         new_id = client.post("/api/records", json={"text": "테스트"}).json()["record_id"]
         invalid = client.post("/api/emotions", json={
             "record_id": new_id,
+            "draft_version": draft_version(client, new_id),
             "text": "테스트",
             "probs": {"좋음": 1.0},
             "emotion": "좋음",
@@ -81,10 +84,11 @@ def test_recommendations_use_only_same_users_previous_week(
     monkeypatch, tmp_path, days_ago, same_user, exclude_recent,
 ):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "recommendation_history.db"))
-    with TestClient(app) as client:
+    with signed_in_client(app) as client:
         prior_id = client.post("/api/records", json={"text": "이전 기록"}).json()["record_id"]
         first = client.post(
-            "/api/recommendations", json={"record_id": prior_id, "confirmed_emotion": "좋음"},
+            "/api/recommendations",
+            json={"record_id": prior_id, "draft_version": draft_version(client, prior_id), "confirmed_emotion": "좋음"},
         )
         assert first.status_code == 200
         prior_songs = {song["song_id"] for song in first.json()["songs"]}
@@ -103,7 +107,7 @@ def test_recommendations_use_only_same_users_previous_week(
             con.close()
 
         record_id = client.post("/api/records", json={"text": "오늘 기록"}).json()["record_id"]
-        payload = {"record_id": record_id, "confirmed_emotion": "좋음"}
+        payload = {"record_id": record_id, "draft_version": draft_version(client, record_id), "confirmed_emotion": "좋음"}
         response = client.post("/api/recommendations", json=payload)
         assert response.status_code == 200
         songs = response.json()["songs"]
@@ -116,4 +120,5 @@ def test_recommendations_use_only_same_users_previous_week(
 
         lp = client.get(f"/api/records/{record_id}/lp")
         assert [song["song_id"] for song in lp.json()["songs"]] == [song["song_id"] for song in songs]
+        payload["draft_version"] = response.json()["draft_version"]
         assert client.post("/api/recommendations", json=payload).json()["songs"] == songs

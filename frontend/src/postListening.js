@@ -9,6 +9,7 @@ export function readPendingLP(storage) {
     if (!Number.isSafeInteger(saved?.recordId) || saved.recordId <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(saved.day)) return null;
     return {
       recordId: saved.recordId, day: saved.day,
+      ...(Number.isSafeInteger(saved.draftVersion) && saved.draftVersion > 0 ? {draftVersion: saved.draftVersion} : {}),
       response: [...RESPONSES, NO_MOOD_RESPONSE].includes(saved.response) ? saved.response : "",
     };
   } catch { return null; }
@@ -28,13 +29,16 @@ export function moodDestination(state) {
   return state.mood_asked_at ? "complete" : "engrave";
 }
 
-export async function saveMoodAnswer(request, path, answer) {
+export const isStaleDraft = error => error?.status === 409 && error.detail?.code === "stale_draft";
+
+export async function saveMoodAnswer(request, path, answer, draftVersion) {
   try {
-    return await request(`${path}/mood-after`, "PATCH", {mood_after: answer});
+    return await request(`${path}/mood-after`, "PATCH", {mood_after: answer, draft_version: draftVersion});
   } catch (error) {
+    if (isStaleDraft(error)) throw error;
     // 응답만 유실되었을 수 있어 서버의 최초 저장값을 먼저 확인합니다.
     const state = await request(`${path}/post-listening`).catch(() => null);
-    if (state?.mood_after != null) return state;
+    if (state?.mood_after != null && state.draft_version === draftVersion) return state;
     throw error;
   }
 }
