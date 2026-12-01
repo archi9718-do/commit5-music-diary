@@ -19,8 +19,10 @@ from ai.agent.rules import (
     template_reasons,
 )
 
-from app.recommender import TARGETS
+from app.recommender import SIDE_TARGETS, TARGETS
+from app.schemas import SIDES
 
+SIDE_EMOTION = {side: emotion for emotion, sides in SIDES.items() for side in sides}
 RISK_FIXTURE = Path(__file__).parent / "fixtures" / "risk_sentences.json"
 GOOD = ["지금 마음처럼 낮고 잔잔한 곡으로 시작해요.", "밝기를 조금 올려 천천히 이어가요.", "한결 밝은 곡으로 오늘을 마무리해요."]
 
@@ -29,9 +31,10 @@ def lines(*texts, orders=(1, 2, 3)):
     return [{"recommend_order": o, "text": t} for o, t in zip(orders, texts)]
 
 
-def target_songs(emotion):
+def target_songs(emotion, side=None):
+    stages = SIDE_TARGETS[side] if side else TARGETS[emotion]
     return [{"recommend_order": i, "step": step, "brightness": b, "energy": e}
-            for i, (b, e, step) in enumerate(TARGETS[emotion], 1)]
+            for i, (b, e, step) in enumerate(stages, 1)]
 
 
 def test_risk_sentences_match_fixture():
@@ -43,9 +46,10 @@ def test_empty_text_is_not_risk():
     assert is_risk(None) is False and is_risk("") is False and is_risk("   ") is False
 
 
-@pytest.mark.parametrize("emotion", TARGETS)
-def test_templates_on_target_scores_pass_checker(emotion):
-    songs = target_songs(emotion)
+@pytest.mark.parametrize("side", SIDE_TARGETS)
+def test_templates_on_target_scores_pass_checker(side):
+    emotion = SIDE_EMOTION[side]
+    songs = target_songs(emotion, side)
     texts = template_reasons(emotion, songs)
     assert texts == [TEMPLATES[emotion, song["step"]] for song in songs]
     assert check_reasons(lines(*texts), emotion, has_recent=False, songs=songs) == (texts, [])
@@ -75,6 +79,19 @@ def test_template_against_actual_scores_becomes_generic(emotion, index, scores):
     assert texts[0] == TEMPLATES[emotion, songs[0]["step"]]
 
 
+# 다른 쪽 4개는 순서 규칙이 없는 쪽(머무름·증폭·전환)이 있어 실제 곡이 주장과 어긋날 수 있음
+@pytest.mark.parametrize(("side", "index", "scores"), [
+    ("머무름", 1, {"brightness": 0.40}),  # "비슷한 분위기"인데 크게 밝아짐
+    ("발산", 2, {"energy": 0.70}),  # "가장 센"인데 에너지가 내려감
+    ("증폭", 1, {"energy": 0.60}),
+    ("전환", 2, {"brightness": 0.60}),  # "한결 밝고"인데 어두워짐
+])
+def test_side_template_against_actual_scores_becomes_generic(side, index, scores):
+    songs = target_songs(SIDE_EMOTION[side], side)
+    songs[index].update(scores)
+    assert template_reasons(SIDE_EMOTION[side], songs)[index] == GENERIC_TEMPLATE
+
+
 # 11/26 DEAM 점수표 시뮬레이션: 실제 추천의 "비슷함" 차이는 최대 0.125 (좋음 3번째 곡 에너지)
 def test_similar_claim_allows_actual_deam_spread():
     songs = target_songs("좋음")
@@ -83,7 +100,7 @@ def test_similar_claim_allows_actual_deam_spread():
 
 
 def test_template_claim_covers_every_comparing_step():
-    later = {(emotion, step) for emotion, stages in TARGETS.items() for _, _, step in stages[1:]}
+    later = {(SIDE_EMOTION[side], step) for side, stages in SIDE_TARGETS.items() for _, _, step in stages[1:]}
     assert set(TEMPLATE_CLAIMS) == later
 
 
