@@ -19,11 +19,12 @@ test("로그인 전에는 비공개 URL의 첫 렌더링에서 이전 계정의 
       ["moodwave.mvp.records.v1", JSON.stringify([{day: today, input: privateText, mood: "bright"}])],
     ]);
     const reads = [];
-    globalThis.localStorage = {getItem(key) {
+    const cachedStorage = {getItem(key) {
       reads.push(key);
       return cache.get(key) ?? null;
     }};
-    globalThis.sessionStorage = {getItem: () => null};
+    globalThis.localStorage = cachedStorage;
+    globalThis.sessionStorage = cachedStorage;
     for (const path of ["today", "history", "daytype", "survey"]) {
       globalThis.location = {hash: "#/" + path};
       const html = renderToStaticMarkup(React.createElement(App));

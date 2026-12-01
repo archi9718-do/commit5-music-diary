@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer} from "./api.js";
-import {claimDevice, clearAppData} from "./account.js";
+import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
 import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
@@ -31,8 +31,6 @@ function TasteCard({taste}){
   return <div className="surface center taste-card"><p>당신은 <strong>{Object.values(taste.sides).join("·")}</strong></p><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span>{DAY_NAMES[emotion]}</span> ▸ {SIDE_COPY[side]}</li>)}</ul></div>;
 }
-const read=(key, fallback)=>{try{return JSON.parse(localStorage.getItem(key)??"null")??fallback;}catch{return fallback;}};
-const write=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));return true;}catch{return false;}};
 const route=()=>{const key=location.hash.replace(/^#\/?/,"").split("?")[0];return Object.hasOwn(PAGES,key)?key:"start";};
 const fresh=()=>({input:"",mood:null,mode:"text",response:"",askMood:false,tracks:{},engrave:[],queue:[],recordId:null,demo:false,replacing:false,saved:false});
 const emptyResult={kind:"low",candidates:[]};
@@ -135,7 +133,7 @@ function Auth({mode,onSignedIn,onSwitch}){
     if(password.length<8||password.length>64){setError("비밀번호는 8~64자예요.");return;}
     if(signup&&password!==confirm){setError("비밀번호 확인이 달라요. 같은 비밀번호를 두 번 입력해 주세요.");return;}
     setBusy(true);setError("");
-    try{await onSignedIn(await request(`/auth/${mode}`,"POST",{login_id:id,password}));}
+    try{await onSignedIn(mode,{login_id:id,password});}
     catch(err){setError(err.status===422?"아이디는 영문 소문자와 숫자 4~20자, 비밀번호는 8~64자예요.":connectionMessage(err));setBusy(false);}
   }
   return <><Heading title={signup?"회원가입":"로그인"} desc={signup?"진행자가 알려 준 평가용 아이디(eval01 등)와 내가 정한 비밀번호로 가입해요.":"가입한 아이디와 비밀번호를 입력해요."}/>
@@ -193,8 +191,9 @@ export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
   const [account,setAccount]=useState(null); // {loginId}. 토큰은 api.js 메모리에만 있음
   // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
-  const needsLogin=!account&&!PUBLIC_PAGES.includes(requestedPage);
-  const page=needsLogin?"login":requestedPage;
+  const redirect=!account&&!PUBLIC_PAGES.includes(requestedPage)?"login"
+    :account&&["login","signup"].includes(requestedPage)?"start":null;
+  const page=redirect??requestedPage;
   const navigation=useRef({page,revision:0});
   const [recovery,setRecovery]=useState(null); // 늘 로그아웃 상태로 시작: 이어 하기는 로그인 뒤 "감상 후 기록 이어서 하기"로
   const [recoveryError,setRecoveryError]=useState("");
@@ -205,7 +204,7 @@ export default function App(){
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
   const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
-  const pending=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
+  const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const reasonSeq=useRef(0), latestDraft=useRef(null); latestDraft.current=draft; // 늦게 온 이유 응답이 지금 화면 상태와 맞는지 볼 때 씀
   const unsavedCompletions=useRef(new Set());
   const [completionSaveFailed,setCompletionSaveFailed]=useState(false);
@@ -222,7 +221,7 @@ export default function App(){
     setPage(to);
   }
   useEffect(()=>{const h=()=>updatePage(route());window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
-  useEffect(()=>{if(needsLogin)go("login",false);},[needsLogin]);
+  useEffect(()=>{if(redirect)go(redirect,false);},[redirect]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
   useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
   function go(to, remember=true){
@@ -627,19 +626,21 @@ export default function App(){
     if(page!=="complete"&&draft.askMood)patch({askMood:false});
   },[page,draft.mood,draft.askMood,agreed,recovery,quiz]);
   const savePref=to=>{setEntry(to);if(write(PREF,to))setFlash("첫 화면 설정을 저장했어요.");else setFlash("설정을 이 브라우저에 저장할 수 없어요.");};
-  // 로그인·가입 성공: 이 기기의 사본 주인을 확인하고, 서버 내역·취향으로 사본을 채움 (로그인 설계 5.2절)
-  async function signIn(data){
-    if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
-    setSession(data.token,()=>endSession(true));
+  // 탭이 로그인 요청 하나만 처리하도록 잠그고, 서버 내역과 취향으로 사본을 채웁니다.
+  async function signIn(mode,credentials){
+    if(signingIn.current)throw new Error("로그인 요청을 확인 중이에요. 잠시 후 다시 시도해 주세요.");
+    signingIn.current=true;
     try{
-      claimDevice(data.login_id);
+      const data=await request(`/auth/${mode}`,"POST",credentials);
+      if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
+      setSession(data.token,()=>endSession(true));
       const [history,taste]=await Promise.all([request("/me/records"),request("/me/taste")]);
+      claimTab(data.login_id);
       const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
-      // 시연 모드 기록(서버 ID 없음)만 이 기기 사본에서 이어 씀
+      // 시연 모드 기록(서버 ID 없음)만 이 탭 사본에서 이어 씀
       const merged=[...server,...(Array.isArray(local)?local:[]).filter(r=>r&&!r.recordId&&typeof r.day==="string"&&!days.has(r.day))];
       write(STORE,merged);
-      const restored=tasteFromServer(taste);
-      if(restored)write(TASTE_KEY,restored);else try{localStorage.removeItem(TASTE_KEY);}catch{/* 저장소를 못 쓰면 메모리만 */}
+      write(TASTE_KEY,tasteFromServer(taste));
       const preferredPage=read(PREF,"record")==="history"?"history":"record";
       setRecords(merged);
       setEntry(preferredPage);
@@ -647,6 +648,7 @@ export default function App(){
       setDraft(fresh());
       go(preferredPage,false);
     }catch(error){logout();throw error;}
+    finally{signingIn.current=false;}
   }
   // 로그아웃·세션 만료: 서버를 기다리지 않고 토큰·사본을 지운 뒤 새로고침해 화면 상태도 비움
   function endSession(expired=false){

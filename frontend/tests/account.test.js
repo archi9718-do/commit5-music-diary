@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {OWNER_KEY, claimDevice, clearAppData} from "../src/account.js";
+import {OWNER_KEY, claimTab, clearAppData, readTabData, writeTabData} from "../src/account.js";
 import {historyRecords, logout, request, setSession, tasteFromServer} from "../src/api.js";
 import {surveyBody, visibleQuestions} from "../src/survey.js";
 
@@ -19,35 +19,59 @@ const appKeys = {"moodwave.mvp.records.v1": "[1]", "moodwave.mvp.taste.v1": "{}"
 
 test("다른 사람이 로그인하면 앱 키를 모두 지우고 새 주인을 기록한다", () => {
   const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\"", "other.app": "x"});
-  const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}", "other.session": "y"});
-  assert.equal(claimDevice("eval02", local, session), true);
-  assert.deepEqual(local.keys(), [OWNER_KEY, "other.app"]);
-  assert.equal(local.getItem(OWNER_KEY), "\"eval02\"");
-  assert.deepEqual(session.keys(), ["other.session"]);
+  const session = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\"", "moodwave.mvp.pending-lp.v1": "{}", "other.session": "y"});
+  assert.equal(claimTab("eval02", session, local), true);
+  assert.deepEqual(local.keys(), ["other.app"]);
+  assert.equal(readTabData(OWNER_KEY, null, session), "eval02");
+  assert.deepEqual(session.keys(), [OWNER_KEY, "other.session"]);
 });
 
 test("같은 사람이 다시 로그인하면 사본을 그대로 둔다", () => {
-  const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\""});
-  const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}"});
-  assert.equal(claimDevice("eval01", local, session), false);
-  assert.equal(local.length, 4);
-  assert.equal(session.length, 1);
+  const local = fakeStorage(appKeys);
+  const session = fakeStorage({[OWNER_KEY]: "\"eval01\"", "moodwave.mvp.pending-lp.v1": "{}"});
+  assert.equal(claimTab("eval01", session, local), false);
+  assert.deepEqual(session.keys(), [OWNER_KEY, "moodwave.mvp.pending-lp.v1"]);
+  assert.equal(local.length, 0);
 });
 
 test("주인 값이 없거나 깨졌으면 다른 사람으로 본다", () => {
   for (const owner of [undefined, "깨진값"]) {
-    const local = fakeStorage(owner ? {...appKeys, [OWNER_KEY]: owner} : appKeys);
-    assert.equal(claimDevice("eval01", local, fakeStorage()), true);
-    assert.deepEqual(local.keys(), [OWNER_KEY]);
+    const session = fakeStorage(owner ? {...appKeys, [OWNER_KEY]: owner} : appKeys);
+    assert.equal(claimTab("eval01", session, fakeStorage()), true);
+    assert.deepEqual(session.keys(), [OWNER_KEY]);
   }
 });
 
 test("로그아웃은 두 저장소의 앱 키만 지운다", () => {
   const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\"", "other.app": "x"});
   const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}"});
-  clearAppData(local, session);
+  clearAppData(session, local);
   assert.deepEqual(local.keys(), ["other.app"]);
   assert.equal(session.length, 0);
+});
+
+test("같은 브라우저의 두 탭은 취향과 기록을 따로 보관하고 한 탭의 로그아웃이 다른 탭에 영향을 주지 않는다", () => {
+  const tasteKey = "moodwave.mvp.taste.v1";
+  const recordsKey = "moodwave.mvp.records.v1";
+  const legacy = fakeStorage(appKeys);
+  const tabA = fakeStorage(), tabB = fakeStorage();
+  const tasteA = tasteFromServer({answers: Array(12).fill("가"), taken_at: "2026-12-01T00:00:00Z"});
+  const tasteB = tasteFromServer({answers: Array(12).fill("나"), taken_at: "2026-12-01T00:00:00Z"});
+  claimTab("eval01", tabA, legacy);
+  writeTabData(tasteKey, tasteA, tabA);
+  writeTabData(recordsKey, [{input: "A의 일기"}], tabA);
+
+  claimTab("eval02", tabB, legacy);
+  assert.equal(readTabData(tasteKey, null, tabB), null);
+  assert.deepEqual(readTabData(recordsKey, [], tabB), []);
+  writeTabData(tasteKey, tasteB, tabB);
+  assert.equal(readTabData(tasteKey, null, tabA).sides["예민함"], "진정");
+  assert.equal(readTabData(tasteKey, null, tabB).sides["예민함"], "발산");
+
+  clearAppData(tabB, legacy);
+  assert.equal(readTabData(tasteKey, null, tabB), null);
+  assert.deepEqual(readTabData(tasteKey, null, tabA), tasteA);
+  assert.deepEqual(readTabData(recordsKey, [], tabA), [{input: "A의 일기"}]);
 });
 
 const ok = (body, status = 200) => async () => new Response(body === undefined ? null : JSON.stringify(body), {status});
@@ -68,10 +92,24 @@ test("지금 세션의 401이면 만료 처리를 부르고, 로그인 전 401�
   t.mock.method(globalThis, "fetch", ok({detail: "로그인이 필요해요"}, 401));
   let expired = 0;
   setSession("tok-1", () => expired++);
+  await assert.rejects(request("/auth/login", "POST", {}), {status: 401});
+  assert.equal(expired, 0);
   await assert.rejects(request("/me"), {status: 401});
   setSession(null, () => expired++);
   await assert.rejects(request("/auth/login", "POST", {}), {status: 401});
   assert.equal(expired, 1);
+});
+
+test("로그아웃 전에 보낸 요청의 늦은 응답은 새 세션에 전달하지 않는다", async t => {
+  let respond;
+  t.mock.method(globalThis, "fetch", async () => new Promise(resolve => { respond = resolve; }));
+  setSession("tok-a");
+  const pending = request("/me/taste");
+  setSession(null);
+  setSession("tok-b");
+  respond(new Response(JSON.stringify({answers: Array(12).fill("가")})));
+  await assert.rejects(pending, {name: "AbortError"});
+  setSession(null);
 });
 
 test("204와 JSON null은 null로 돌려준다", async t => {

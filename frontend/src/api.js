@@ -18,8 +18,8 @@ export function logout() {
 }
 
 export async function request(path, method = "GET", body) {
-  const auth = token && !PUBLIC_PATHS.includes(path) ? {Authorization: `Bearer ${token}`} : {};
-  const sent = token;
+  const sent = PUBLIC_PATHS.includes(path) ? null : token;
+  const auth = sent ? {Authorization: `Bearer ${sent}`} : {};
   const response = await fetch(apiUrl(`/api${path}`), {
     method,
     signal: AbortSignal.timeout(30000),
@@ -43,11 +43,11 @@ export async function request(path, method = "GET", body) {
     if (response.status === 401 && sent && sent === token) onExpired?.();
     throw error;
   }
-  if (response.status === 204) return null;
-  const data = await response.json().catch(error => {
+  const data = response.status === 204 ? null : await response.json().catch(error => {
     if (!(error instanceof SyntaxError)) throw error;
     return undefined;
   });
+  if (sent && sent !== token) throw new DOMException("로그인 상태가 바뀌었어요.", "AbortError");
   if (data === null) return null; // 취향 검사 전 GET /me/taste처럼 JSON null로 "없음"을 알리는 응답
   if (!data || typeof data !== "object") throw new Error("서버 응답 형식이 올바르지 않아요.");
   return data;
