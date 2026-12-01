@@ -190,14 +190,17 @@ function Survey({hasTaste,onFlash}){
 }
 
 export default function App(){
-  const [page,setPage]=useState(route),[navStack,setNavStack]=useState([]);
-  const navigation=useRef({page,revision:0});
+  const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
   const [account,setAccount]=useState(null); // {loginId}. 토큰은 api.js 메모리에만 있음
+  // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
+  const needsLogin=!account&&!PUBLIC_PAGES.includes(requestedPage);
+  const page=needsLogin?"login":requestedPage;
+  const navigation=useRef({page,revision:0});
   const [recovery,setRecovery]=useState(null); // 늘 로그아웃 상태로 시작: 이어 하기는 로그인 뒤 "감상 후 기록 이어서 하기"로
   const [recoveryError,setRecoveryError]=useState("");
   const [recommendationRecovery,setRecommendationRecovery]=useState(null);
-  const [entry,setEntry]=useState(()=>read(PREF,"record")==="history"?"history":"record");
-  const [records,setRecords]=useState(()=>{const a=read(STORE,[]);return Array.isArray(a)?a.filter(r=>r&&typeof r.day==="string"):[];});
+  const [entry,setEntry]=useState("record");
+  const [records,setRecords]=useState([]);
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
@@ -219,7 +222,7 @@ export default function App(){
     setPage(to);
   }
   useEffect(()=>{const h=()=>updatePage(route());window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
-  useEffect(()=>{if(!account&&!PUBLIC_PAGES.includes(page))go("login",false);},[account,page]);
+  useEffect(()=>{if(needsLogin)go("login",false);},[needsLogin]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
   useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
   function go(to, remember=true){
@@ -628,8 +631,8 @@ export default function App(){
   async function signIn(data){
     if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
     setSession(data.token,()=>endSession(true));
-    claimDevice(data.login_id);
     try{
+      claimDevice(data.login_id);
       const [history,taste]=await Promise.all([request("/me/records"),request("/me/taste")]);
       const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
       // 시연 모드 기록(서버 ID 없음)만 이 기기 사본에서 이어 씀
@@ -637,11 +640,13 @@ export default function App(){
       write(STORE,merged);
       const restored=tasteFromServer(taste);
       if(restored)write(TASTE_KEY,restored);else try{localStorage.removeItem(TASTE_KEY);}catch{/* 저장소를 못 쓰면 메모리만 */}
+      const preferredPage=read(PREF,"record")==="history"?"history":"record";
       setRecords(merged);
+      setEntry(preferredPage);
+      setAccount({loginId:data.login_id});
+      setDraft(fresh());
+      go(preferredPage,false);
     }catch(error){logout();throw error;}
-    setAccount({loginId:data.login_id});
-    setDraft(fresh());
-    go(entry,false);
   }
   // 로그아웃·세션 만료: 서버를 기다리지 않고 토큰·사본을 지운 뒤 새로고침해 화면 상태도 비움
   function endSession(expired=false){
