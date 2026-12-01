@@ -108,6 +108,7 @@ test("서버 내역을 날짜별 기록 형식으로 바꾸고 감정 없는 기
   assert.equal(record.response, "그대로예요");
   assert.deepEqual(record.trackIds, ["server:deam_1", "server:deam_2", "server:deam_3"]);
   assert.equal(record.tracks["server:deam_1"].engraved, true);
+  assert.deepEqual(record.queue.map(t => t.title), ["추천곡 1", "추천곡 2", "추천곡 3"]);
   assert.deepEqual(historyRecords({records: []}), []);
 });
 

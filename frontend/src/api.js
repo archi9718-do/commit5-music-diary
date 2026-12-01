@@ -81,7 +81,7 @@ export function lpTracks(songs, mood) {
     id: `server:${song.song_id}`,
     previewId: previews[i].id,
     order: song.recommend_order,
-    title: song.title || song.song_id,
+    title: song.title || `추천곡 ${song.recommend_order}`, // 곡 제목 데이터가 없고 재생은 시연용 합성 음원이라 ID 대신 순서로
     artist: song.artist || "시연 음원",
     reason: song.step,
   }));
