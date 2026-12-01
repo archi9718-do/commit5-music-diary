@@ -13,6 +13,7 @@ from conftest import TEST_PASSWORD, bearer, draft_version, sign_in
 from fastapi.testclient import TestClient
 
 from app import auth, db, main
+from app.schemas import Song
 
 
 @pytest.fixture
@@ -122,6 +123,196 @@ def engrave(client, headers, record_id, draft_version, orders):
     return client.post(f"/api/records/{record_id}/engrave", headers=headers, json={
         "draft_version": draft_version, "recommend_orders": orders,
     })
+
+
+def seed_emotion_lp(emotion, song_ids):
+    with closing(db.connect()) as con, con:
+        for slot, song_id in enumerate(song_ids, start=1):
+            db.ensure_song(con, song_id, 0.5, 0.5)
+            con.execute("UPDATE tb_song SET title = ? WHERE song_id = ?", (song_id, song_id))
+            con.execute(
+                "INSERT INTO tb_lp_base_song (emotion, slot, song_id) VALUES (?, ?, ?)",
+                (emotion, slot, song_id),
+            )
+
+
+def recommend_for_lp(client, monkeypatch, headers, emotion, song_ids):
+    recommendations = [Song(song_id=song_id, brightness=0.5, energy=0.5, step="시연") for song_id in song_ids]
+    monkeypatch.setattr(main, "recommend_three", lambda *args, **kwargs: recommendations)
+    record_id = start_record(client, headers, "감정별 LP를 위한 기록")
+    response = client.post("/api/recommendations", headers=headers, json={
+        "record_id": record_id,
+        "draft_version": draft_version(client, record_id, headers),
+        "confirmed_emotion": emotion,
+    })
+    assert response.status_code == 200
+    version = response.json()["draft_version"]
+    for order in range(1, len(song_ids) + 1):
+        liked = client.patch(f"/api/records/{record_id}/songs/{order}", headers=headers, json={
+            "draft_version": version, "is_liked": True,
+        })
+        assert liked.status_code == 200
+    return record_id, version
+
+
+def emotion_lp(client, headers, emotion):
+    response = client.get("/api/me/lps", headers=headers, params={"emotion": emotion})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    return response.json()
+
+
+def test_emotion_lp_is_account_specific_and_updates_once_on_save(client, monkeypatch):
+    owner = sign_in(client, "eval01")
+    other = sign_in(client, "eval02")
+    base_ids = [f"deam_{number}" for number in range(100, 110)]
+    seed_emotion_lp("좋음", base_ids)
+    initial = emotion_lp(client, owner, "좋음")
+    assert initial["base_ready"] is True
+    assert [song["song_id"] for song in initial["songs"]] == base_ids
+    assert initial["songs"][0] == {
+        "slot": 1, "song_id": base_ids[0], "title": base_ids[0], "artist": None, "source": "base",
+    }
+
+    new_ids = ["deam_200", "deam_201"]
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", [base_ids[0], *new_ids])
+    assert emotion_lp(client, owner, "좋음") == initial
+    assert engrave(client, other, record_id, version, [1, 2, 3]).status_code == 404
+    assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
+    updated = emotion_lp(client, owner, "좋음")
+    assert [song["song_id"] for song in updated["songs"]] == [*new_ids, *base_ids[2:]]
+    assert [song["source"] for song in updated["songs"]] == ["engraved"] * 2 + ["base"] * 8
+    assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
+    assert emotion_lp(client, owner, "좋음") == updated
+    assert emotion_lp(client, other, "좋음") == initial
+    assert emotion_lp(client, owner, "예민함")["songs"] == []
+    assert len(history(client, owner)[0]["songs"]) == 3
+
+    assert start_record(client, owner, "새로 쓴 초안") == record_id
+    assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 409
+    assert client.post("/api/auth/logout", headers=owner).status_code == 204
+    assert client.get("/api/me/lps", headers=owner, params={"emotion": "좋음"}).status_code == 401
+    owner = sign_in(client, "eval01")
+    assert emotion_lp(client, owner, "좋음") == updated
+    assert client.get("/api/me/lps", headers=owner, params={"emotion": "침착함"}).status_code == 422
+
+
+def test_emotion_lp_accepts_engraving_before_base_and_evicts_oldest_when_full(client, monkeypatch):
+    owner = sign_in(client, "eval01")
+    emotion = "예민함"
+    assert emotion_lp(client, owner, emotion) == {"emotion": emotion, "base_ready": False, "songs": []}
+    new_ids = [f"deam_{number}" for number in range(200, 212)]
+    for day, start in enumerate(range(0, len(new_ids), 3), start=1):
+        monkeypatch.setattr(db, "today_kst", lambda day=day: f"2026-12-{day:02d}")
+        record_id, version = recommend_for_lp(client, monkeypatch, owner, emotion, new_ids[start:start + 3])
+        assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
+        if day == 1:
+            pending = emotion_lp(client, owner, emotion)
+            assert pending["base_ready"] is False
+            assert [song["song_id"] for song in pending["songs"]] == new_ids[:3]
+            base_ids = [*(f"deam_{number}" for number in range(100, 104)), new_ids[0],
+                        *(f"deam_{number}" for number in range(105, 110))]
+            seed_emotion_lp(emotion, base_ids)
+            seeded = emotion_lp(client, owner, emotion)
+            assert seeded["base_ready"] is True
+            assert [song["slot"] for song in seeded["songs"]] == list(range(1, 11))
+            assert len({song["song_id"] for song in seeded["songs"]}) == 10
+
+    full = emotion_lp(client, owner, emotion)
+    assert [song["song_id"] for song in full["songs"]] == [*new_ids[10:], *new_ids[2:10]]
+    assert all(song["source"] == "engraved" for song in full["songs"])
+
+
+def test_record_history_filters_saved_records_by_month(client, monkeypatch):
+    path = "/api/me/records"
+    owner = sign_in(client, "eval01")
+    other = sign_in(client, "eval02")
+    saved_dates = ["2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01"]
+    for record_date in saved_dates:
+        monkeypatch.setattr(db, "today_kst", lambda day=record_date: day)
+        record_id = start_record(client, owner, record_date)
+        assert engrave(client, owner, record_id, draft_version(client, record_id, owner), []).status_code == 200
+
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-31")
+    start_record(client, owner, "new draft for the saved day")
+    other_record = start_record(client, other, "another account")
+    assert engrave(client, other, other_record, draft_version(client, other_record, other), []).status_code == 200
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-15")
+    start_record(client, owner, "unsaved draft")
+
+    all_records = history(client, owner)
+    assert [record["record_date"] for record in all_records] == saved_dates[::-1]
+
+    response = client.get(path, headers=owner, params={"month": "2026-12"})
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    assert response.json() == {"records": all_records[1:3]}
+    assert response.json()["records"][0]["record_text"] == "2026-12-31"
+    other_history = client.get(path, headers=other, params={"month": "2026-12"})
+    assert other_history.status_code == 200
+    assert [record["record_id"] for record in other_history.json()["records"]] == [other_record]
+
+    for month in ["2026-10", "9999-12"]:
+        empty = client.get(path, headers=owner, params={"month": month})
+        assert empty.status_code == 200
+        assert empty.json() == {"records": []}
+
+    assert client.get(path, params={"month": "2026-12"}).status_code == 401
+
+
+def test_record_history_uses_korean_record_date_at_utc_month_boundary(client, monkeypatch):
+    saved_at = "2026-11-30T15:05:00Z"
+    saved_instant = datetime.fromisoformat(saved_at)
+
+    class FixedDateTime(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return saved_instant.astimezone(tz)
+
+    monkeypatch.setattr(db, "datetime", FixedDateTime)
+    owner = sign_in(client, "eval01")
+    record_id = start_record(client, owner, "한국 시간으로 12월 1일 새벽에 저장")
+    assert engrave(client, owner, record_id, draft_version(client, record_id, owner), []).status_code == 200
+
+    path = "/api/me/records"
+    december = client.get(path, headers=owner, params={"month": "2026-12"})
+    assert december.status_code == 200
+    [record] = december.json()["records"]
+    assert record["record_id"] == record_id
+    assert record["record_date"] == "2026-12-01"
+    assert record["saved_at"] == saved_at
+
+    november = client.get(path, headers=owner, params={"month": "2026-11"})
+    assert november.status_code == 200
+    assert november.json() == {"records": []}
+
+
+def test_record_history_rejects_invalid_month(client):
+    owner = sign_in(client, "eval01")
+    for month in ["", "2026", "2026-2", "2026-00", "2026-13", "0000-12", "2026-12-01"]:
+        response = client.get("/api/me/records", headers=owner, params={"month": month})
+        assert response.status_code == 422, month
+        assert response.json() == {"detail": {
+            "code": "invalid_month",
+            "message": "유효한 연도와 월을 YYYY-MM 형식으로 입력해 주세요.",
+        }}, month
+
+
+def test_record_history_openapi_documents_invalid_month_response(client):
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    spec = response.json()
+    schemas = spec["components"]["schemas"]
+    response_schema = spec["paths"]["/api/me/records"]["get"]["responses"]["422"]
+    error_ref = response_schema["content"]["application/json"]["schema"]["$ref"]
+    error = schemas[error_ref.rsplit("/", 1)[-1]]
+    detail_ref = error["properties"]["detail"]["$ref"]
+    detail = schemas[detail_ref.rsplit("/", 1)[-1]]
+    assert error["required"] == ["detail"]
+    assert detail["type"] == "object"
+    assert set(detail["required"]) == {"code", "message"}
+    assert detail["properties"]["code"]["const"] == "invalid_month"
+    assert detail["properties"]["message"]["type"] == "string"
 
 
 def test_logout_account_isolation_relogin_and_same_day_replacement(client):
@@ -286,7 +477,7 @@ def test_legacy_db_keeps_rows_and_adds_login_columns(monkeypatch, tmp_path):
     ).replace("CHECK (record_consent_agreed IN (0, 1)),", "CHECK (record_consent_agreed IN (0, 1))")
     with closing(sqlite3.connect(path)) as con, con:
         con.executescript(previous_schema)
-        con.executescript("DROP TABLE tb_session; DROP TABLE tb_saved_record;")
+        con.executescript("DROP TABLE tb_session; DROP TABLE tb_saved_record; DROP TABLE tb_user_lp_engraving;")
         con.execute("INSERT INTO tb_user (user_id, email, password_hash) VALUES (7, 'demo@moodwave.local', 'legacy')")
         con.execute("INSERT INTO tb_record (record_id, user_id, record_date, record_text) "
                     "VALUES (4, 7, '2026-11-27', 'legacy diary')")
@@ -303,4 +494,5 @@ def test_legacy_db_keeps_rows_and_adds_login_columns(monkeypatch, tmp_path):
         )
         assert not con.execute("SELECT * FROM tb_session").fetchall()
         assert not con.execute("SELECT * FROM tb_saved_record").fetchall()
+        assert not con.execute("SELECT * FROM tb_user_lp_engraving").fetchall()
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []

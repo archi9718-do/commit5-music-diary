@@ -1,15 +1,18 @@
 """로그인한 계정의 내역과 음악 취향."""
 
 import json
+import re
+from calendar import monthrange
 from contextlib import closing
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from .auth import CurrentSession
 from .db import connect, utc_timestamp
+from .emotion_lp import LP_SIZE, read_emotion_lp
 from .schemas import SIDES, Emotion, MoodAfter, Song, TasteSide
 
 router = APIRouter(prefix="/api/me", tags=["내 계정"])
@@ -53,6 +56,29 @@ class RecordHistory(BaseModel):
     records: list[SavedRecord]
 
 
+class InvalidMonthDetail(BaseModel):
+    code: Literal["invalid_month"]
+    message: str
+
+
+class InvalidMonthResponse(BaseModel):
+    detail: InvalidMonthDetail
+
+
+class EmotionLPSong(BaseModel):
+    slot: int = Field(ge=1, le=LP_SIZE)
+    song_id: str
+    title: str | None
+    artist: str | None
+    source: Literal["base", "engraved"]
+
+
+class EmotionLP(BaseModel):
+    emotion: Emotion
+    base_ready: bool
+    songs: list[EmotionLPSong] = Field(max_length=LP_SIZE)
+
+
 def _taste_result(answers: list[TasteAnswer], taken_at: str) -> TasteResult:
     sides = {}
     for index, (emotion, (default, alternate)) in enumerate(SIDES.items()):
@@ -68,22 +94,49 @@ def get_account(session: CurrentSession, response: Response):
     return {"login_id": session.login_id}
 
 
-@router.get("/records", response_model=RecordHistory)
-def get_records(session: CurrentSession, response: Response):
-    with closing(connect()) as con:
-        rows = con.execute(
-            """SELECT r.record_id, r.record_date, r.saved_at, s.content
+@router.get(
+    "/records",
+    response_model=RecordHistory,
+    responses={422: {"model": InvalidMonthResponse, "description": "잘못된 조회 월"}},
+)
+def get_records(
+    session: CurrentSession,
+    response: Response,
+    month: Annotated[str | None, Query(description="조회할 한국 날짜 기준 월 (YYYY-MM, 예시 2026-12)")] = None,
+):
+    query = """SELECT r.record_id, r.record_date, r.saved_at, s.content
                FROM tb_record AS r JOIN tb_saved_record AS s ON s.record_id = r.record_id
-               WHERE r.user_id = ? AND r.saved_at IS NOT NULL
-               ORDER BY r.record_date DESC""",
-            (session.user_id,),
-        ).fetchall()
+               WHERE r.user_id = ? AND r.saved_at IS NOT NULL"""
+    params: tuple[int | str, ...] = (session.user_id,)
+    if month is not None:
+        if re.fullmatch(r"(?!0000)[0-9]{4}-(0[1-9]|1[0-2])", month) is None:
+            detail = InvalidMonthDetail(
+                code="invalid_month",
+                message="유효한 연도와 월을 YYYY-MM 형식으로 입력해 주세요.",
+            )
+            raise HTTPException(status_code=422, detail=detail.model_dump())
+        year, month_number = map(int, month.split("-"))
+        last_day = monthrange(year, month_number)[1]
+        query += " AND r.record_date BETWEEN ? AND ?"
+        params += (f"{month}-01", f"{month}-{last_day:02d}")
+
+    with closing(connect()) as con:
+        rows = con.execute(query + " ORDER BY r.record_date DESC", params).fetchall()
     response.headers["Cache-Control"] = "no-store"
     return {"records": [
         {"record_id": row["record_id"], "record_date": row["record_date"],
          "saved_at": row["saved_at"], **json.loads(row["content"])}
         for row in rows
     ]}
+
+
+@router.get("/lps", response_model=EmotionLP)
+def get_emotion_lp(emotion: Emotion, session: CurrentSession, response: Response):
+    with closing(connect()) as con:
+        con.execute("BEGIN")
+        lp = read_emotion_lp(con, session.user_id, emotion)
+    response.headers["Cache-Control"] = "no-store"
+    return lp
 
 
 @router.get("/taste")

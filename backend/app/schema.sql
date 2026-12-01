@@ -157,3 +157,19 @@ CREATE TABLE IF NOT EXISTS tb_lp_base_song (
   PRIMARY KEY (emotion, slot),
   UNIQUE (emotion, song_id)                                             -- 같은 판에 같은 곡 두 번 금지
 );
+
+-- ---------------------------------------------------------------------
+-- 8. 회원별 감정 LP 새김 이력. 각 자리의 마지막 새김이 현재 개인 곡입니다.
+--    slot이 NULL이면 기존 목록에 있던 곡입니다. 재시도 구분을 위해 남깁니다.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tb_user_lp_engraving (
+  engraving_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id      INTEGER NOT NULL REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  record_id    INTEGER REFERENCES tb_record (record_id) ON DELETE SET NULL,
+  emotion      TEXT    NOT NULL CHECK (emotion IN ('좋음', '무난함', '가라앉음', '예민함')),
+  slot         INTEGER CHECK (slot BETWEEN 1 AND 10),
+  song_id      TEXT    NOT NULL REFERENCES tb_song (song_id),
+  UNIQUE (record_id, emotion, song_id)
+);
+CREATE INDEX IF NOT EXISTS idx_user_lp_engraving_slots
+    ON tb_user_lp_engraving (user_id, emotion, slot, engraving_id);
