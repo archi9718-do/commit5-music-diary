@@ -85,21 +85,30 @@ def apply_engraved_songs(con: sqlite3.Connection, record_id: int, song_ids: list
             (record_id, emotion),
         )
     }
+    pending = list(dict.fromkeys(song_id for song_id in song_ids if song_id not in processed))
+    if not pending:
+        return
+
     base = _base_slots(con, emotion)
     engraved = _engraved_slots(con, user_id, emotion)
-    for song_id in song_ids:
-        if song_id in processed:
-            continue
-        slot = None
-        if song_id not in _visible_slots(base, engraved).values():
-            free_slot = next((slot for slot in range(1, LP_SIZE + 1) if slot not in engraved), None)
-            slot = free_slot if free_slot is not None else next(iter(engraved))
+    engraved_song_ids = set(engraved.values())
+    selected_base_slots = {
+        song_id: slot for slot, song_id in _visible_slots(base, engraved).items()
+        if slot not in engraved and song_id in pending
+    }
+    # 같은 요청의 새 곡이 선택된 기본곡을 먼저 밀어내지 않도록 자리를 확보합니다.
+    reserved_slots = set(selected_base_slots.values())
+    free_slots = [slot for slot in range(1, LP_SIZE + 1) if slot not in engraved and slot not in reserved_slots]
+    selected_song_ids = set(song_ids)
+    oldest_slots = [slot for slot, song_id in engraved.items() if song_id not in selected_song_ids]
+    replacement_slots = iter(free_slots + oldest_slots)
+
+    for song_id in pending:
+        slot = selected_base_slots.get(song_id)
+        if slot is None and song_id not in engraved_song_ids:
+            slot = next(replacement_slots)
         con.execute(
             """INSERT INTO tb_user_lp_engraving (user_id, record_id, emotion, slot, song_id)
                VALUES (?, ?, ?, ?, ?)""",
             (user_id, record_id, emotion, slot, song_id),
         )
-        processed.add(song_id)
-        if slot is not None:
-            engraved.pop(slot, None)
-            engraved[slot] = song_id
