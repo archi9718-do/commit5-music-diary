@@ -49,6 +49,7 @@ from .schemas import (
     SongFeedback,
     SongFeedbackUpdate,
 )
+from .survey import router as survey_router
 
 logger = logging.getLogger("moodwave")
 
@@ -146,6 +147,7 @@ app.include_router(reasons_router)
 app.include_router(audio_router)
 app.include_router(auth_router)
 app.include_router(account_router)
+app.include_router(survey_router)
 
 # 로컬 React(Vite/CRA 등) 개발 서버만 허용한 설정입니다.
 app.add_middleware(

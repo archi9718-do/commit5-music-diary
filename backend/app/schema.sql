@@ -173,3 +173,19 @@ CREATE TABLE IF NOT EXISTS tb_user_lp_engraving (
 );
 CREATE INDEX IF NOT EXISTS idx_user_lp_engraving_slots
     ON tb_user_lp_engraving (user_id, emotion, slot, engraving_id);
+
+-- ---------------------------------------------------------------------
+-- 9. 12/7 평가 설문. 계정당 1행이고 다시 내면 덮어씁니다.
+--    분석은 tb_user.email(평가용 아이디 eval01~)로 묶습니다.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS tb_survey (
+  user_id       INTEGER PRIMARY KEY REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  record_method TEXT    NOT NULL CHECK (record_method IN ('글', '녹음', '둘 다')),
+  emotion_match INTEGER NOT NULL CHECK (emotion_match BETWEEN 1 AND 5),  -- 앱이 고른 감정이 맞았나
+  taste_fit     INTEGER CHECK (taste_fit BETWEEN 1 AND 5),               -- 유형 결과가 맞나, 검사 안 했으면 NULL
+  direction_fit INTEGER NOT NULL CHECK (direction_fit BETWEEN 1 AND 5),  -- 추천 3곡 방향이 맞았나
+  reason_fit    INTEGER NOT NULL CHECK (reason_fit BETWEEN 1 AND 5),     -- 추천 이유 문장이 곡과 맞았나
+  mood_change   INTEGER CHECK (mood_change BETWEEN 1 AND 5),             -- 듣고 난 뒤 기분, 1 나빠짐 ~ 5 좋아짐
+  comment       TEXT    CHECK (comment IS NULL OR length(comment) <= 500),
+  submitted_at  TEXT    NOT NULL                                         -- UTC
+);
