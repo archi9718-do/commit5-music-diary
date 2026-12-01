@@ -1,6 +1,5 @@
 // 음악 취향 유형 검사: 12문항(감정마다 3문항)으로 감정별 추천 쪽을 정합니다. (설계 문서 5, 6.3, 6.4절)
 export const TASTE_KEY = "moodwave.mvp.taste.v1";
-export const OFFERED_KEY = "moodwave.mvp.taste.offered.v1";
 
 // 감정 → [기본 쪽(검사 전과 같은 추천), 다른 쪽]. 서버 schemas.py SIDES와 같은 값
 export const SIDES = {

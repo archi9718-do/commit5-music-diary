@@ -90,8 +90,21 @@ def _taste_result(answers: list[TasteAnswer], taken_at: str) -> TasteResult:
 
 @router.get("")
 def get_account(session: CurrentSession, response: Response):
+    with closing(connect()) as con:
+        row = con.execute("SELECT taste_offered_at FROM tb_user WHERE user_id = ?", (session.user_id,)).fetchone()
     response.headers["Cache-Control"] = "no-store"
-    return {"login_id": session.login_id}
+    return {"login_id": session.login_id, "taste_offered": row is not None and row["taste_offered_at"] is not None}
+
+
+@router.post("/taste-offer", status_code=204)
+def mark_taste_offered(session: CurrentSession) -> Response:
+    """취향 검사 권유를 보여 줬다고 계정에 남김 (계정당 한 번). 이미 있으면 처음 시각을 그대로 둠."""
+    with closing(connect()) as con, con:
+        con.execute(
+            "UPDATE tb_user SET taste_offered_at = COALESCE(taste_offered_at, ?) WHERE user_id = ?",
+            (utc_timestamp(datetime.now(timezone.utc)), session.user_id),
+        )
+    return Response(status_code=204)
 
 
 @router.get(

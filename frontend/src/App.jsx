@@ -4,7 +4,7 @@ import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPO
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
-import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
+import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
 import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
 
 const PAGES={
@@ -18,7 +18,7 @@ const PAGES={
   engrave:["LP 새김 확인","LP 기록"], engraved:["LP 새김 완료","LP 기록"], today:["오늘의 LP판","LP 기록"], history:["날짜별 기록","LP 기록"],
   me:["마이페이지","나의 기록"], "monthly-mood":["월간 감정 분석","나의 기록"], "monthly-music":["월간 음악 취향","나의 기록"], daytype:["Day Type","나의 기록"],
   heard:["이렇게 들었어요","감정 확인"], survey:["평가 설문","나의 기록"],
-  "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
+  "taste-welcome":["취향 조사","감정 확인"], "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
 const PUBLIC_PAGES=["start","login","signup","audio-library"]; // 로그인 없이 볼 수 있는 화면
@@ -189,7 +189,7 @@ function Survey({hasTaste,onFlash}){
 
 export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
-  const [account,setAccount]=useState(null); // {loginId}. 토큰은 api.js 메모리에만 있음
+  const [account,setAccount]=useState(null); // {loginId, tasteOffered}. 토큰은 api.js 메모리에만 있음
   // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
   const redirect=!account&&!PUBLIC_PAGES.includes(requestedPage)?"login"
     :account&&["login","signup"].includes(requestedPage)?"start":null;
@@ -379,13 +379,20 @@ export default function App(){
     if(!draft.demo&&classify(draft.input).kind==="risk"){go("risk");return;}
     if(pending.current||(!draft.demo&&!draft.recordId&&!confirmReplacement()))return;
     // 유형 검사 권유는 한 번만 (건너뛰어도 다시 묻지 않음). 위험 표현·시연 모드에서는 권하지 않음
-    if(!draft.demo&&!parseTaste(read(TASTE_KEY,null))&&!read(OFFERED_KEY,false)){
-      write(OFFERED_KEY,true);
+    if(!draft.demo&&!parseTaste(read(TASTE_KEY,null))&&!account?.tasteOffered){
+      setAccount(old=>old&&{...old,tasteOffered:true});
+      request("/me/taste-offer","POST").catch(()=>{}); // 못 남기면 다음 로그인 때 한 번 더 권할 뿐
       patch({mood:id});
       go("taste-offer");
       return;
     }
     return recommendFor(id);
+  }
+  // 검사 결과를 계정에 저장. 실패하면 결과 화면에 "다시 저장하기"가 나옴
+  function saveTaste(answers){
+    setQuiz(q=>q&&{...q,serverSaved:"saving"});
+    request("/me/taste","PUT",{answers}).then(()=>setQuiz(q=>q&&{...q,serverSaved:true}))
+      .catch(()=>setQuiz(q=>q&&{...q,serverSaved:false}));
   }
   function startQuiz(from){setQuiz({pos:0,answers:Array(QUESTIONS.length).fill(null),from});go("taste-quiz");}
   function answerQuiz(choice){
@@ -393,8 +400,8 @@ export default function App(){
     if(quiz.pos<QUESTIONS.length-1){setQuiz({...quiz,pos:quiz.pos+1,answers});return;}
     const taste={sides:scoreTaste(answers),answers,takenAt:new Date().toISOString()};
     const tasteSaved=write(TASTE_KEY,taste);
-    request("/me/taste","PUT",{answers}).catch(()=>setFlash("검사 결과를 서버에 저장하지 못했어요. 다시 로그인하면 결과가 사라질 수 있어요."));
     setQuiz({...quiz,answers,taste,tasteSaved});
+    saveTaste(answers);
     go("taste-result",false);
   }
   function showRecommendation(update){
@@ -616,7 +623,7 @@ export default function App(){
     if(["recommend","player","react","complete","engrave"].includes(page)&&!draft.mood)go("record",false);
     if(page==="heard"&&!draft.input)go("record",false); // 새로고침 등으로 받아쓴 글이 사라지면 기록 화면으로
     // 유형 검사 화면: 추천 흐름이면 고른 감정이 있어야 하고, 검사 진행·결과가 없으면 처음으로
-    const fromDaytype=quiz?.from==="daytype";
+    const fromDaytype=["daytype","welcome"].includes(quiz?.from); // 감정을 고르지 않고 시작한 검사
     if(page==="taste-offer"&&!draft.mood)go("record",false);
     if(page==="taste-quiz"&&!quiz)go(draft.mood?"taste-offer":"daytype",false);
     if(["taste-quiz","taste-result"].includes(page)&&!fromDaytype&&!draft.mood)go("record",false);
@@ -634,7 +641,7 @@ export default function App(){
       const data=await request(`/auth/${mode}`,"POST",credentials);
       if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
       setSession(data.token,()=>endSession(true));
-      const [history,taste]=await Promise.all([request("/me/records"),request("/me/taste")]);
+      const [me,history,taste]=await Promise.all([request("/me"),request("/me/records"),request("/me/taste")]);
       claimTab(data.login_id);
       const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
       // 시연 모드 기록(서버 ID 없음)만 이 탭 사본에서 이어 씀
@@ -644,9 +651,9 @@ export default function App(){
       const preferredPage=read(PREF,"record")==="history"?"history":"record";
       setRecords(merged);
       setEntry(preferredPage);
-      setAccount({loginId:data.login_id});
+      setAccount({loginId:data.login_id,tasteOffered:!!me?.taste_offered});
       setDraft(fresh());
-      go(preferredPage,false);
+      go(mode==="signup"?"taste-welcome":preferredPage,false); // 가입 직후에만 취향 조사 안내
     }catch(error){logout();throw error;}
     finally{signingIn.current=false;}
   }
@@ -705,15 +712,20 @@ export default function App(){
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}>{mainMood.symbol}</span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty">이 달에는 감정 기록이 없어요.</div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;
       }
       case "monthly-music":{const list=monthlyMusic(thisMonth);return <><Heading title="월간 음악 취향" desc="내가 좋아요하거나 끝까지 들은 시연 곡의 기록이에요."/><MonthSelect month={month} onChange={setMonth}/>{list.length?<div className="cards">{list.map(t=><div className="track-card" key={t.id}><Cover theme={t.theme}/><div className="track-body"><strong>{t.title}</strong><small>완청 {t.completed} · 좋아요 {t.liked} · 새김 {t.engraved}</small></div></div>)}</div>:<div className="empty">이 달에는 감상 기록이 없어요.</div>}</>;}
+      case "taste-welcome":return <><Heading title="당신의 음악 취향이 궁금해요" desc="1분 · 12문항. 기분별로 듣고 싶은 노래를 알려 주면 첫 추천부터 맞춰 골라 드려요."/><LP/><div className="actions"><Btn onClick={()=>startQuiz("welcome")}>시작하기</Btn><Btn variant="secondary" onClick={()=>go("record")}>나중에 할게요</Btn></div><Notice>나중에 하면 처음 감정을 고를 때 한 번 더 권해요. 마이 → Day Type에서 언제든 검사할 수 있어요.</Notice></>;
       case "taste-offer":return <><Heading title="1분 검사로 더 맞는 노래를 골라 드려요" desc="12문항 · 둘 중 하나 고르기"/><LP/><div className="actions"><Btn disabled={busy} onClick={()=>startQuiz("flow")}>검사하기</Btn><Btn disabled={busy} variant="secondary" onClick={()=>recommendFor(draft.mood,{taste:null})}>건너뛰기</Btn></div></>;
       case "taste-quiz":{if(!quiz)return null;const question=QUESTIONS[QUESTION_ORDER[quiz.pos]];return <><Heading title={question.text} desc={`${quiz.pos+1} / ${QUESTIONS.length}`}/><div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=><Btn key={`${quiz.pos}-${choice}`} variant="secondary" onClick={()=>answerQuiz(choice)}>{text}</Btn>)}</div></>;}
       case "taste-result":{
         const taste=quiz?.taste??parseTaste(read(TASTE_KEY,null));
         if(!taste)return null;
-        const toFlow=quiz?.from!=="daytype"&&draft.mood;
+        const toFlow=!["daytype","welcome"].includes(quiz?.from)&&draft.mood;
         return <><Heading title="나의 취향 유형"/><TasteCard taste={taste}/>
+          {quiz?.serverSaved===false&&<><Notice kind="warn">검사 결과를 계정에 저장하지 못했어요. 이 기기에서는 이번 결과로 추천하지만, 다시 로그인하면 사라져요.</Notice>
+            <div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}
+          {quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}
           {quiz?.tasteSaved===false&&<Notice kind="warn">검사 결과를 이 브라우저에 저장하지 못했어요. 이번 검사에서만 사용할 수 있어요.</Notice>}
-          <div className="actions">{toFlow?<Btn disabled={busy} onClick={()=>recommendFor(draft.mood,{taste})}>추천 받으러 가기</Btn>:<Btn onClick={()=>go("daytype")}>확인</Btn>}</div></>;
+          <div className="actions">{toFlow?<Btn disabled={busy} onClick={()=>recommendFor(draft.mood,{taste})}>추천 받으러 가기</Btn>
+            :quiz?.from==="welcome"?<Btn onClick={()=>go("record")}>기록 시작하기</Btn>:<Btn onClick={()=>go("daytype")}>확인</Btn>}</div></>;
       }
       case "daytype":{const summary=dayType(todaysRecord?.mood),taste=parseTaste(read(TASTE_KEY,null));return <><Heading title="Day Type" desc="오늘 남긴 기록으로 하루를 돌아봐요."/>{taste?<><TasteCard taste={taste}/><div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>다시 검사하기</Btn></div></>:<div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>유형 검사하기</Btn></div>}<LP/>{summary?<div className="surface center"><h2>{summary.title}</h2><Mood id={todaysRecord.mood}/><p>{summary.copy}</p><small>직접 확정한 감정에 맞춘 시연용 문구예요.</small></div>:<div className="empty">오늘의 LP판을 저장하면 이곳에서 볼 수 있어요.</div>}<div className="actions"><Btn variant="secondary" onClick={()=>goToday(today)}>오늘의 LP판 보기</Btn></div></>;}
       case "heard":return <><Heading title="이렇게 들었어요" desc="소리가 짧거나 주변 소리일 수 있어서 아직 저장하지 않았어요."/><div className="surface center"><h2>“{draft.input}”</h2></div><div className="actions"><Btn onClick={manual}>이대로 기록하기</Btn><Btn variant="secondary" onClick={()=>go("voice")}>다시 녹음하기</Btn><button className="link" onClick={()=>go("record")}>글로 기록하기</button></div><Notice>이대로 기록하면 감정을 직접 골라 주세요. 다시 녹음하거나 나가면 오늘 기록은 그대로예요.</Notice></>;

@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS tb_user (
   record_consent_agreed INTEGER NOT NULL DEFAULT 0
                         CHECK (record_consent_agreed IN (0, 1)),        -- 녹음·기록 동의 0/1
   taste_answers         TEXT    CHECK (taste_answers IS NULL OR json_valid(taste_answers)),
-  taste_taken_at        TEXT
+  taste_taken_at        TEXT,
+  taste_offered_at      TEXT                                            -- 취향 검사를 권한 일시, 계정당 한 번 (없으면 NULL)
 );
 
 CREATE TABLE IF NOT EXISTS tb_session (

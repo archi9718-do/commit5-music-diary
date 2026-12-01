@@ -72,7 +72,8 @@
 | POST | `/api/auth/signup` | `{"login_id":"eval01","password":"<비밀번호>"}` | **201** `{"token":"<token>","login_id":"eval01"}` |
 | POST | `/api/auth/login` | 가입과 같은 형식 | **200** 가입과 같은 응답 |
 | POST | `/api/auth/logout` | 없음 | **204** (본문 없음) |
-| GET | `/api/me` | 없음 | **200** `{"login_id":"eval01"}` |
+| GET | `/api/me` | 없음 | **200** `{"login_id":"eval01","taste_offered":false}` |
+| POST | `/api/me/taste-offer` | 없음 | **204** (본문 없음) |
 | GET | `/api/me/records` | 선택 쿼리 `month=YYYY-MM` | **200** `{"records":[...]}` |
 | GET | `/api/me/lps` | 필수 쿼리 `emotion=좋음` | **200** 감정별 현재 LP |
 | GET | `/api/me/taste` | 없음 | **200** 취향 결과 또는 `null` |
@@ -659,7 +660,10 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 
 #### 3.9.6. 화면 협의 사항
 
-검사 권유를 한 번만 표시하는 `moodwave.mvp.taste.offered.v1`을 기기 기준으로 유지할지 화면 담당과 정합니다.
+취향 검사 권유는 **계정당 한 번** 보입니다 (12/1 결정). 브라우저 키 `moodwave.mvp.taste.offered.v1`은 로그아웃 때 지워지므로 서버에 표시를 둡니다.
+
+- `GET /api/me`의 `taste_offered`가 `true`이면 이미 권한 계정입니다. 화면은 권유를 띄울 때 `POST /api/me/taste-offer`를 부릅니다 (**204**, 다시 불러도 처음 시각을 유지).
+- 가입 직후 안내에서 "나중에 할게요"를 고르면 표시를 남기지 않습니다. 처음 감정을 고를 때 한 번 더 권합니다.
 
 #### 3.9.7. 내 감정별 LP — `GET /api/me/lps?emotion=좋음`
 
