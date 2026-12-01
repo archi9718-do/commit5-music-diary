@@ -26,6 +26,7 @@ from .db import (
     save_record_snapshot,
     save_today_record,
 )
+from .emotion_lp import apply_engraved_songs
 from .owner import (
     owned_record,
     require_draft_version,
@@ -520,6 +521,7 @@ def engrave_liked_songs(payload: EngraveRequest, record_id: int = PathParam(gt=0
                    FROM tb_record_song WHERE record_id = ? ORDER BY recommend_order""",
                 (record_id,),
             ).fetchall()
+            apply_engraved_songs(con, record_id, [row["song_id"] for row in rows if row["is_engraved"]])
             save_record_snapshot(con, record_id)
     finally:
         con.close()
