@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS tb_lp_base_song (
 
 -- ---------------------------------------------------------------------
 -- 8. 회원별 감정 LP 새김 이력. 각 자리의 마지막 새김이 현재 개인 곡입니다.
---    slot이 NULL이면 기존 목록에 있던 곡입니다. 재시도 구분을 위해 남깁니다.
+--    slot이 NULL이면 자리를 바꾸지 않은 새김입니다. 재시도 구분을 위해 남깁니다.
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tb_user_lp_engraving (
   engraving_id INTEGER PRIMARY KEY AUTOINCREMENT,

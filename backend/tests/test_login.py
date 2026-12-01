@@ -162,6 +162,27 @@ def emotion_lp(client, headers, emotion):
     return response.json()
 
 
+def test_engraving_a_base_song_protects_its_slot_on_the_next_save(client, monkeypatch):
+    owner = sign_in(client, "eval01")
+    emotion = "좋음"
+    base_ids = [f"deam_{number}" for number in range(100, 110)]
+    seed_emotion_lp(emotion, base_ids)
+
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-01")
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, emotion, [base_ids[0], "deam_200", "deam_201"])
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    first = emotion_lp(client, owner, emotion)["songs"]
+    assert [song["song_id"] for song in first] == base_ids
+    assert first[0]["source"] == "engraved"
+
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-02")
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, emotion, ["deam_200", "deam_201", "deam_202"])
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    second = emotion_lp(client, owner, emotion)["songs"]
+    assert [song["song_id"] for song in second] == [base_ids[0], "deam_200", *base_ids[2:]]
+    assert [song["source"] for song in second[:2]] == ["engraved", "engraved"]
+
+
 def test_emotion_lp_is_account_specific_and_updates_once_on_save(client, monkeypatch):
     owner = sign_in(client, "eval01")
     other = sign_in(client, "eval02")
@@ -175,13 +196,13 @@ def test_emotion_lp_is_account_specific_and_updates_once_on_save(client, monkeyp
     }
 
     new_ids = ["deam_200", "deam_201"]
-    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", [base_ids[0], *new_ids])
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", [*new_ids, base_ids[0]])
     assert emotion_lp(client, owner, "좋음") == initial
     assert engrave(client, other, record_id, version, [1, 2, 3]).status_code == 404
     assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
     updated = emotion_lp(client, owner, "좋음")
-    assert [song["song_id"] for song in updated["songs"]] == [*new_ids, *base_ids[2:]]
-    assert [song["source"] for song in updated["songs"]] == ["engraved"] * 2 + ["base"] * 8
+    assert [song["song_id"] for song in updated["songs"]] == [base_ids[0], *new_ids, *base_ids[3:]]
+    assert [song["source"] for song in updated["songs"]] == ["engraved"] * 3 + ["base"] * 7
     assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
     assert emotion_lp(client, owner, "좋음") == updated
     assert emotion_lp(client, other, "좋음") == initial
@@ -221,6 +242,17 @@ def test_emotion_lp_accepts_engraving_before_base_and_evicts_oldest_when_full(cl
     full = emotion_lp(client, owner, emotion)
     assert [song["song_id"] for song in full["songs"]] == [*new_ids[10:], *new_ids[2:10]]
     assert all(song["source"] == "engraved" for song in full["songs"])
+
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-05")
+    additional_ids = ["deam_212", "deam_213"]
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, emotion, [new_ids[2], *additional_ids])
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    assert emotion_lp(client, owner, emotion) == full
+    assert engrave(client, owner, record_id, version, [1, 2, 3]).status_code == 200
+    updated = emotion_lp(client, owner, emotion)
+    assert [song["song_id"] for song in updated["songs"]] == [
+        *new_ids[10:], new_ids[2], *additional_ids, *new_ids[5:10],
+    ]
 
 
 def test_record_history_filters_saved_records_by_month(client, monkeypatch):
