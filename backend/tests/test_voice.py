@@ -137,6 +137,7 @@ def test_decode_error_does_not_expose_internal_details(monkeypatch):
 
 def test_uncertain_transcript_is_shown_first_and_saves_nothing(monkeypatch, tmp_path):
     # 건호 리뷰(#28): 잡음이 "고마워요."로 받아써지면 확인 전에 오늘 일기·추천곡이 덮어써지던 문제
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(Path(__file__).parent / "fixtures" / "sample_song_scores.csv"))
     stt = FakeSttService(text="고마워요.")
     monkeypatch.setattr(main, "stt_service", stt)  # 서버가 켜질 때 받아쓰기가 준비돼 있어야 함

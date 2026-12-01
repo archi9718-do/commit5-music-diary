@@ -129,8 +129,7 @@ cd backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:MOODWAVE_SCORES_CSV="점수표 CSV 경로"   # 없으면 tests\fixtures\sample_song_scores.csv
-$env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
+$env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 python -m uvicorn app.main:app --reload
 ```
 
@@ -146,6 +145,7 @@ python -m uvicorn app.main:app --reload
 ```
 
 - Swagger 문서: <http://127.0.0.1:8000/docs>
+- 기본 추천은 DB에 분류 결과를 등록한 음원을 사용합니다. 등록과 재생 경로는 [API 명세](API_CONTRACT.md#등록-음원-추천과-재생)를 따릅니다.
 - 서버 시작 로그에 `감정 분석 꺼짐: ...`이 나오면 감정 분석만 꺼진 상태입니다(나머지 API는 정상).
 
 **시험**
@@ -244,7 +244,7 @@ python -m ruff check --select BLE,PLR0402,I .
 | 데이터 | 용도 | 비고 |
 |---|---|---|
 | DEAM | 곡 밝기·에너지 점수, 시연 곡 | 45초 발췌 1,744곡 + 전곡 58곡 = 1,802곡. 저자 공개 조건은 비상업 크리에이티브 커먼즈(BY-NC). 공개 시연 재생 조건은 팀 확인 중 |
-| PMEmo | 곡 점수 (내부 시험 범위) | 공개 시연에는 DEAM만 사용 |
+| PMEmo | 곡 점수 (내부 시험 범위) | `ALL`로 기존 점수표 추천을 시험할 때 사용 |
 | AI 허브 감성 대화 말뭉치 | 글 감정 미세조정·평가 | 재배포 금지. 저장소에 올리지 않음 |
 | AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 재배포 금지. 저장소에 올리지 않음 |
 | KOTE | 무난함(감정 없음) 문장 보충 | 3주차 사용 예정 |

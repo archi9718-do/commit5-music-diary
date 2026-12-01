@@ -1,15 +1,17 @@
-"""DEAM/PMEmo 정규화 점수를 이용한 초기 3곡 추천 규칙.
+"""데이터셋과 분류된 등록 음원의 정규화 점수를 이용한 3곡 추천 규칙.
 
-이 모듈은 점수 CSV 읽기와 추천 계산만 담당합니다. API와 DB 저장은 main.py가 담당합니다.
+이 모듈은 추천 후보 조회와 추천 계산을 담당합니다. API와 결과 저장은 main.py가 담당합니다.
 """
 
 import csv
 import math
 import os
 from collections.abc import Set
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 
+from .db import connect
 from .schemas import SIDES, Emotion, Song, TasteSide
 
 
@@ -23,6 +25,10 @@ class ScoredSong:
     dataset: str
     valence: float
     arousal: float
+    predicted_emotion: str | None = None
+
+
+MUSIC_EMOTIONS = {"좋음": "happy", "가라앉음": "sad", "예민함": "tense", "무난함": "calm"}
 
 
 # 구현 제안: 목표 좌표는 기존 가상 추천곡의 값을 출발점으로 사용합니다.
@@ -113,18 +119,24 @@ def load_song_scores(csv_path: Path) -> list[ScoredSong]:
 
 
 def load_recommendation_candidates() -> list[ScoredSong]:
-    """설정된 점수표를 읽고 추천에 사용할 데이터셋만 남깁니다."""
-    file_name = os.environ.get("MOODWAVE_SCORES_CSV")
-    if not file_name:
-        raise ScoreDataError("MOODWAVE_SCORES_CSV 환경변수가 설정되지 않았습니다.")
-
-    # 공개 시연은 DEAM만 허용하는 규칙을 기본값으로 둡니다.
-    scope = os.environ.get("MOODWAVE_RECOMMEND_SCOPE", "DEAM").upper()
-    if scope not in {"DEAM", "ALL"}:
-        raise ScoreDataError("MOODWAVE_RECOMMEND_SCOPE는 DEAM 또는 ALL이어야 합니다.")
-
-    catalog = load_song_scores(Path(file_name))
-    candidates = [song for song in catalog if scope == "ALL" or song.dataset == "DEAM"]
+    """설정에 따라 기존 점수표 또는 모델로 분류한 등록 음원을 읽습니다."""
+    scope = os.environ.get("MOODWAVE_RECOMMEND_SCOPE", "CUSTOM").upper()
+    if scope not in {"DEAM", "ALL", "CUSTOM"}:
+        raise ScoreDataError("MOODWAVE_RECOMMEND_SCOPE는 DEAM, ALL 또는 CUSTOM이어야 합니다.")
+    if scope == "CUSTOM":
+        with closing(connect()) as con:
+            rows = con.execute(
+                """SELECT s.song_id, s.dataset, s.valence, s.arousal, p.predicted_emotion
+                   FROM tb_song AS s JOIN tb_registered_song_profile AS p ON p.song_id = s.song_id
+                   WHERE s.dataset = 'CUSTOM'""",
+            )
+            candidates = [ScoredSong(**dict(row)) for row in rows]
+    else:
+        file_name = os.environ.get("MOODWAVE_SCORES_CSV")
+        if not file_name:
+            raise ScoreDataError("MOODWAVE_SCORES_CSV 환경변수가 설정되지 않았습니다.")
+        catalog = load_song_scores(Path(file_name))
+        candidates = [song for song in catalog if scope == "ALL" or song.dataset == "DEAM"]
     if len(candidates) < 3:
         raise ScoreDataError("선택한 데이터셋에 추천 가능한 곡이 3개 미만입니다.")
     return candidates
@@ -148,10 +160,11 @@ def recommend_three(
     # 발산은 서로 다른 에너지 값이 3개 미만일 때만 동률을 허용합니다.
     allow_energy_ties = side == "발산" and len({song.arousal for song in candidates}) < 3
 
-    def rank(song: ScoredSong, stage: int) -> tuple[bool, float, str]:
+    def rank(song: ScoredSong, stage: int) -> tuple[bool, bool, float, str]:
         target_v, target_a, _ = SIDE_TARGETS[side][stage]
         return (
             song.song_id in recent_song_ids,
+            stage == 0 and song.predicted_emotion not in (None, MUSIC_EMOTIONS[emotion]),
             (song.valence - target_v) ** 2 + (song.arousal - target_a) ** 2,
             song.song_id,
         )

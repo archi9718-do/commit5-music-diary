@@ -13,8 +13,10 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import reasons
+from .account import read_saved_taste
 from .account import router as account_router
 from .audio import router as audio_router
+from .audio import song_audio_urls
 from .auth import CurrentUser
 from .auth import router as auth_router
 from .db import (
@@ -359,15 +361,24 @@ def save_emotion_result(payload: DraftEmotionResult, user_id: CurrentUser):
 
 
 @app.post("/api/recommendations", response_model=RecommendationResponse, tags=["3곡 추천"])
-def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser):
+def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser, request: Request):
     """확정 감정으로 3곡을 추천하고 결과를 DB에 저장합니다."""
     try:
         with closing(connect()) as con, con:
             require_owner(con, payload.record_id, user_id)
             require_draft_version(con, payload.record_id, payload.draft_version)
             candidates = load_recommendation_candidates()
+            urls = song_audio_urls(con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"))
+            candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in urls]
+            if len(candidates) < 3:
+                raise ScoreDataError("이 접속 환경에서 추천할 수 있는 음원이 3개 미만입니다.")
             con.execute("BEGIN IMMEDIATE")
             require_draft_version(con, payload.record_id, payload.draft_version)
+            side = payload.taste_side
+            if "taste_side" not in payload.model_fields_set:
+                saved_taste = read_saved_taste(con, user_id)
+                if saved_taste is not None:
+                    side = saved_taste.sides[payload.confirmed_emotion]
             recent_songs = con.execute(
                 """SELECT DISTINCT rs.song_id
                    FROM tb_record AS target
@@ -381,14 +392,14 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser)
             )
             songs = recommend_three(
                 payload.confirmed_emotion, {row["song_id"] for row in recent_songs},
-                side=payload.taste_side, candidates=candidates,
+                side=side, candidates=candidates,
             )
             # 새 추천 = 새 3곡 흐름 시작이므로 흐름 종료 일시도 비웁니다.
             updated = con.execute(
                 """UPDATE tb_record
                    SET emotion_final = ?, taste_side = ?, flow_ended_at = NULL, draft_version = draft_version + 1
                    WHERE record_id = ? RETURNING draft_version""",
-                (payload.confirmed_emotion, payload.taste_side, payload.record_id),
+                (payload.confirmed_emotion, side, payload.record_id),
             ).fetchone()
             if updated is None:
                 raise HTTPException(status_code=404, detail="record_id가 없습니다.")
@@ -405,11 +416,12 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser)
     except ScoreDataError as exc:
         # 서버 내부의 파일 경로를 사용자에게 노출하지 않습니다.
         raise HTTPException(status_code=503, detail="음악 점수 데이터가 준비되지 않았습니다. 서버 설정을 확인하세요.") from exc
-    return {"songs": songs, "draft_version": updated["draft_version"]}
+    return {"songs": [song.model_copy(update={"audio_url": urls.get(song.song_id)}) for song in songs],
+            "draft_version": updated["draft_version"]}
 
 
 @app.get("/api/records/{record_id}/lp", tags=["오늘의 판"], dependencies=[Depends(owned_record)])
-def get_today_lp(record_id: int, view: Literal["draft", "saved"] = "draft"):
+def get_today_lp(record_id: int, request: Request, view: Literal["draft", "saved"] = "draft"):
     """감상 진행 중에는 초안을, 내역 상세에서는 마지막 저장본을 조회합니다."""
     with closing(connect()) as con:
         if view == "saved":
@@ -430,12 +442,16 @@ def get_today_lp(record_id: int, view: Literal["draft", "saved"] = "draft"):
             if row is None:
                 raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
             record = {**dict(row), "songs": read_lp_songs(con, record_id)}
+        songs = record["songs"]
+        urls = song_audio_urls(con, request, (song["song_id"] for song in songs))
+    for song in songs:
+        song["audio_url"] = urls.get(song["song_id"])
     lp = {
         "record_id": record_id,
         "text": record["record_text"],
         "confirmed_emotion": record["emotion_final"],
         "mood_after": record["mood_after"],
-        "songs": record["songs"],
+        "songs": songs,
         "note": "LP 새김은 POST /api/records/{record_id}/engrave 로 합니다(좋아요 곡만).",
     }
     if view == "draft":

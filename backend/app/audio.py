@@ -1,6 +1,9 @@
 """등록된 팀 음원 목록과 MP3 재생 응답."""
 
+import json
 import os
+import sqlite3
+from collections.abc import Iterable
 from contextlib import closing
 from ipaddress import ip_address
 from pathlib import Path
@@ -28,6 +31,24 @@ def _is_local(request: Request) -> bool:
 
 def _audio_root() -> Path:
     return Path(os.environ.get("MOODWAVE_AUDIO_DIR", str(DEFAULT_AUDIO_DIR))).resolve()
+
+
+def song_audio_urls(con: sqlite3.Connection, request: Request, song_ids: Iterable[str]) -> dict[str, str]:
+    ids = set(song_ids)
+    if not ids:
+        return {}
+    rows = con.execute(
+        """SELECT p.song_id, a.audio_id, a.relative_path
+           FROM tb_registered_song_profile AS p JOIN tb_audio AS a ON p.audio_id = a.audio_id
+           WHERE p.song_id IN (SELECT value FROM json_each(?))
+             AND (a.is_public_demo = 1 OR ?)""",
+        (json.dumps(sorted(ids)), _is_local(request)),
+    )
+    root = _audio_root()
+    return {
+        row["song_id"]: f'/api/audio/{row["audio_id"]}'
+        for row in rows if resolve_audio_path(root, row["relative_path"]) is not None
+    }
 
 
 @router.get("")
