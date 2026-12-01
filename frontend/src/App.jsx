@@ -1,8 +1,9 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation} from "./api.js";
-import {readParticipant, startNextParticipant} from "./participant.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer} from "./api.js";
+import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
+import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
 import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
 
@@ -16,10 +17,11 @@ const PAGES={
   recommend:["오늘의 추천 음악","음악 감상"], player:["음악 감상","음악 감상"], react:["곡에 반응 남기기","음악 감상"], complete:["감상 완료","음악 감상"],
   engrave:["LP 새김 확인","LP 기록"], engraved:["LP 새김 완료","LP 기록"], today:["오늘의 LP판","LP 기록"], history:["날짜별 기록","LP 기록"],
   me:["마이페이지","나의 기록"], "monthly-mood":["월간 감정 분석","나의 기록"], "monthly-music":["월간 음악 취향","나의 기록"], daytype:["Day Type","나의 기록"],
-  heard:["이렇게 들었어요","감정 확인"],
+  heard:["이렇게 들었어요","감정 확인"], survey:["평가 설문","나의 기록"],
   "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
+const PUBLIC_PAGES=["start","login","signup","audio-library"]; // 로그인 없이 볼 수 있는 화면
 const TABS=[["record","기록","note"],["history","내역","history"],["today","나의 LP","disc"],["me","마이","user"]];
 const STORE="moodwave.mvp.records.v1";
 const PREF="moodwave.mvp.entry.v1";
@@ -29,8 +31,6 @@ function TasteCard({taste}){
   return <div className="surface center taste-card"><p>당신은 <strong>{Object.values(taste.sides).join("·")}</strong></p><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span>{DAY_NAMES[emotion]}</span> ▸ {SIDE_COPY[side]}</li>)}</ul></div>;
 }
-const read=(key, fallback)=>{try{return JSON.parse(localStorage.getItem(key)??"null")??fallback;}catch{return fallback;}};
-const write=(key,data)=>{try{localStorage.setItem(key,JSON.stringify(data));return true;}catch{return false;}};
 const route=()=>{const key=location.hash.replace(/^#\/?/,"").split("?")[0];return Object.hasOwn(PAGES,key)?key:"start";};
 const fresh=()=>({input:"",mood:null,mode:"text",response:"",askMood:false,tracks:{},engrave:[],queue:[],recordId:null,demo:false,replacing:false,saved:false});
 const emptyResult={kind:"low",candidates:[]};
@@ -120,19 +120,91 @@ function Voice({onAnalyze,onFail,onBack}){
   <div className="actions">{status==="recording"?<Btn onClick={stop}>녹음 종료</Btn>:status==="done"?<><Btn onClick={()=>{const blob=new Blob(chunks.current,{type:chunks.current[0]?.type||"audio/webm"});chunks.current=[];if(onAnalyze(blob)===false){setStatus("idle");setSeconds(0);}}}>기록 완료</Btn><Btn variant="secondary" disabled={busy} onClick={start}>다시 녹음하기</Btn></>:<Btn disabled={busy} onClick={start}>{busy?"권한 확인 중":"녹음 시작"}</Btn>}<button className="link" onClick={onBack}>글로 기록하기</button></div></>;
 }
 
+const LOGIN_ID=/^[a-z0-9]{4,20}$/;
+const connectionMessage=error=>error instanceof TypeError?"서버에 연결할 수 없어요. 백엔드 실행 상태를 확인해 주세요.":error.message;
+function Auth({mode,onSignedIn,onSwitch}){
+  const signup=mode==="signup";
+  const [loginId,setLoginId]=useState(""),[password,setPassword]=useState(""),[confirm,setConfirm]=useState(""),[busy,setBusy]=useState(false);
+  const [error,setError]=useState(()=>location.hash.includes("expired")?"로그인이 끝났어요. 다시 로그인해 주세요.":"");
+  async function submit(e){
+    e.preventDefault();
+    const id=loginId.trim();
+    if(!LOGIN_ID.test(id)){setError("아이디는 영문 소문자와 숫자 4~20자예요.");return;}
+    if(password.length<8||password.length>64){setError("비밀번호는 8~64자예요.");return;}
+    if(signup&&password!==confirm){setError("비밀번호 확인이 달라요. 같은 비밀번호를 두 번 입력해 주세요.");return;}
+    setBusy(true);setError("");
+    try{await onSignedIn(mode,{login_id:id,password});}
+    catch(err){setError(err.status===422?"아이디는 영문 소문자와 숫자 4~20자, 비밀번호는 8~64자예요.":connectionMessage(err));setBusy(false);}
+  }
+  return <><Heading title={signup?"회원가입":"로그인"} desc={signup?"진행자가 알려 준 평가용 아이디(eval01 등)와 내가 정한 비밀번호로 가입해요.":"가입한 아이디와 비밀번호를 입력해요."}/>
+    <form className="surface auth-form" onSubmit={submit} noValidate>
+      <label className="field">아이디<input name="login_id" value={loginId} onChange={e=>setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="login-id-hint" required/></label>
+      <p className="small" id="login-id-hint">영문 소문자와 숫자 4~20자</p>
+      <label className="field">비밀번호<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete={signup?"new-password":"current-password"} required/></label>
+      {signup&&<label className="field">비밀번호 확인<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required/></label>}
+      {error&&<p className="notice warn" role="alert">{error}</p>}
+      <button className="btn primary" type="submit" disabled={busy}>{busy?(signup?"가입하는 중":"로그인하는 중"):(signup?"가입하기":"로그인")}</button>
+    </form>
+    <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
+    <Notice>비밀번호는 원문으로 저장하지 않아요. 여러 사람이 쓰는 기기라 새로고침하면 다시 로그인해야 해요.</Notice></>;
+}
+function Survey({hasTaste,onFlash}){
+  const [answers,setAnswers]=useState({}),[submittedAt,setSubmittedAt]=useState(null),[status,setStatus]=useState("loading"),[error,setError]=useState("");
+  useEffect(()=>{
+    let active=true;
+    request("/me/survey").then(data=>{
+      if(!active)return;
+      if(data){setAnswers({...data,comment:data.comment??""});setSubmittedAt(data.submitted_at);}
+      setStatus("ready");
+    }).catch(()=>{if(active){setError("저장한 답을 불러오지 못했어요. 새로 답해도 돼요.");setStatus("ready");}});
+    return ()=>{active=false;};
+  },[]);
+  const set=(key,value)=>setAnswers(old=>({...old,[key]:value}));
+  const questions=visibleQuestions(hasTaste), body=surveyBody(answers,hasTaste);
+  async function submit(e){
+    e.preventDefault();
+    if(!body)return;
+    setStatus("saving");setError("");
+    try{const saved=await request("/me/survey","PUT",body);setSubmittedAt(saved.submitted_at);onFlash("설문을 제출했어요.");}
+    catch(err){setError(connectionMessage(err));}
+    finally{setStatus("ready");}
+  }
+  if(status==="loading")return <><Heading title="평가 설문"/><p role="status">저장한 답을 확인하고 있어요.</p></>;
+  const ends=q=>[q.low??"전혀 아니다",q.high??"매우 그렇다"];
+  return <><Heading title="평가 설문" desc="오늘 써 본 MoodWave에 대해 답해 주세요. 로그인한 아이디로 저장되고 이름은 받지 않아요."/>
+    <form className="survey" onSubmit={submit}>
+      {questions.map((q,i)=><fieldset key={q.key} className="surface question">
+        <legend><span className="q-no">{i+1}</span>{q.text}{!q.required&&<small className="optional">선택</small>}</legend>
+        {q.kind==="method"?<div className="choice-row">{METHODS.map(m=><label key={m}><input type="radio" name={q.key} checked={answers[q.key]===m} onChange={()=>set(q.key,m)}/><span>{m}</span></label>)}</div>
+          :<><div className="scale-row">{SCALE.map(n=><label key={n}><input type="radio" name={q.key} checked={answers[q.key]===n} onChange={()=>set(q.key,n)} aria-label={`${n}점${n===1?`, ${ends(q)[0]}`:n===5?`, ${ends(q)[1]}`:""}`}/><span aria-hidden="true">{n}</span></label>)}</div>
+            <div className="scale-ends" aria-hidden="true"><span>{ends(q)[0]}</span><span>{ends(q)[1]}</span></div></>}
+      </fieldset>)}
+      <div className="surface question"><label className="field"><span><span className="q-no">{questions.length+1}</span>더 좋아졌으면 하는 점이나 불편했던 점<small className="optional">선택</small></span><textarea rows={4} maxLength={COMMENT_MAX} value={answers.comment??""} onChange={e=>set("comment",e.target.value)}/></label><div className="field-meta"><span/><span>{(answers.comment??"").length} / {COMMENT_MAX}</span></div></div>
+      {error&&<p className="notice warn" role="alert">{error}</p>}
+      {submittedAt&&<Notice>제출했어요. 다시 제출하면 마지막 답으로 바뀌어요.</Notice>}
+      <div className="actions"><button className="btn primary" type="submit" disabled={!body||status==="saving"}>{status==="saving"?"제출하는 중":submittedAt?"설문 다시 제출하기":"설문 제출하기"}</button>
+        {!body&&<p className="small">'선택' 표시가 없는 문항에 모두 답하면 제출할 수 있어요.</p>}</div>
+    </form></>;
+}
+
 export default function App(){
-  const [page,setPage]=useState(route),[navStack,setNavStack]=useState([]);
+  const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
+  const [account,setAccount]=useState(null); // {loginId}. 토큰은 api.js 메모리에만 있음
+  // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
+  const redirect=!account&&!PUBLIC_PAGES.includes(requestedPage)?"login"
+    :account&&["login","signup"].includes(requestedPage)?"start":null;
+  const page=redirect??requestedPage;
   const navigation=useRef({page,revision:0});
-  const [recovery,setRecovery]=useState(()=>["react","complete","engrave"].includes(route())?readPendingLP():null);
+  const [recovery,setRecovery]=useState(null); // 늘 로그아웃 상태로 시작: 이어 하기는 로그인 뒤 "감상 후 기록 이어서 하기"로
   const [recoveryError,setRecoveryError]=useState("");
   const [recommendationRecovery,setRecommendationRecovery]=useState(null);
-  const [entry,setEntry]=useState(()=>read(PREF,"record")==="history"?"history":"record");
-  const [records,setRecords]=useState(()=>{const a=read(STORE,[]);return Array.isArray(a)?a.filter(r=>r&&typeof r.day==="string"):[];});
+  const [entry,setEntry]=useState("record");
+  const [records,setRecords]=useState([]);
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
   const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
-  const pending=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
+  const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const reasonSeq=useRef(0), latestDraft=useRef(null); latestDraft.current=draft; // 늦게 온 이유 응답이 지금 화면 상태와 맞는지 볼 때 씀
   const unsavedCompletions=useRef(new Set());
   const [completionSaveFailed,setCompletionSaveFailed]=useState(false);
@@ -149,6 +221,7 @@ export default function App(){
     setPage(to);
   }
   useEffect(()=>{const h=()=>updatePage(route());window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
+  useEffect(()=>{if(redirect)go(redirect,false);},[redirect]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
   useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
   function go(to, remember=true){
@@ -320,6 +393,7 @@ export default function App(){
     if(quiz.pos<QUESTIONS.length-1){setQuiz({...quiz,pos:quiz.pos+1,answers});return;}
     const taste={sides:scoreTaste(answers),answers,takenAt:new Date().toISOString()};
     const tasteSaved=write(TASTE_KEY,taste);
+    request("/me/taste","PUT",{answers}).catch(()=>setFlash("검사 결과를 서버에 저장하지 못했어요. 다시 로그인하면 결과가 사라질 수 있어요."));
     setQuiz({...quiz,answers,taste,tasteSaved});
     go("taste-result",false);
   }
@@ -552,11 +626,37 @@ export default function App(){
     if(page!=="complete"&&draft.askMood)patch({askMood:false});
   },[page,draft.mood,draft.askMood,agreed,recovery,quiz]);
   const savePref=to=>{setEntry(to);if(write(PREF,to))setFlash("첫 화면 설정을 저장했어요.");else setFlash("설정을 이 브라우저에 저장할 수 없어요.");};
-  const nextParticipant=()=>{
-    if(!window.confirm("지금 기록이 이 기기에서 지워져요. 다음 참여자로 시작할까요?"))return;
-    try{startNextParticipant();}catch{setFlash("이 브라우저에서는 참여자를 바꿀 수 없어요.");return;}
-    location.hash="#/me";location.reload(); // 화면 상태를 지운 저장소에서 새로 읽음
-  };
+  // 탭이 로그인 요청 하나만 처리하도록 잠그고, 서버 내역과 취향으로 사본을 채웁니다.
+  async function signIn(mode,credentials){
+    if(signingIn.current)throw new Error("로그인 요청을 확인 중이에요. 잠시 후 다시 시도해 주세요.");
+    signingIn.current=true;
+    try{
+      const data=await request(`/auth/${mode}`,"POST",credentials);
+      if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
+      setSession(data.token,()=>endSession(true));
+      const [history,taste]=await Promise.all([request("/me/records"),request("/me/taste")]);
+      claimTab(data.login_id);
+      const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
+      // 시연 모드 기록(서버 ID 없음)만 이 탭 사본에서 이어 씀
+      const merged=[...server,...(Array.isArray(local)?local:[]).filter(r=>r&&!r.recordId&&typeof r.day==="string"&&!days.has(r.day))];
+      write(STORE,merged);
+      write(TASTE_KEY,tasteFromServer(taste));
+      const preferredPage=read(PREF,"record")==="history"?"history":"record";
+      setRecords(merged);
+      setEntry(preferredPage);
+      setAccount({loginId:data.login_id});
+      setDraft(fresh());
+      go(preferredPage,false);
+    }catch(error){logout();throw error;}
+    finally{signingIn.current=false;}
+  }
+  // 로그아웃·세션 만료: 서버를 기다리지 않고 토큰·사본을 지운 뒤 새로고침해 화면 상태도 비움
+  function endSession(expired=false){
+    logout();
+    clearAppData();
+    location.hash=expired?"#/login?expired":"#/login";
+    location.reload();
+  }
   const clearAll=()=>{
     if(!window.confirm("이 브라우저에 저장한 MoodWave의 모든 기록을 지울까요?"))return;
     if(!write(STORE,[])){setFlash("기록을 지우지 못했어요.");return;}
@@ -577,8 +677,9 @@ export default function App(){
     const claudeNotice=!draft.demo&&<Notice>감정을 고르면 곡마다 이유 한 줄을 Claude API(Anthropic)가 만들어요. 고른 감정, 추천곡의 순서·단계·밝기·에너지, 최근 7일의 날짜별 감정만 보내고 일기 글은 보내지 않아요.</Notice>;
     switch(page){
       case "audio-library":return <AudioLibrary/>;
-      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><LP/><div className="actions"><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn><Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><div className="demo-legal"><button className="link" onClick={()=>go("login")}>로그인 화면 보기</button><span>·</span><button className="link" onClick={()=>go("signup")}>회원가입 화면 보기</button></div><Notice>테스트 계정으로 기록을 저장하는 시제품이에요.</Notice></>;
-      case "login":case "signup":return <><Heading title={PAGES[page][0]} desc="화면 미리보기 · 실제 계정 인증은 연결하지 않았어요."/><div className="surface auth-demo"><label className="field">아이디<input value="moodwave-demo" readOnly/></label><label className="field">비밀번호<input value="demo-only" type="password" readOnly/></label><Notice>예시 정보만 표시해요. 실제 아이디나 비밀번호를 입력하지 않아요.</Notice></div><div className="actions"><Btn onClick={preferred}>시연 모드로 계속하기</Btn><Btn variant="secondary" onClick={()=>go(page==="login"?"signup":"login")}>{page==="login"?"회원가입 화면 보기":"로그인 화면 보기"}</Btn></div></>;
+      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><LP/><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}<Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
+      case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
+      case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":return <><Heading title="오늘의 기록" desc="오늘의 마음을 한 문장으로 남겨도 좋아요."/><form onSubmit={e=>{e.preventDefault();if(draft.input.trim())analyze(draft.input,"text");}}><div className="surface"><label className="field">오늘 있었던 일<textarea value={draft.input} maxLength={300} rows={6} onChange={e=>patch({input:e.target.value,mode:"text",recordId:null,demo:false})} placeholder="오늘은 어떤 기분이었나요?"/></label><div className="field-meta"><span>기록을 완료하면 입력한 글이 서버로 전송돼요.</span><span>{draft.input.length} / 300</span></div></div><div className="actions"><button className="btn primary" disabled={!draft.input.trim()} type="submit">기록 완료 <Icon name="arrow" size={16}/></button><Btn variant="secondary" onClick={optionalVoice}><Icon name="mic" size={17}/> 음성으로 기록</Btn><button type="button" className="link" onClick={manual}>감정 직접 선택</button></div></form></>;
       case "consent":return <><Heading title="음성 녹음 동의" desc="녹음을 시작하기 전에 확인해주세요."/><div className="surface consent"><Icon name="shield" size={25}/><h2>원본 음성은 저장하지 않아요</h2><p>녹음은 받아쓰기와 감정 추정을 위해 서버로 한 번 보내요. 서버는 받아쓴 글과 감정 결과를 저장해요. 녹음을 종료하거나 화면에서 나가면 마이크를 닫아요.</p><label className="checkline"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/> 안내를 읽고 마이크 사용에 동의해요.</label></div><div className="actions"><Btn disabled={!agreed} onClick={()=>go("voice")}>녹음 화면으로</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 기록하기</Btn></div></>;
       case "voice":return <Voice onAnalyze={analyzeVoice} onFail={failed} onBack={()=>go("record")}/>;
@@ -594,14 +695,14 @@ export default function App(){
           {completionSaveFailed&&<Btn disabled={busy} variant="secondary" onClick={()=>finishReaction(true)}>저장된 기록으로 계속</Btn>}
           <Btn disabled={busy} variant="secondary" onClick={()=>go("recommend")}>추천곡으로 돌아가기</Btn></div></>;
       case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{if(!draft.demo)rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
-      case "engrave":return <><Heading title="LP 새김 확인" desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<Notice>서버에 기록을 저장하고 이 브라우저에서 날짜별로 볼 수 있어요.</Notice><div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"engraved")}>LP판에 새기기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><button className="link" onClick={back}>돌아가기</button></div></>;
+      case "engrave":return <><Heading title="LP 새김 확인" desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<Notice>서버에 기록을 저장하고 내역에서 날짜별로 볼 수 있어요.</Notice><div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"engraved")}>LP판에 새기기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><button className="link" onClick={back}>돌아가기</button></div></>;
       case "engraved":return <><Heading title="LP 새김 완료" desc={`${Object.values(viewRecord?.tracks??{}).filter(t=>t.engraved).length}곡을 LP판에 담았어요.`}/><LP done/><div className="surface mini-list">{(viewRecord?.trackIds??[]).filter(id=>viewRecord?.tracks[id]?.engraved).map(id=><p key={id}><Icon name="check" size={16}/>{savedTrack(viewRecord,id)?.title}</p>)}</div><div className="actions"><Btn onClick={()=>goToday(viewDay||today)}>LP판 보기</Btn></div></>;
       case "today":return <><Heading title={viewDay&&viewDay!==today?"그날의 LP판":"오늘의 LP판"} desc={dateLabel(viewDay||today)}/>{viewRecord?<div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={viewRecord.mood}/><p>{viewRecord.input||"감정만 기록했어요."}</p></div></div>{viewRecord.response&&<p className="daily-response">감상 후 기분 · {viewRecord.response}</p>}<h2>오늘의 추천 음악</h2>{(viewRecord.trackIds??[]).map(id=>{const t=savedTrack(viewRecord,id),s=viewRecord.tracks[id]??{};return t&&<div className="saved-track" key={id}><Cover theme={t.theme}/><div><strong>{t.title}</strong><small>{[s.liked&&"좋아요",s.skipped&&"건너뜀",s.completed&&"완청",s.engraved&&"새김"].filter(Boolean).join(" · ")||"반응 없음"}</small></div></div>;})}</div>:<div className="empty"><LP small/><strong>아직 저장한 기록이 없어요.</strong><p>기록을 마치면 여기에 LP판이 쌓여요.</p></div>}<div className="actions"><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 보기</Btn>{!viewRecord&&<Btn onClick={startNew}>오늘을 기록하기</Btn>}</div></>;
       case "history":return <><Heading title="날짜별 기록" desc="기억하고 싶은 날의 감정과 음악을 다시 만나요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="cards">{thisMonth.map(r=><button key={r.day} className="history-row" onClick={()=>goToday(r.day)}><LP small/><span><strong>{dateLabel(r.day)}</strong><Mood id={r.mood}/><small>{savedTrack(r,(r.trackIds??[]).find(id=>r.tracks[id]?.engraved)??r.trackIds?.[0])?.title??"감정 기록"}</small></span><Icon name="next"/></button>)}</div>:<div className="empty"><p>이 달에는 저장한 기록이 없어요.</p></div>}<div className="actions"><Btn onClick={startNew}>오늘을 기록하기</Btn></div></>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>평가 참여자</h2>{readParticipant()?<p>참여자 코드 <strong className="participant-code">{readParticipant()}</strong> · 설문에 이 코드를 적어 주세요.</p>:<p className="small">평가에 참여할 때 눌러 주세요. 이 기기의 기록을 지우고 새 참여자 코드를 만들어요.</p>}<Btn variant="secondary" onClick={nextParticipant}>다음 참여자로 시작</Btn></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
+      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
-        return <><Heading title="월간 감정 분석" desc="이 브라우저에 저장한 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}>{mainMood.symbol}</span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty">이 달에는 감정 기록이 없어요.</div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;
+        return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}>{mainMood.symbol}</span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty">이 달에는 감정 기록이 없어요.</div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;
       }
       case "monthly-music":{const list=monthlyMusic(thisMonth);return <><Heading title="월간 음악 취향" desc="내가 좋아요하거나 끝까지 들은 시연 곡의 기록이에요."/><MonthSelect month={month} onChange={setMonth}/>{list.length?<div className="cards">{list.map(t=><div className="track-card" key={t.id}><Cover theme={t.theme}/><div className="track-body"><strong>{t.title}</strong><small>완청 {t.completed} · 좋아요 {t.liked} · 새김 {t.engraved}</small></div></div>)}</div>:<div className="empty">이 달에는 감상 기록이 없어요.</div>}</>;}
       case "taste-offer":return <><Heading title="1분 검사로 더 맞는 노래를 골라 드려요" desc="12문항 · 둘 중 하나 고르기"/><LP/><div className="actions"><Btn disabled={busy} onClick={()=>startQuiz("flow")}>검사하기</Btn><Btn disabled={busy} variant="secondary" onClick={()=>recommendFor(draft.mood,{taste:null})}>건너뛰기</Btn></div></>;

@@ -1,5 +1,5 @@
 import {MOODS, recommend} from "./domain.js";
-import {participantHeader} from "./participant.js";
+import {parseTaste} from "./taste.js";
 
 // 음원 전용 화면에서는 ngrok 로그인과 음원 API가 같은 주소를 사용합니다.
 const base = import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
@@ -7,16 +7,28 @@ const base = import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
   : (import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const apiUrl = path => `${base}${path}`;
 
+// 로그인 토큰은 메모리에만 둠 (공용 평가 PC 대비, 로그인 설계 5.2절). 새로고침하면 다시 로그인
+let token = null, onExpired = null;
+export function setSession(next, expired = null) { token = next; onExpired = expired; }
+const PUBLIC_PATHS = ["/auth/login", "/auth/signup"];
+// 로그아웃: 서버 응답을 기다리지 않음. 바로 새로고침해도 요청이 끝까지 가도록 keepalive
+export function logout() {
+  if (token) fetch(apiUrl("/api/auth/logout"), {method: "POST", headers: {Authorization: `Bearer ${token}`}, keepalive: true}).catch(() => {});
+  setSession(null);
+}
+
 export async function request(path, method = "GET", body) {
+  const sent = PUBLIC_PATHS.includes(path) ? null : token;
+  const auth = sent ? {Authorization: `Bearer ${sent}`} : {};
   const response = await fetch(apiUrl(`/api${path}`), {
     method,
     signal: AbortSignal.timeout(30000),
     // 녹음(Blob)은 JSON 대신 본문 그대로 보냄 (POST /records/voice는 raw body)
-    ...(body === undefined ? {headers: participantHeader()} : body instanceof Blob ? {
-      headers: {"Content-Type": body.type || "application/octet-stream", ...participantHeader()},
+    ...(body === undefined ? {headers: auth} : body instanceof Blob ? {
+      headers: {"Content-Type": body.type || "application/octet-stream", ...auth},
       body,
     } : {
-      headers: {"Content-Type": "application/json", ...participantHeader()},
+      headers: {"Content-Type": "application/json", ...auth},
       body: JSON.stringify(body),
     }),
   });
@@ -27,12 +39,16 @@ export async function request(path, method = "GET", body) {
     const error = new Error(message || "서버 요청을 처리하지 못했어요.");
     error.status = response.status;
     error.detail = detail;
+    // 지금 세션이 끝남(만료·다른 기기 로그인): 화면을 비우고 로그인으로
+    if (response.status === 401 && sent && sent === token) onExpired?.();
     throw error;
   }
-  const data = await response.json().catch(error => {
+  const data = response.status === 204 ? null : await response.json().catch(error => {
     if (!(error instanceof SyntaxError)) throw error;
-    return null;
+    return undefined;
   });
+  if (sent && sent !== token) throw new DOMException("로그인 상태가 바뀌었어요.", "AbortError");
+  if (data === null) return null; // 취향 검사 전 GET /me/taste처럼 JSON null로 "없음"을 알리는 응답
   if (!data || typeof data !== "object") throw new Error("서버 응답 형식이 올바르지 않아요.");
   return data;
 }
@@ -65,11 +81,23 @@ export function lpTracks(songs, mood) {
     id: `server:${song.song_id}`,
     previewId: previews[i].id,
     order: song.recommend_order,
-    title: song.title || song.song_id,
+    title: song.title || `추천곡 ${song.recommend_order}`, // 곡 제목 데이터가 없고 재생은 시연용 합성 음원이라 ID 대신 순서로
     artist: song.artist || "시연 음원",
     reason: song.step,
   }));
 }
+
+// GET /me/records의 저장본 → 화면의 날짜별 기록 형식 (감정 없는 기록은 내역에 못 보여서 뺌)
+export const historyRecords = data => (data?.records ?? []).flatMap(r => {
+  const mood = moodId(r.emotion_final);
+  if (!mood) return [];
+  const queue = lpTracks(r.songs, mood);
+  return [{day: r.record_date, recordId: r.record_id, input: r.record_text ?? "", mood, mode: "text",
+    response: r.mood_after ?? "", queue, trackIds: queue.map(t => t.id), tracks: lpStates(r.songs)}];
+});
+
+// GET /me/taste 응답 → 화면의 취향 형식 (검사 전 null)
+export const tasteFromServer = data => data ? parseTaste({answers: data.answers, takenAt: data.taken_at}) : null;
 
 export const lpStates = songs => Object.fromEntries(
   songs.map(song => [`server:${song.song_id}`, songState(song)]),
