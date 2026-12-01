@@ -1,0 +1,129 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {OWNER_KEY, claimDevice, clearAppData} from "../src/account.js";
+import {historyRecords, logout, request, setSession, tasteFromServer} from "../src/api.js";
+import {surveyBody, visibleQuestions} from "../src/survey.js";
+
+const fakeStorage = (init = {}) => {
+  const data = new Map(Object.entries(init));
+  return {
+    get length() { return data.size; },
+    key: i => [...data.keys()][i] ?? null,
+    getItem: k => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: k => data.delete(k),
+    keys: () => [...data.keys()].sort(),
+  };
+};
+const appKeys = {"moodwave.mvp.records.v1": "[1]", "moodwave.mvp.taste.v1": "{}", "moodwave-position:eval01:3": "{}"};
+
+test("다른 사람이 로그인하면 앱 키를 모두 지우고 새 주인을 기록한다", () => {
+  const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\"", "other.app": "x"});
+  const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}", "other.session": "y"});
+  assert.equal(claimDevice("eval02", local, session), true);
+  assert.deepEqual(local.keys(), [OWNER_KEY, "other.app"]);
+  assert.equal(local.getItem(OWNER_KEY), "\"eval02\"");
+  assert.deepEqual(session.keys(), ["other.session"]);
+});
+
+test("같은 사람이 다시 로그인하면 사본을 그대로 둔다", () => {
+  const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\""});
+  const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}"});
+  assert.equal(claimDevice("eval01", local, session), false);
+  assert.equal(local.length, 4);
+  assert.equal(session.length, 1);
+});
+
+test("주인 값이 없거나 깨졌으면 다른 사람으로 본다", () => {
+  for (const owner of [undefined, "깨진값"]) {
+    const local = fakeStorage(owner ? {...appKeys, [OWNER_KEY]: owner} : appKeys);
+    assert.equal(claimDevice("eval01", local, fakeStorage()), true);
+    assert.deepEqual(local.keys(), [OWNER_KEY]);
+  }
+});
+
+test("로그아웃은 두 저장소의 앱 키만 지운다", () => {
+  const local = fakeStorage({...appKeys, [OWNER_KEY]: "\"eval01\"", "other.app": "x"});
+  const session = fakeStorage({"moodwave.mvp.pending-lp.v1": "{}"});
+  clearAppData(local, session);
+  assert.deepEqual(local.keys(), ["other.app"]);
+  assert.equal(session.length, 0);
+});
+
+const ok = (body, status = 200) => async () => new Response(body === undefined ? null : JSON.stringify(body), {status});
+
+test("로그인 뒤 요청에는 Bearer 토큰을 붙이고, 로그인·가입 요청에는 붙이지 않는다", async t => {
+  const seen = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => { seen.push([url, init.headers.Authorization]); return ok({})(); });
+  setSession("tok-1");
+  await request("/me");
+  await request("/auth/login", "POST", {login_id: "eval01", password: "x"});
+  await request("/records/voice", "POST", new Blob(["x"]));
+  setSession(null);
+  await request("/me");
+  assert.deepEqual(seen.map(([, auth]) => auth), ["Bearer tok-1", undefined, "Bearer tok-1", undefined]);
+});
+
+test("지금 세션의 401이면 만료 처리를 부르고, 로그인 전 401이면 부르지 않는다", async t => {
+  t.mock.method(globalThis, "fetch", ok({detail: "로그인이 필요해요"}, 401));
+  let expired = 0;
+  setSession("tok-1", () => expired++);
+  await assert.rejects(request("/me"), {status: 401});
+  setSession(null, () => expired++);
+  await assert.rejects(request("/auth/login", "POST", {}), {status: 401});
+  assert.equal(expired, 1);
+});
+
+test("204와 JSON null은 null로 돌려준다", async t => {
+  t.mock.method(globalThis, "fetch", ok(undefined, 204));
+  assert.equal(await request("/auth/logout", "POST"), null);
+  t.mock.restoreAll();
+  t.mock.method(globalThis, "fetch", ok(null));
+  assert.equal(await request("/me/taste"), null);
+});
+
+test("로그아웃은 keepalive로 토큰을 실어 보내고 메모리 토큰을 지운다", async t => {
+  const seen = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => { seen.push(init); return ok(undefined, 204)(); });
+  setSession("tok-2");
+  logout();
+  logout(); // 토큰이 없으면 보내지 않음
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].keepalive, true);
+  assert.equal(seen[0].headers.Authorization, "Bearer tok-2");
+});
+
+test("서버 내역을 날짜별 기록 형식으로 바꾸고 감정 없는 기록은 뺀다", () => {
+  const song = (order, flags = {}) => ({recommend_order: order, song_id: `deam_${order}`, step: "맞추기", title: null, artist: null,
+    is_liked: false, is_skipped: false, is_completed: false, is_engraved: false, ...flags});
+  const [record, ...rest] = historyRecords({records: [
+    {record_id: 7, record_date: "2026-12-01", record_text: "지쳤어", emotion_final: "가라앉음", mood_after: "그대로예요",
+      songs: [song(1, {is_liked: true, is_engraved: true}), song(2), song(3)]},
+    {record_id: 8, record_date: "2026-11-30", record_text: null, emotion_final: null, mood_after: null, songs: []},
+  ]});
+  assert.equal(rest.length, 0);
+  assert.equal(record.day, "2026-12-01");
+  assert.equal(record.recordId, 7);
+  assert.equal(record.mood, "low");
+  assert.equal(record.response, "그대로예요");
+  assert.deepEqual(record.trackIds, ["server:deam_1", "server:deam_2", "server:deam_3"]);
+  assert.equal(record.tracks["server:deam_1"].engraved, true);
+  assert.deepEqual(historyRecords({records: []}), []);
+});
+
+test("서버 취향은 화면 형식으로, 검사 전 null은 null로", () => {
+  const answers = Array(12).fill("나");
+  assert.deepEqual(tasteFromServer({answers, sides: {}, taken_at: "2026-12-01T00:00:00Z"}).sides,
+    {"가라앉음": "머무름", "예민함": "발산", "좋음": "증폭", "무난함": "전환"});
+  assert.equal(tasteFromServer(null), null);
+});
+
+test("설문: 필수 문항이 비면 제출할 수 없고, 검사 안 했으면 유형 문항을 보내지 않는다", () => {
+  const required = {record_method: "녹음", emotion_match: 4, direction_fit: 3, reason_fit: 5};
+  assert.equal(surveyBody({...required, reason_fit: undefined}, false), null);
+  assert.deepEqual(surveyBody({...required, taste_fit: 2, comment: "  "}, false),
+    {...required, mood_change: null, comment: null});
+  assert.equal(visibleQuestions(false).some(q => q.key === "taste_fit"), false);
+  assert.deepEqual(surveyBody({...required, taste_fit: 2, mood_change: 1, comment: " 좋아요 "}, true),
+    {...required, taste_fit: 2, mood_change: 1, comment: "좋아요"});
+});
