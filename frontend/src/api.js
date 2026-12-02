@@ -80,11 +80,19 @@ export function lpTracks(songs, mood) {
     ...previews[i],
     id: `server:${song.song_id}`,
     previewId: previews[i].id,
+    audioUrl: song.audio_url,
     order: song.recommend_order,
-    title: song.title || `추천곡 ${song.recommend_order}`, // 곡 제목 데이터가 없고 재생은 시연용 합성 음원이라 ID 대신 순서로
-    artist: song.artist || "시연 음원",
+    title: song.title || `추천곡 ${song.recommend_order}`,
+    artist: song.artist || (song.song_id.startsWith("custom_") ? "등록 음원" : "시연 음원"),
     reason: song.step,
   }));
+}
+
+export function trackAudioSource(track) {
+  if (!track) return null;
+  if (track.audioUrl?.startsWith("/api/audio/")) return apiUrl(track.audioUrl);
+  if (track.id.startsWith("server:custom_")) return null;
+  return `${import.meta.env?.BASE_URL ?? "/"}audio/${track.previewId ?? track.id}.wav`;
 }
 
 // GET /me/records의 저장본 → 화면의 날짜별 기록 형식 (감정 없는 기록은 내역에 못 보여서 뺌)
