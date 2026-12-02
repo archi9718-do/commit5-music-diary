@@ -96,15 +96,16 @@ def get_account(session: CurrentSession, response: Response):
     return {"login_id": session.login_id, "taste_offered": row is not None and row["taste_offered_at"] is not None}
 
 
-@router.post("/taste-offer", status_code=204)
-def mark_taste_offered(session: CurrentSession) -> Response:
-    """취향 검사 권유를 보여 줬다고 계정에 남김 (계정당 한 번). 이미 있으면 처음 시각을 그대로 둠."""
+@router.post("/taste-offer")
+def claim_taste_offer(session: CurrentSession, response: Response) -> dict[str, bool]:
+    """취향 검사 권유를 이 계정에서 처음 요청한 쪽만 claimed=true (두 탭이 동시에 물어도 한 번만 권함, #55 건호 리뷰)."""
     with closing(connect()) as con, con:
-        con.execute(
-            "UPDATE tb_user SET taste_offered_at = COALESCE(taste_offered_at, ?) WHERE user_id = ?",
+        claimed = con.execute(
+            "UPDATE tb_user SET taste_offered_at = ? WHERE user_id = ? AND taste_offered_at IS NULL",
             (utc_timestamp(datetime.now(timezone.utc)), session.user_id),
-        )
-    return Response(status_code=204)
+        ).rowcount == 1
+    response.headers["Cache-Control"] = "no-store"
+    return {"claimed": claimed}
 
 
 @router.get(

@@ -380,11 +380,16 @@ export default function App(){
     if(pending.current||(!draft.demo&&!draft.recordId&&!confirmReplacement()))return;
     // 유형 검사 권유는 한 번만 (건너뛰어도 다시 묻지 않음). 위험 표현·시연 모드에서는 권하지 않음
     if(!draft.demo&&!parseTaste(read(TASTE_KEY,null))&&!account?.tasteOffered){
+      // 서버가 이 계정의 처음 요청에만 claimed를 줌: 두 탭이 동시에 물어도 권유는 한 번 (#55 건호 리뷰)
       setAccount(old=>old&&{...old,tasteOffered:true});
-      request("/me/taste-offer","POST").catch(()=>{}); // 못 남기면 다음 로그인 때 한 번 더 권할 뿐
-      patch({mood:id});
-      go("taste-offer");
-      return;
+      const isCurrent=activeView();
+      let claimed=false;
+      return run(async()=>{claimed=!!(await request("/me/taste-offer","POST"))?.claimed;},()=>{}).then(()=>{
+        if(!isCurrent())return;
+        if(!claimed)return recommendFor(id); // 다른 탭이 이미 권했거나 확인 실패: 권유 없이 추천
+        patch({mood:id});
+        go("taste-offer");
+      });
     }
     return recommendFor(id);
   }
@@ -392,7 +397,11 @@ export default function App(){
   function saveTaste(answers){
     setQuiz(q=>q&&{...q,serverSaved:"saving"});
     request("/me/taste","PUT",{answers}).then(()=>setQuiz(q=>q&&{...q,serverSaved:true}))
-      .catch(()=>setQuiz(q=>q&&{...q,serverSaved:false}));
+      .catch(()=>{
+        setQuiz(q=>q&&{...q,serverSaved:false});
+        // 결과 화면을 떠난 뒤 실패해도 알리고, Day Type에서 다시 저장할 수 있게 함 (#55 건호 리뷰)
+        if(route()!=="taste-result")setFlash("검사 결과를 계정에 저장하지 못했어요. 마이 → Day Type에서 다시 저장할 수 있어요.");
+      });
   }
   function startQuiz(from){setQuiz({pos:0,answers:Array(QUESTIONS.length).fill(null),from});go("taste-quiz");}
   function answerQuiz(choice){
@@ -724,10 +733,11 @@ export default function App(){
             <div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}
           {quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}
           {quiz?.tasteSaved===false&&<Notice kind="warn">검사 결과를 이 브라우저에 저장하지 못했어요. 이번 검사에서만 사용할 수 있어요.</Notice>}
-          <div className="actions">{toFlow?<Btn disabled={busy} onClick={()=>recommendFor(draft.mood,{taste})}>추천 받으러 가기</Btn>
-            :quiz?.from==="welcome"?<Btn onClick={()=>go("record")}>기록 시작하기</Btn>:<Btn onClick={()=>go("daytype")}>확인</Btn>}</div></>;
+          <div className="actions">{toFlow?<Btn disabled={busy||quiz?.serverSaved==="saving"} onClick={()=>recommendFor(draft.mood,{taste})}>추천 받으러 가기</Btn>
+            :quiz?.from==="welcome"?<Btn disabled={quiz?.serverSaved==="saving"} onClick={()=>go("record")}>기록 시작하기</Btn>
+            :<Btn disabled={quiz?.serverSaved==="saving"} onClick={()=>go("daytype")}>확인</Btn>}</div></>;
       }
-      case "daytype":{const summary=dayType(todaysRecord?.mood),taste=parseTaste(read(TASTE_KEY,null));return <><Heading title="Day Type" desc="오늘 남긴 기록으로 하루를 돌아봐요."/>{taste?<><TasteCard taste={taste}/><div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>다시 검사하기</Btn></div></>:<div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>유형 검사하기</Btn></div>}<LP/>{summary?<div className="surface center"><h2>{summary.title}</h2><Mood id={todaysRecord.mood}/><p>{summary.copy}</p><small>직접 확정한 감정에 맞춘 시연용 문구예요.</small></div>:<div className="empty">오늘의 LP판을 저장하면 이곳에서 볼 수 있어요.</div>}<div className="actions"><Btn variant="secondary" onClick={()=>goToday(today)}>오늘의 LP판 보기</Btn></div></>;}
+      case "daytype":{const summary=dayType(todaysRecord?.mood),taste=parseTaste(read(TASTE_KEY,null));return <><Heading title="Day Type" desc="오늘 남긴 기록으로 하루를 돌아봐요."/>{quiz?.serverSaved===false&&<><Notice kind="warn">검사 결과를 계정에 저장하지 못했어요. 다시 로그인하면 사라져요.</Notice><div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}{quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}{taste?<><TasteCard taste={taste}/><div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>다시 검사하기</Btn></div></>:<div className="actions"><Btn variant="secondary" onClick={()=>startQuiz("daytype")}>유형 검사하기</Btn></div>}<LP/>{summary?<div className="surface center"><h2>{summary.title}</h2><Mood id={todaysRecord.mood}/><p>{summary.copy}</p><small>직접 확정한 감정에 맞춘 시연용 문구예요.</small></div>:<div className="empty">오늘의 LP판을 저장하면 이곳에서 볼 수 있어요.</div>}<div className="actions"><Btn variant="secondary" onClick={()=>goToday(today)}>오늘의 LP판 보기</Btn></div></>;}
       case "heard":return <><Heading title="이렇게 들었어요" desc="소리가 짧거나 주변 소리일 수 있어서 아직 저장하지 않았어요."/><div className="surface center"><h2>“{draft.input}”</h2></div><div className="actions"><Btn onClick={manual}>이대로 기록하기</Btn><Btn variant="secondary" onClick={()=>go("voice")}>다시 녹음하기</Btn><button className="link" onClick={()=>go("record")}>글로 기록하기</button></div><Notice>이대로 기록하면 감정을 직접 골라 주세요. 다시 녹음하거나 나가면 오늘 기록은 그대로예요.</Notice></>;
       case "failure":return <><Heading title={PAGES.failure[0]} desc={message||"지금 마음은 직접 고를 수 있어요."}/><div className="actions"><Btn onClick={manual}>감정 직접 선택</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 다시 기록하기</Btn></div></>;
       case "risk":return <><Heading title="도움을 받을 수 있어요" desc="지금 힘들다면 혼자 감당하지 않아도 돼요."/><div className="surface"><h2>한국 자살예방상담전화</h2><p>109에서 24시간 상담을 받을 수 있어요. 지금 바로 안전을 지키기 어렵다면 119에 연락하세요.</p><div className="actions"><a className="btn primary" href="tel:109">109에 전화하기</a><a className="btn secondary" href="https://www.129.go.kr/109" target="_blank" rel="noreferrer">공식 상담 안내 보기</a></div></div><Notice>이 화면은 일부 문구를 확인하는 안내 시연이에요. 앱이 위기 여부를 진단하거나 상담을 연결해주지는 않아요.</Notice><div className="actions"><Btn variant="secondary" onClick={startNew}>기록 화면으로</Btn></div></>;
