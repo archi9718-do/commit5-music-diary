@@ -62,7 +62,7 @@ npm run dev
 .\.venv\Scripts\python.exe -m app.import_audio ../data/audio-manifest.csv --audio-dir ../data/music
 ```
 
-등록 명령은 CSV에 있는 곡만 추가하거나 갱신합니다. 승인 취소는 해당 곡의 값을 `0`으로 바꿔 다시 등록합니다. 별도 DB를 쓰려면 등록 명령과 음원 서버에 같은 `MOODWAVE_DB_PATH`를 설정합니다.
+등록 명령은 CSV에 있는 곡만 추가하거나 갱신합니다. 같은 MP3는 같은 곡 ID로 경로와 승인 상태를 바꿀 수 있고, 다른 MP3는 새 곡 ID로 등록합니다. 승인 취소는 해당 곡의 값을 `0`으로 바꿔 다시 등록합니다. 별도 DB를 쓰려면 등록 명령과 음원 서버에 같은 `MOODWAVE_DB_PATH`를 설정합니다.
 
 ngrok 시연에는 음원 전용 빌드와 포트 8001을 사용합니다. 저장소 루트에서 다음 순서로 실행합니다.
 

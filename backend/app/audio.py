@@ -38,7 +38,7 @@ def song_audio_urls(con: sqlite3.Connection, request: Request, song_ids: Iterabl
     if not ids:
         return {}
     rows = con.execute(
-        """SELECT p.song_id, a.audio_id, a.relative_path
+        """SELECT p.song_id, a.audio_id, a.relative_path, p.audio_sha256
            FROM tb_registered_song_profile AS p JOIN tb_audio AS a ON p.audio_id = a.audio_id
            WHERE p.song_id IN (SELECT value FROM json_each(?))
              AND (a.is_public_demo = 1 OR ?)""",
@@ -47,7 +47,7 @@ def song_audio_urls(con: sqlite3.Connection, request: Request, song_ids: Iterabl
     root = _audio_root()
     return {
         row["song_id"]: f'/api/audio/{row["audio_id"]}'
-        for row in rows if resolve_audio_path(root, row["relative_path"]) is not None
+        for row in rows if resolve_audio_path(root, row["relative_path"], row["audio_sha256"]) is not None
     }
 
 
@@ -56,14 +56,14 @@ def list_audio(request: Request):
     root = _audio_root()
     with closing(connect()) as con:
         rows = con.execute(
-            """SELECT audio_id, title, artist, relative_path FROM tb_audio
+            """SELECT audio_id, title, artist, relative_path, audio_sha256 FROM tb_audio
                WHERE is_public_demo = 1 OR ? ORDER BY audio_id""",
             (_is_local(request),),
         ).fetchall()
     return {"tracks": [
         {"audio_id": row["audio_id"], "title": row["title"], "artist": row["artist"],
          "audio_url": f'/api/audio/{row["audio_id"]}'}
-        for row in rows if resolve_audio_path(root, row["relative_path"]) is not None
+        for row in rows if resolve_audio_path(root, row["relative_path"], row["audio_sha256"]) is not None
     ]}
 
 
@@ -72,11 +72,11 @@ def list_audio(request: Request):
 def stream_audio(audio_id: str, request: Request):
     with closing(connect()) as con:
         row = con.execute(
-            """SELECT relative_path FROM tb_audio
+            """SELECT relative_path, audio_sha256 FROM tb_audio
                WHERE audio_id = ? AND (is_public_demo = 1 OR ?)""",
             (audio_id, _is_local(request)),
         ).fetchone()
-    path = resolve_audio_path(_audio_root(), row["relative_path"]) if row else None
+    path = resolve_audio_path(_audio_root(), row["relative_path"], row["audio_sha256"]) if row else None
     if path is None:
         raise HTTPException(status_code=404, detail="재생 가능한 음원을 찾을 수 없습니다.")
     # FileResponse가 브라우저 탐색에 필요한 Range 요청을 처리합니다.

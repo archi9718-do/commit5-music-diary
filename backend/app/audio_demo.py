@@ -16,6 +16,7 @@ DEFAULT_FRONTEND_DIR = Path(__file__).resolve().parents[2] / "data" / "audio-dem
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
         init_audio_catalog(con)
     yield
 

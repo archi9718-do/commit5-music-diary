@@ -4,10 +4,9 @@ import argparse
 import csv
 import re
 from contextlib import closing
-from hashlib import file_digest
 from pathlib import Path
 
-from .audio_files import resolve_audio_path
+from .audio_files import audio_sha256, resolve_audio_path
 from .db import connect, init_db
 
 FIELDS = {"song_id", "source_folder", "emotion", "valence", "arousal", "model", "audio_sha256"}
@@ -48,16 +47,21 @@ def import_song_scores(manifest: Path, audio_dir: Path) -> int:
         con.execute("BEGIN IMMEDIATE")
         for song_id, folder, emotion, valence, arousal, model, digest in rows:
             audio = con.execute(
-                "SELECT title, artist, relative_path FROM tb_audio WHERE audio_id = ?", (song_id,),
+                "SELECT title, artist, relative_path, audio_sha256 FROM tb_audio WHERE audio_id = ?", (song_id,),
             ).fetchone()
             if audio is None:
                 raise ValueError(f"음원 목록에 등록되지 않은 ID입니다: {song_id}")
             path = resolve_audio_path(root, audio["relative_path"])
             if path is None:
                 raise ValueError(f"등록된 MP3를 찾을 수 없습니다: {song_id}")
-            with path.open("rb") as stream:
-                if file_digest(stream, "sha256").hexdigest() != digest:
-                    raise ValueError(f"분류에 사용한 MP3와 현재 파일이 다릅니다: {song_id}")
+            if audio_sha256(path) != digest:
+                raise ValueError(f"분류에 사용한 MP3와 현재 파일이 다릅니다: {song_id}")
+            if audio["audio_sha256"] not in (None, digest):
+                raise ValueError(f"기존 곡 ID에는 같은 MP3만 등록할 수 있습니다: {song_id}. 다른 곡은 새 ID를 사용하세요.")
+            con.execute(
+                "UPDATE tb_audio SET audio_sha256 = ? WHERE audio_id = ? AND audio_sha256 IS NULL",
+                (digest, song_id),
+            )
             con.execute(
                 """INSERT INTO tb_song (song_id, dataset, original_id, title, artist, valence, arousal)
                    VALUES (?, 'CUSTOM', ?, ?, ?, ?, ?)

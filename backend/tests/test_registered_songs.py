@@ -108,6 +108,53 @@ def test_legacy_song_migration_keeps_an_existing_lp_reference(monkeypatch, tmp_p
         assert con.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
+def test_changed_mp3_is_unavailable_after_catalog_migration(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "old-catalog.db"))
+    monkeypatch.setenv("MOODWAVE_AUDIO_DIR", str(tmp_path))
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "CUSTOM")
+    predictions = write_classified_audio(tmp_path)
+    assert import_song_scores(predictions, tmp_path) == 5
+    with closing(db.connect()) as con, con:
+        con.execute("ALTER TABLE tb_audio DROP COLUMN audio_sha256")
+    db.init_db()
+
+    client = TestClient(main.app, base_url="http://localhost", client=("127.0.0.1", 10000))
+    headers = sign_in(client, "hashcheck")
+    draft = client.post("/api/records", headers=headers, json={"text": "오늘 기록"}).json()
+    req = {"record_id": draft["record_id"], "draft_version": draft["draft_version"], "confirmed_emotion": "좋음"}
+    recommendation = client.post("/api/recommendations", headers=headers, json=req).json()
+    assert recommendation["songs"][0]["song_id"] == "custom_001"
+    url = recommendation["songs"][0]["audio_url"]
+    assert client.get(url, headers={"Range": "bytes=0-3"}).status_code == 206
+    lp_path = f"/api/records/{draft['record_id']}"
+    assert client.post(f"{lp_path}/engrave", headers=headers, json={
+        "draft_version": recommendation["draft_version"], "recommend_orders": [],
+    }).status_code == 200
+
+    replacement = b"a different song file"
+    (tmp_path / "custom_001.mp3").write_bytes(replacement)
+    assert client.get(url).status_code == 404
+    assert "custom_001" not in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+    saved_lp = client.get(f"{lp_path}/lp?view=saved", headers=headers).json()
+    assert saved_lp["songs"][0]["audio_url"] is None
+
+    with predictions.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        first = next(reader)
+    first["audio_sha256"] = sha256(replacement).hexdigest()
+    with predictions.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=reader.fieldnames)
+        writer.writeheader()
+        writer.writerow(first)
+    with pytest.raises(ValueError, match="같은 MP3만 등록"):
+        import_song_scores(predictions, tmp_path)
+
+    req["draft_version"] = recommendation["draft_version"]
+    next_recommendation = client.post("/api/recommendations", headers=headers, json=req)
+    assert next_recommendation.status_code == 200
+    assert "custom_001" not in {song["song_id"] for song in next_recommendation.json()["songs"]}
+
+
 def test_excluded_folder_and_mismatched_file_cannot_be_imported(monkeypatch, tmp_path):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "invalid.db"))
     excluded = write_classified_audio(tmp_path, folder="분노, 불안")

@@ -4,5 +4,6 @@ CREATE TABLE IF NOT EXISTS tb_audio (
   title          TEXT NOT NULL,
   artist         TEXT NOT NULL,
   relative_path  TEXT NOT NULL UNIQUE,
-  is_public_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_public_demo IN (0, 1))
+  is_public_demo INTEGER NOT NULL DEFAULT 0 CHECK (is_public_demo IN (0, 1)),
+  audio_sha256   TEXT CHECK (length(audio_sha256) = 64)
 );

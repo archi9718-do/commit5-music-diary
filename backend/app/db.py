@@ -91,6 +91,15 @@ def add_taste_side_column(con: sqlite3.Connection) -> None:
 
 def init_audio_catalog(con: sqlite3.Connection) -> None:
     con.execute(AUDIO_SCHEMA_PATH.read_text(encoding="utf-8"))
+    if "audio_sha256" not in {row[1] for row in con.execute("PRAGMA table_info(tb_audio)")}:
+        con.execute("ALTER TABLE tb_audio ADD COLUMN audio_sha256 TEXT CHECK (length(audio_sha256) = 64)")
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'tb_registered_song_profile'").fetchone():
+        # 기존 분류곡은 분류할 때 검증한 원본 파일의 해시를 사용합니다.
+        con.execute(
+            """UPDATE tb_audio SET audio_sha256 = p.audio_sha256
+               FROM tb_registered_song_profile AS p
+               WHERE tb_audio.audio_id = p.audio_id AND tb_audio.audio_sha256 IS NULL""",
+        )
 
 
 def add_login_columns(con: sqlite3.Connection) -> None:
