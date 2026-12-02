@@ -53,6 +53,9 @@ export async function request(path, method = "GET", body) {
   return data;
 }
 
+// 서버가 위험 표현 글이라 저장하지 않은 경우 (422 risk_text) → 화면은 109 안내로
+export const isRiskError = error => error?.status === 422 && error.detail?.code === "risk_text";
+
 // 녹음이 인사말 한 마디로만 받아써져 서버가 저장하지 않은 경우, 받아쓴 글 (아니면 null)
 export const uncertainTranscript = error =>
   error?.status === 422 && error.detail?.code === "uncertain_transcript" ? error.detail.text : null;

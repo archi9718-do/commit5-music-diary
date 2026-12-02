@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer, trackAudioSource} from "./api.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer, trackAudioSource} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, OFFERED_KEY, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
@@ -366,6 +366,7 @@ export default function App(){
         record=await request("/records/analyze","POST",body);
         output=analysisResult(record);
       }catch(error){
+        if(isRiskError(error)){go("risk",false);return;}
         if(error.status!==503||error.detail?.code!=="analysis_unavailable"||!error.detail.expected_draft)throw error;
         record=await request("/records","POST",{...body,expected_draft:error.detail.expected_draft});
         output=emptyResult;
@@ -473,6 +474,7 @@ export default function App(){
       let data;
       try{data=await request("/records/voice","POST",blob);}
       catch(error){
+        if(isRiskError(error)){go("risk",false);return;} // 서버가 받아쓴 글을 저장 전에 막음
         // 인사말 한 마디(잡음에서 지어낸 글일 수 있음): 서버는 저장하지 않았음 → 받아쓴 글을 보여 주고 사용자가 고르게 함
         const heard=uncertainTranscript(error);
         if(heard===null)throw error;
@@ -480,8 +482,6 @@ export default function App(){
         go("heard",false);
         return;
       }
-      // ponytail: 위험 문장 검사가 서버 저장 뒤에 일어남. 글 경로처럼 앞에서 막으려면 받아쓰기 전용 API 필요
-      if(classify(data.text).kind==="risk"){go("risk",false);return;}
       const output=analysisResult(data);
       setDraft({...fresh(),input:data.text,mode:"voice",replacing:true,recordId:data.record_id,draftVersion:data.draft_version});
       setResult(output);
