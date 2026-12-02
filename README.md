@@ -140,10 +140,17 @@ python -m uvicorn app.main:app --reload
 # 방법 A의 가상환경에서, backend 폴더 기준
 python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132   # GPU가 있을 때만 (CUDA 버전에 맞게)
 python -m pip install -r ..\ai\requirements.txt
-python ..\ai\emotion\download_model.py
-$env:MOODWAVE_MODEL_DIR="감정 모델 폴더 경로"
+# 모델을 둘 폴더 (저장소·원드라이브 밖). 서버를 켤 때마다 같은 값으로 지정합니다
+$env:MOODWAVE_MODEL_DIR="D:\moodwave_data\models\klue-bert-base-sentiment"   # 글 감정 모델
+$env:MOODWAVE_HF_CACHE="D:\moodwave_data\hf_cache\hub"                       # Whisper·HuBERT 캐시
+python ..\ai\emotion\download_model.py   # 처음 한 번: 글 감정 모델 + 목소리 인코더(HuBERT), 버전 고정
 python -m uvicorn app.main:app --reload
 ```
+
+- `download_model.py`는 두 환경 변수가 가리키는 곳에 받습니다. 변수가 없으면 상현 PC 경로(`C:\work\moodwave_data\...`)를 씁니다. 서버도 같은 변수를 읽으므로, 다르게 지정하면 모델을 못 찾아 글 분석이 503 `analysis_unavailable`이 됩니다.
+- 글 감정 모델은 공개 모델 `hun3359/klue-bert-base-sentiment`(버전 `0b739e3`) 그대로입니다. 폴더에 `config.json`, `model.safetensors`(약 443MB), `tokenizer.json`, `tokenizer_config.json`이 생기면 정상입니다.
+- 목소리 감정 출력층(`head.pt`, `meta.json`)은 저장소 `ai/voice_emotion/model/`에 있어 따로 받지 않습니다. 받아쓰기 Whisper `base`는 서버를 처음 켤 때 `MOODWAVE_HF_CACHE`로 자동으로 받습니다.
+- 추천 점수표 CSV는 저장소에 없습니다 (`MOODWAVE_SCORES_CSV`).
 
 - Swagger 문서: <http://127.0.0.1:8000/docs>
 - 서버 시작 로그에 `감정 분석 꺼짐: ...`이 나오면 감정 분석만 꺼진 상태입니다(나머지 API는 정상).
@@ -239,14 +246,14 @@ python -m ruff check --select BLE,PLR0402,I .
 
 ## 7. 데이터와 저작권
 
-**이 저장소에는 원본 데이터, 음원, 모델 파일이 들어 있지 않습니다.** 각자 컴퓨터의 저장소 밖 폴더(예: `C:\work\moodwave_data`)에 두고, `.gitignore`로 막아 둡니다.
+**이 저장소에는 원본 데이터와 음원이 들어 있지 않습니다.** 각자 컴퓨터의 저장소 밖 폴더(예: `C:\work\moodwave_data`)에 두고, `.gitignore`로 막아 둡니다. 모델 파일도 공개 모델은 받는 스크립트로 대신하고, 저장소에는 목소리 감정 출력층 하나(`ai/voice_emotion/model/head.pt`, 14KB)만 둡니다.
 
 | 데이터 | 용도 | 비고 |
 |---|---|---|
 | DEAM | 곡 밝기·에너지 점수, 시연 곡 | 45초 발췌 1,744곡 + 전곡 58곡 = 1,802곡. 저자 공개 조건은 비상업 크리에이티브 커먼즈(BY-NC). 공개 시연 재생 조건은 팀 확인 중 |
 | PMEmo | 곡 점수 (내부 시험 범위) | 공개 시연에는 DEAM만 사용 |
 | AI 허브 감성 대화 말뭉치 | 글 감정 미세조정·평가 | 재배포 금지. 저장소에 올리지 않음 |
-| AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 재배포 금지. 저장소에 올리지 않음 |
+| AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 재배포 금지. 데이터는 저장소에 올리지 않음. 이 데이터로 학습한 출력층(`head.pt`, 768×4 가중치)과 성적표(`meta.json`)만 다른 PC에서 서버를 켤 수 있게 저장소에 둠 (12/2 상현 결정, AI 허브 이용 약관 확인은 상현) |
 | KOTE | 무난함(감정 없음) 문장 보충 | 3주차 사용 예정 |
 
 - 녹음 원본은 감정 인식 직후 삭제하고, 받아쓴 글만 저장하는 것이 원칙입니다(녹음 기능 구현 시 적용).

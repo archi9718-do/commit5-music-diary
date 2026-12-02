@@ -12,13 +12,18 @@ from ai.stt.service import decode_audio
 
 from .features import ENCODERS, SR, embed, load_encoder
 from .fuse import fuse
-from .train import MODEL_DIR, predict_head
+from .train import predict_head
 
 _MODEL: dict = {}
 
 
+# 서비스용 출력층(head.pt)과 meta.json은 저장소에 함께 둠 (다른 PC에서도 바로 켜지게, 12/2 상현 결정).
+# train.py·evaluate.py는 MODEL_DIR(저장소 밖)에 쓰므로, 새로 학습해 바꿀 때는 두 파일을 이 폴더로 복사합니다.
+REPO_MODEL_DIR = Path(__file__).resolve().parent / "model"
+
+
 def get_model_dir() -> str:
-    return os.environ.get("MOODWAVE_VOICE_MODEL_DIR", MODEL_DIR)
+    return os.environ.get("MOODWAVE_VOICE_MODEL_DIR", str(REPO_MODEL_DIR))
 
 
 def warm_up() -> None:

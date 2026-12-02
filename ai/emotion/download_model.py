@@ -1,19 +1,29 @@
 # download_model.py
-# 허깅페이스에서 감정 모델을 내려받아 원드라이브 밖 폴더에 저장하고, 예시 문장으로 시험해 봅니다.
+# 서비스에 필요한 공개 모델을 내려받습니다. 다른 PC에서도 같은 버전을 받도록 버전을 고정했습니다.
+# - 글 감정 모델(klue-bert)은 MOODWAVE_MODEL_DIR 폴더에 저장 (서버의 emotion_mapper.get_model_dir와 같은 변수·기본값)
+# - 목소리 감정 인코더(HuBERT)는 MOODWAVE_HF_CACHE 캐시에 받아 둠 (서버는 캐시에서만 읽음, local_files_only)
+# 저장소 최상위에서: python ai/emotion/download_model.py
 import os
+from pathlib import Path
 
-# 내려받는 임시 저장소(캐시)도 원드라이브 밖으로 지정 (transformers를 부르기 전에 설정해야 함)
-os.environ["HF_HOME"] = r"C:\work\moodwave_data\hf_cache"
+SAVE_DIR = os.environ.get("MOODWAVE_MODEL_DIR", r"C:\work\moodwave_data\models\klue-bert-base-sentiment")
+HUB_CACHE = os.environ.get("MOODWAVE_HF_CACHE", r"C:\work\moodwave_data\hf_cache\hub")  # ai/stt, ai/voice_emotion과 같은 변수
+os.environ.setdefault("HF_HOME", str(Path(HUB_CACHE).parent))  # transformers를 부르기 전에 정해야 함
 
 import torch
+from huggingface_hub import snapshot_download
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 MODEL_NAME = "hun3359/klue-bert-base-sentiment"                     # 허깅페이스 모델 이름
-SAVE_DIR = r"C:\work\moodwave_data\models\klue-bert-base-sentiment"  # 모델을 보관할 폴더
+REVISION = "0b739e34cc946346b75f514dd1d0e9d5c5981fa9"               # 11/19에 받아 서비스에 쓰는 버전
+VOICE_ENCODER, VOICE_REVISION = "facebook/hubert-base-ls960", "dba3bb02fda4248b6e082697eee756de8fe8aa8a"
 
 # 1) 내려받기: 처음 실행할 때만 인터넷에서 받고, 이후에는 저장된 것을 씀
-tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)               # 문장을 숫자로 바꿔 주는 도구
-model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME)
+tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, revision=REVISION, cache_dir=HUB_CACHE)
+model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, revision=REVISION, cache_dir=HUB_CACHE)
+snapshot_download(VOICE_ENCODER, revision=VOICE_REVISION, cache_dir=HUB_CACHE,
+                  allow_patterns=["*.json", "pytorch_model.bin"])  # 텐서플로 가중치(약 378MB)는 받지 않음
+print(f"목소리 감정 인코더 받음: {VOICE_ENCODER} → {HUB_CACHE}")
 
 # 2) 정해 둔 폴더에 그대로 저장 (나중에 인터넷 없이도 이 폴더에서 불러올 수 있음)
 tokenizer.save_pretrained(SAVE_DIR)
