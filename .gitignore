@@ -27,6 +27,8 @@ raw_data/
 *.ogg
 *.aac
 *.pt
+# 서비스용 목소리 출력층은 저장소에 둠 (14KB, 12/2 상현 결정)
+!ai/voice_emotion/model/head.pt
 *.pth
 *.safetensors
 

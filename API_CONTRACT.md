@@ -306,7 +306,7 @@
 | `500` | 모델 결과가 감정 결과 양식과 다름 | 서버 로그 확인 (저장 안 됨) |
 
 **실행 조건**
-- 파이썬 **3.11 이상**이 필요합니다(팀 기준). 실제로 확인한 버전은 3.14.7입니다(상현 GPU 컴퓨터).
+- `ai/requirements.txt`를 모두 설치하려면 파이썬 **3.12 이상**이 필요합니다(`av` 조건). 실제로 확인한 버전은 3.14.7입니다(상현 GPU 컴퓨터).
 - 감정 분석까지 쓰려면 `torch`·`transformers`가 설치된 가상환경에서 서버를 실행해야 합니다. 설치 방법은 `ai/requirements.txt` 맨 위 설명을 따릅니다.
 - 모델 폴더는 환경 변수 `MOODWAVE_MODEL_DIR`로 지정합니다. 없으면 `C:\work\moodwave_data\models\klue-bert-base-sentiment`를 씁니다.
 - 모델은 서버가 켜질 때 한 번만 불러옵니다(약 2초). 이후 글 한 줄 분석은 수 ms입니다(상현 GPU 컴퓨터 기준).
@@ -754,7 +754,7 @@ python -m uvicorn app.main:app --reload
 
 ### 5.3. 방법 B — 감정 분석까지 실행
 
-**필요한 것:** 파이썬 3.11 이상(확인한 버전 3.14.7), `torch`·`transformers`, 감정 모델 폴더. 서버 패키지와 AI 패키지를 **같은 가상환경**에 설치해야 합니다.
+파이썬 3.12 이상(확인한 버전 3.14.7)이 필요합니다. 서버 패키지와 AI 패키지를 **같은 가상환경**에 설치합니다.
 
 **B-1. 이미 준비된 가상환경을 쓰는 경우 (상현 컴퓨터)**
 
@@ -765,6 +765,7 @@ cd backend
 $env:MOODWAVE_SCORES_CSV="C:\work\moodwave_data\processed\song_scores.csv"
 $env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
 $env:MOODWAVE_MODEL_DIR="C:\work\moodwave_data\models\klue-bert-base-sentiment"
+$env:MOODWAVE_HF_CACHE="C:\work\moodwave_data\hf_cache\hub"
 C:\work\moodwave_data\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
@@ -780,27 +781,31 @@ python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl
 # 2) AI 패키지 설치
 python -m pip install -r ..\ai\requirements.txt
 
-# 3) 감정 모델 내려받기 (처음 한 번만, 인터넷 필요)
+# 3) 감정 모델 경로를 지정한 뒤 내려받기 (처음 한 번, 인터넷 필요)
+$env:MOODWAVE_MODEL_DIR="D:\moodwave_data\models\klue-bert-base-sentiment"
+$env:MOODWAVE_HF_CACHE="D:\moodwave_data\hf_cache\hub"
 python ..\ai\emotion\download_model.py
 
-# 4) 환경 변수 지정 후 실행
+# 4) 추천 설정 후 서버 실행
 $env:MOODWAVE_SCORES_CSV="C:\work\moodwave_data\processed\song_scores.csv"
 $env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
-$env:MOODWAVE_MODEL_DIR="C:\work\moodwave_data\models\klue-bert-base-sentiment"
 python -m uvicorn app.main:app --reload
 ```
 
 - 1)과 2)의 순서가 바뀌면 GPU용 대신 일반 torch가 먼저 설치될 수 있습니다.
-- `download_model.py`는 모델을 `C:\work\moodwave_data\models\klue-bert-base-sentiment`에 저장합니다. 다른 위치에 두었다면 `MOODWAVE_MODEL_DIR`를 그 위치로 바꿉니다.
-- 환경 변수(`$env:...`)는 **그 터미널 창에서만** 유지됩니다. 창을 새로 열면 다시 지정합니다.
+- `download_model.py`는 글 모델을 `MOODWAVE_MODEL_DIR`에 먼저 저장하고 HuBERT를 `MOODWAVE_HF_CACHE`에 받습니다. HuBERT 다운로드가 실패해도 저장된 글 모델을 사용할 수 있습니다.
+- 서버도 다운로드에 사용한 경로를 읽습니다. 새 PowerShell 창에서 실행할 때 두 환경 변수를 다시 지정합니다.
+- Whisper는 서버 시작 시 `MOODWAVE_HF_CACHE`에 받습니다. CPU 기본값은 `base`, CUDA 기본값은 `large-v3-turbo`입니다. 모델을 고정하려면 서버 시작 전에 `MOODWAVE_STT_MODEL`을 지정합니다.
 
 **B-3. 정상 실행 확인**
 
 | 서버 시작 로그 | 뜻 |
 |---|---|
-| `Loading weights: 100%` 다음 `Application startup complete.` | 모델 정상 로딩. `POST /api/records/analyze` 사용 가능 |
+| `Application startup complete.` | 서버 시작 완료. 아래 모델별 경고를 확인하고 글 분석과 녹음 분석을 각각 실행 |
 | `감정 분석 꺼짐: 감정 분석 패키지를 불러오지 못했습니다 (...torch...)` | torch 없는 가상환경으로 실행함 → 방법 B의 가상환경으로 다시 실행 |
 | `감정 분석 꺼짐: 감정 모델을 불러오지 못했습니다 (FileNotFoundError ...)` | 모델 폴더 경로 확인 (`MOODWAVE_MODEL_DIR`) |
+| `받아쓰기 꺼짐: ...` | `av` 설치 여부와 Whisper 모델 및 캐시 경로 확인 (`MOODWAVE_STT_MODEL`, `MOODWAVE_HF_CACHE`) |
+| `목소리 감정 꺼짐: ...` | HuBERT 캐시 경로와 저장소의 음성 출력층 파일 확인. 받아쓰기와 글 모델이 준비되면 녹음은 받아쓴 글로 분석 |
 
 어느 경우든 기존 기록·음악 추천·LP 조회 API는 계속 사용할 수 있습니다.
 
