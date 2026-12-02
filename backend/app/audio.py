@@ -19,7 +19,7 @@ DEFAULT_AUDIO_DIR = Path(__file__).resolve().parents[2] / "data" / "music"
 
 
 def _is_local(request: Request) -> bool:
-    if getattr(request.app.state, "approved_audio_only", False):
+    if getattr(request.app.state, "approved_audio_only", False) or getattr(request.state, "approved_audio_only", False):
         return False
     if request.url.hostname not in {"localhost", "127.0.0.1", "::1"} or request.client is None:
         return False
