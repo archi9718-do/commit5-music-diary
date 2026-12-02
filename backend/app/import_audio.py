@@ -6,7 +6,7 @@ import re
 from contextlib import closing
 from pathlib import Path, PurePosixPath
 
-from .audio_files import resolve_audio_path
+from .audio_files import audio_sha256, resolve_audio_path
 from .db import connect, init_audio_catalog
 
 
@@ -31,27 +31,44 @@ def import_audio(manifest: Path, audio_dir: Path) -> int:
             if not re.fullmatch(r"custom_[0-9]+", audio_id) or not title or not artist or public not in {"0", "1"}:
                 raise ValueError(f"CSV {reader.line_num}행의 곡 정보가 올바르지 않습니다.")
             relative = PurePosixPath(filename)
-            if resolve_audio_path(root, filename) is None:
+            path = resolve_audio_path(root, filename)
+            if path is None:
                 raise ValueError(f"CSV {reader.line_num}행에 음원 폴더 안의 MP3 상대 경로를 입력해 주세요.")
             if audio_id in ids or relative.as_posix().casefold() in paths:
                 raise ValueError(f"CSV {reader.line_num}행의 곡 ID 또는 파일 경로가 중복됩니다.")
             ids.add(audio_id)
             paths.add(relative.as_posix().casefold())
-            rows.append((audio_id, title, artist, relative.as_posix(), int(public)))
+            rows.append((audio_id, title, artist, relative.as_posix(), int(public), audio_sha256(path)))
     if not rows:
         raise ValueError("CSV에 등록할 곡이 없습니다.")
 
     # 목록 전체를 검증한 뒤에만 DB를 초기화하고 한 트랜잭션으로 등록합니다.
     with closing(connect()) as con, con:
+        con.execute("BEGIN IMMEDIATE")
         init_audio_catalog(con)
+        for audio_id, _, _, _, _, digest in rows:
+            previous = con.execute(
+                "SELECT relative_path, audio_sha256 FROM tb_audio WHERE audio_id = ?", (audio_id,),
+            ).fetchone()
+            if previous is None:
+                continue
+            original_digest = previous["audio_sha256"]
+            if original_digest is None:
+                previous_path = resolve_audio_path(root, previous["relative_path"])
+                if previous_path is None:
+                    raise ValueError(f"기존 MP3를 확인할 수 없습니다: {audio_id}. 기존 파일을 복원하거나 새 곡 ID를 사용하세요.")
+                original_digest = audio_sha256(previous_path)
+            if original_digest != digest:
+                raise ValueError(f"기존 곡 ID에는 같은 MP3만 등록할 수 있습니다: {audio_id}. 다른 곡은 새 ID를 사용하세요.")
         con.executemany(
-            """INSERT INTO tb_audio (audio_id, title, artist, relative_path, is_public_demo)
-               VALUES (?, ?, ?, ?, ?)
+            """INSERT INTO tb_audio (audio_id, title, artist, relative_path, is_public_demo, audio_sha256)
+               VALUES (?, ?, ?, ?, ?, ?)
                ON CONFLICT(audio_id) DO UPDATE SET
                    title = excluded.title,
                    artist = excluded.artist,
                    relative_path = excluded.relative_path,
-                   is_public_demo = excluded.is_public_demo""",
+                   is_public_demo = excluded.is_public_demo,
+                   audio_sha256 = excluded.audio_sha256""",
             rows,
         )
     return len(rows)

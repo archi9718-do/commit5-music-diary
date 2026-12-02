@@ -21,7 +21,7 @@ def catalog(monkeypatch, tmp_path):
     init_db()
     with closing(connect()) as con, con:
         con.executemany(
-            "INSERT INTO tb_audio VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO tb_audio (audio_id, title, artist, relative_path, is_public_demo) VALUES (?, ?, ?, ?, ?)",
             [
                 ("custom_001", "Local", "Artist", "local.mp3", 0),
                 ("custom_002", "Demo", "Artist", "demo.mp3", 1),
@@ -90,8 +90,36 @@ def test_import_updates_catalog_without_creating_diary_tables(monkeypatch, tmp_p
     header = "song_id,title,artist,filename,is_public_demo\n"
     manifest.write_text(header + "custom_001,Song,Artist,song.mp3,0\n", encoding="utf-8")
     assert import_audio(manifest, tmp_path) == 1
-    manifest.write_text(header + "custom_001,Song,Artist,song.mp3,1\n", encoding="utf-8")
+    (tmp_path / "song.mp3").rename(tmp_path / "moved.mp3")
+    manifest.write_text(header + "custom_001,Song,Artist,moved.mp3,1\n", encoding="utf-8")
     assert import_audio(manifest, tmp_path) == 1
     with closing(connect()) as con:
         assert [row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")] == ["tb_audio"]
-        assert [row[0] for row in con.execute("SELECT is_public_demo FROM tb_audio")] == [1]
+        assert [tuple(row) for row in con.execute("SELECT relative_path, is_public_demo FROM tb_audio")] == [
+            ("moved.mp3", 1),
+        ]
+
+
+def test_import_rejects_reusing_an_audio_id_for_a_different_mp3(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "audio.db"))
+    (tmp_path / "original.mp3").write_bytes(b"original")
+    (tmp_path / "replacement.mp3").write_bytes(b"different song")
+    (tmp_path / "new.mp3").write_bytes(b"new song")
+    manifest = tmp_path / "tracks.csv"
+    header = "song_id,title,artist,filename,is_public_demo\n"
+    manifest.write_text(header + "custom_001,Original,Artist,original.mp3,0\n", encoding="utf-8")
+    assert import_audio(manifest, tmp_path) == 1
+
+    manifest.write_text(
+        header + "custom_002,New,Artist,new.mp3,1\ncustom_001,Replacement,Artist,replacement.mp3,1\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="같은 MP3만 등록"):
+        import_audio(manifest, tmp_path)
+    with closing(connect()) as con:
+        assert [tuple(row) for row in con.execute(
+            "SELECT audio_id, title, relative_path, is_public_demo FROM tb_audio",
+        )] == [("custom_001", "Original", "original.mp3", 0)]
+
+    manifest.write_text(header + "custom_002,Replacement,Artist,replacement.mp3,1\n", encoding="utf-8")
+    assert import_audio(manifest, tmp_path) == 1

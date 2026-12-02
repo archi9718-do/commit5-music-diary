@@ -21,7 +21,8 @@ AUDIO_SCHEMA_PATH = SCHEMA_PATH.with_name("audio_schema.sql")
 # zoneinfo 대신 고정 +9시간을 써서 Windows에 tzdata가 없어도 동작합니다.
 KST = timezone(timedelta(hours=9))
 
-DATASET_BY_PREFIX = {"deam": "DEAM", "pmemo": "PMEmo"}
+DATASET_BY_PREFIX = {"deam": "DEAM", "pmemo": "PMEmo", "custom": "CUSTOM"}
+LEGACY_SONG_DATASETS = "CHECK (dataset IN ('DEAM', 'PMEmo'))"
 
 
 def database_path() -> Path:
@@ -47,8 +48,36 @@ def init_db() -> None:
             add_taste_side_column(con)
             add_login_columns(con)
             init_audio_catalog(con)
+        add_custom_song_source(con)
     finally:
         con.close()
+
+
+def add_custom_song_source(con: sqlite3.Connection) -> None:
+    query = "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tb_song'"
+    if LEGACY_SONG_DATASETS not in con.execute(query).fetchone()[0]:
+        return
+
+    # SQLite의 CHECK 제약을 바꾸면서 기존 기록과 LP의 song_id 외래키를 유지합니다.
+    con.execute("PRAGMA foreign_keys = OFF")
+    try:
+        with con:
+            con.execute("BEGIN IMMEDIATE")
+            old_sql = con.execute(query).fetchone()[0]
+            if LEGACY_SONG_DATASETS not in old_sql:
+                return
+            new_sql = old_sql.replace("CREATE TABLE tb_song", "CREATE TABLE tb_song_new", 1).replace(
+                LEGACY_SONG_DATASETS, "CHECK (dataset IN ('DEAM', 'PMEmo', 'CUSTOM'))", 1,
+            )
+            con.execute(new_sql)
+            con.execute("INSERT INTO tb_song_new SELECT * FROM tb_song")
+            con.execute("DROP TABLE tb_song")
+            con.execute("ALTER TABLE tb_song_new RENAME TO tb_song")
+            con.execute("CREATE INDEX idx_song_va ON tb_song (valence, arousal)")
+            if con.execute("PRAGMA foreign_key_check").fetchone() is not None:
+                raise sqlite3.IntegrityError("곡 테이블 갱신 후 외래키를 검증하지 못했습니다.")
+    finally:
+        con.execute("PRAGMA foreign_keys = ON")
 
 
 def add_taste_side_column(con: sqlite3.Connection) -> None:
@@ -62,6 +91,15 @@ def add_taste_side_column(con: sqlite3.Connection) -> None:
 
 def init_audio_catalog(con: sqlite3.Connection) -> None:
     con.execute(AUDIO_SCHEMA_PATH.read_text(encoding="utf-8"))
+    if "audio_sha256" not in {row[1] for row in con.execute("PRAGMA table_info(tb_audio)")}:
+        con.execute("ALTER TABLE tb_audio ADD COLUMN audio_sha256 TEXT CHECK (length(audio_sha256) = 64)")
+    if con.execute("SELECT 1 FROM sqlite_master WHERE name = 'tb_registered_song_profile'").fetchone():
+        # 기존 분류곡은 분류할 때 검증한 원본 파일의 해시를 사용합니다.
+        con.execute(
+            """UPDATE tb_audio SET audio_sha256 = p.audio_sha256
+               FROM tb_registered_song_profile AS p
+               WHERE tb_audio.audio_id = p.audio_id AND tb_audio.audio_sha256 IS NULL""",
+        )
 
 
 def add_login_columns(con: sqlite3.Connection) -> None:

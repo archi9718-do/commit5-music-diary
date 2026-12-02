@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS tb_session (
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS tb_song (
   song_id        TEXT    PRIMARY KEY,                                   -- 예: deam_2, pmemo_1
-  dataset        TEXT    NOT NULL CHECK (dataset IN ('DEAM', 'PMEmo')),
+  dataset        TEXT    NOT NULL CHECK (dataset IN ('DEAM', 'PMEmo', 'CUSTOM')),
   original_id    TEXT    NOT NULL,                                      -- 데이터셋 원본 곡 번호
   title          TEXT,                                                  -- 곡 제목 (데이터셋 메타데이터)
   artist         TEXT,                                                  -- 아티스트 (데이터셋 메타데이터)
@@ -48,6 +48,17 @@ CREATE TABLE IF NOT EXISTS tb_song (
   UNIQUE (dataset, original_id)
 );
 CREATE INDEX IF NOT EXISTS idx_song_va ON tb_song (valence, arousal);
+
+-- 등록 음원의 출처와 모델 예측은 분리합니다. 밝기·에너지 점수는 tb_song에 저장합니다.
+CREATE TABLE IF NOT EXISTS tb_registered_song_profile (
+  song_id           TEXT PRIMARY KEY NOT NULL REFERENCES tb_song (song_id) ON DELETE CASCADE,
+  audio_id          TEXT NOT NULL UNIQUE REFERENCES tb_audio (audio_id),
+  source_folder     TEXT NOT NULL CHECK (length(source_folder) > 0),
+  predicted_emotion TEXT NOT NULL CHECK (predicted_emotion IN ('happy', 'sad', 'tense', 'calm')),
+  model             TEXT NOT NULL CHECK (length(model) > 0),
+  audio_sha256      TEXT NOT NULL CHECK (length(audio_sha256) = 64),
+  classified_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 
 -- ---------------------------------------------------------------------
 -- 3. 꾸미기 품목 (tb_item) — 2차 개발 범위

@@ -36,7 +36,7 @@ export default function AudioLibrary() {
       : tracks.length === 0 ? <div className="empty"><p>이 환경에서 재생할 수 있는 등록 음원이 없어요.</p></div>
       : <div className="surface audio-library">
         <label className="field">재생할 곡
-          <select value={selected} onChange={event => {setSelected(event.target.value);setPlayError(false);}}>
+          <select translate="no" value={selected} onChange={event => {setSelected(event.target.value);setPlayError(false);}}>
             {tracks.map(item => <option key={item.audio_id} value={item.audio_id}>{item.title} · {item.artist}</option>)}
           </select>
         </label>

@@ -10,10 +10,14 @@ from app.schemas import SIDES
 FIXTURE = Path(__file__).parent / "fixtures" / "sample_song_scores.csv"
 
 
+@pytest.fixture(autouse=True)
+def use_deam_scores(monkeypatch):
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
+
+
 @pytest.mark.parametrize("emotion", ["좋음", "무난함", "가라앉음", "예민함"])
 def test_all_emotions_return_three_distinct_deam_songs(monkeypatch, emotion):
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
-    monkeypatch.delenv("MOODWAVE_RECOMMEND_SCOPE", raising=False)
     songs = recommend_three(emotion)
     assert len(songs) == 3
     assert len({song.song_id for song in songs}) == 3

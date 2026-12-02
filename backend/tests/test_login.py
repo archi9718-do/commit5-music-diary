@@ -192,7 +192,7 @@ def test_emotion_lp_is_account_specific_and_updates_once_on_save(client, monkeyp
     assert initial["base_ready"] is True
     assert [song["song_id"] for song in initial["songs"]] == base_ids
     assert initial["songs"][0] == {
-        "slot": 1, "song_id": base_ids[0], "title": base_ids[0], "artist": None, "source": "base",
+        "slot": 1, "song_id": base_ids[0], "title": base_ids[0], "artist": None, "source": "base", "audio_url": None,
     }
 
     new_ids = ["deam_200", "deam_201"]

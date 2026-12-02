@@ -1,0 +1,292 @@
+{
+  "encoder": "hubert",
+  "w": 0.7,
+  "w_short": 0.6,
+  "w_long": 0.7,
+  "enabled": true,
+  "metrics": {
+    "table": {
+      "text": {
+        "all": {
+          "macro_f1": 0.2864,
+          "weighted_f1": 0.191,
+          "accuracy": 0.2475,
+          "per_class": {
+            "좋음": {
+              "precision": 0.3128,
+              "recall": 0.7965,
+              "f1": 0.4492,
+              "support": 172
+            },
+            "무난함": {
+              "precision": 0.837,
+              "recall": 0.0623,
+              "f1": 0.1161,
+              "support": 1235
+            },
+            "가라앉음": {
+              "precision": 0.292,
+              "recall": 0.4494,
+              "f1": 0.354,
+              "support": 267
+            },
+            "예민함": {
+              "precision": 0.1301,
+              "recall": 0.875,
+              "f1": 0.2265,
+              "support": 128
+            }
+          }
+        },
+        "short": {
+          "macro_f1": 0.259,
+          "weighted_f1": 0.1815,
+          "accuracy": 0.2343,
+          "per_class": {
+            "좋음": {
+              "precision": 0.2353,
+              "recall": 0.75,
+              "f1": 0.3582,
+              "support": 16
+            },
+            "무난함": {
+              "precision": 1.0,
+              "recall": 0.0546,
+              "f1": 0.1036,
+              "support": 183
+            },
+            "가라앉음": {
+              "precision": 0.3647,
+              "recall": 0.8611,
+              "f1": 0.5124,
+              "support": 36
+            },
+            "예민함": {
+              "precision": 0.0323,
+              "recall": 0.75,
+              "f1": 0.0619,
+              "support": 4
+            }
+          }
+        }
+      },
+      "voice": {
+        "all": {
+          "macro_f1": 0.4848,
+          "weighted_f1": 0.6883,
+          "accuracy": 0.7125,
+          "per_class": {
+            "좋음": {
+              "precision": 0.6,
+              "recall": 0.2791,
+              "f1": 0.381,
+              "support": 172
+            },
+            "무난함": {
+              "precision": 0.7782,
+              "recall": 0.898,
+              "f1": 0.8338,
+              "support": 1235
+            },
+            "가라앉음": {
+              "precision": 0.4462,
+              "recall": 0.3258,
+              "f1": 0.3766,
+              "support": 267
+            },
+            "예민함": {
+              "precision": 0.3922,
+              "recall": 0.3125,
+              "f1": 0.3478,
+              "support": 128
+            }
+          }
+        },
+        "short": {
+          "macro_f1": 0.4083,
+          "weighted_f1": 0.7427,
+          "accuracy": 0.7699,
+          "per_class": {
+            "좋음": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 16
+            },
+            "무난함": {
+              "precision": 0.8308,
+              "recall": 0.9126,
+              "f1": 0.8698,
+              "support": 183
+            },
+            "가라앉음": {
+              "precision": 0.5161,
+              "recall": 0.4444,
+              "f1": 0.4776,
+              "support": 36
+            },
+            "예민함": {
+              "precision": 0.3333,
+              "recall": 0.25,
+              "f1": 0.2857,
+              "support": 4
+            }
+          }
+        }
+      },
+      "fused_w": {
+        "all": {
+          "macro_f1": 0.5655,
+          "weighted_f1": 0.7066,
+          "accuracy": 0.7059,
+          "per_class": {
+            "좋음": {
+              "precision": 0.6058,
+              "recall": 0.4826,
+              "f1": 0.5372,
+              "support": 172
+            },
+            "무난함": {
+              "precision": 0.8112,
+              "recall": 0.8105,
+              "f1": 0.8109,
+              "support": 1235
+            },
+            "가라앉음": {
+              "precision": 0.4788,
+              "recall": 0.4232,
+              "f1": 0.4493,
+              "support": 267
+            },
+            "예민함": {
+              "precision": 0.3846,
+              "recall": 0.5859,
+              "f1": 0.4644,
+              "support": 128
+            }
+          }
+        },
+        "short": {
+          "macro_f1": 0.4851,
+          "weighted_f1": 0.743,
+          "accuracy": 0.7531,
+          "per_class": {
+            "좋음": {
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "support": 16
+            },
+            "무난함": {
+              "precision": 0.8564,
+              "recall": 0.847,
+              "f1": 0.8516,
+              "support": 183
+            },
+            "가라앉음": {
+              "precision": 0.4889,
+              "recall": 0.6111,
+              "f1": 0.5432,
+              "support": 36
+            },
+            "예민함": {
+              "precision": 0.4286,
+              "recall": 0.75,
+              "f1": 0.5455,
+              "support": 4
+            }
+          }
+        }
+      },
+      "fused_len": {
+        "all": {
+          "macro_f1": 0.5663,
+          "weighted_f1": 0.7045,
+          "accuracy": 0.7014,
+          "per_class": {
+            "좋음": {
+              "precision": 0.5959,
+              "recall": 0.5058,
+              "f1": 0.5472,
+              "support": 172
+            },
+            "무난함": {
+              "precision": 0.814,
+              "recall": 0.7976,
+              "f1": 0.8057,
+              "support": 1235
+            },
+            "가라앉음": {
+              "precision": 0.4795,
+              "recall": 0.4382,
+              "f1": 0.4579,
+              "support": 267
+            },
+            "예민함": {
+              "precision": 0.3713,
+              "recall": 0.5859,
+              "f1": 0.4545,
+              "support": 128
+            }
+          }
+        },
+        "short": {
+          "macro_f1": 0.4983,
+          "weighted_f1": 0.7369,
+          "accuracy": 0.7197,
+          "per_class": {
+            "좋음": {
+              "precision": 0.2667,
+              "recall": 0.25,
+              "f1": 0.2581,
+              "support": 16
+            },
+            "무난함": {
+              "precision": 0.8854,
+              "recall": 0.7596,
+              "f1": 0.8176,
+              "support": 183
+            },
+            "가라앉음": {
+              "precision": 0.4906,
+              "recall": 0.7222,
+              "f1": 0.5843,
+              "support": 36
+            },
+            "예민함": {
+              "precision": 0.2143,
+              "recall": 0.75,
+              "f1": 0.3333,
+              "support": 4
+            }
+          }
+        }
+      }
+    },
+    "full_gain": 0.2791,
+    "full_lower": 0.2508,
+    "short_gain": 0.2261,
+    "confidence": {
+      "text": {
+        "high_ratio": 0.4989,
+        "high_accuracy": 0.3315
+      },
+      "fused_w": {
+        "high_ratio": 0.0605,
+        "high_accuracy": 0.8899
+      }
+    },
+    "n_test": 1802,
+    "n_test_short": 239,
+    "val_macro_f1": {
+      "wav2vec2": 0.4355,
+      "hubert": 0.4976
+    }
+  },
+  "classes": [
+    "좋음",
+    "무난함",
+    "가라앉음",
+    "예민함"
+  ]
+}

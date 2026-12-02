@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer} from "./api.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer, trackAudioSource} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
@@ -63,14 +63,15 @@ function ReviewRows({items,states,onAction}) {
 }
 function Player({queue,index,onIndex,onAction,onReview}){
   const audio=useRef(null),track=queue[index],trackId=track?.id;
-  const [time,setTime]=useState(0),[duration,setDuration]=useState(track?.seconds??16),[playing,setPlaying]=useState(false),[issue,setIssue]=useState("");
+  const source=trackAudioSource(track);
+  const [time,setTime]=useState(0),[duration,setDuration]=useState(0),[playing,setPlaying]=useState(false),[issue,setIssue]=useState("");
   const auto=useRef(false);
   useEffect(()=>{
     const a=audio.current;
-    setTime(0); setDuration(track?.seconds??16); setPlaying(false);setIssue("");
-    if (a && auto.current) {auto.current=false;a.play().catch(()=>{if(audio.current===a)setIssue("재생 버튼을 눌러 들을 수 있어요.");});}
+    setTime(0); setDuration(Number.isFinite(a?.duration)?a.duration:0); setPlaying(false);setIssue("");
+    if (auto.current) {auto.current=false;a?.play().catch(()=>{if(audio.current===a)setIssue("재생 버튼을 눌러 들을 수 있어요.");});}
     return ()=>a?.pause();
-  },[trackId]);
+  },[trackId,source]);
   if(!track)return null;
   const toggle=()=>{const a=audio.current;if(!a)return;if(!a.paused){a.pause();return;}a.play().catch(()=>{if(audio.current===a)setIssue("재생을 시작하지 못했어요. 잠시 후 다시 눌러주세요.");});};
   const move=(offset,skip=false)=>{if(skip)onAction(trackId,"skip");const next=index+offset;if(next<0||next>=queue.length){onReview();return;}auto.current=!!audio.current&&!audio.current.paused;onIndex(next);};
@@ -81,11 +82,11 @@ function Player({queue,index,onIndex,onAction,onReview}){
     else setIssue("건너뛴 구간이 있어요. 전체를 들으면 완청으로 기록돼요.");
   };
   const clock=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,"0")}`;
-  return <><Heading title="음악 감상" desc="추천곡마다 짧은 시연용 합성 음원을 재생해요."/><LP playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
-    <audio key={trackId} ref={audio} src={`${import.meta.env.BASE_URL}audio/${track.previewId??track.id}.wav`} preload="metadata" onPlay={()=>setPlaying(true)} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>setIssue("시연 음원을 불러오지 못했어요.")}/>
-    <label className="seek"><span className="sr-only">재생 위치</span><input type="range" aria-label="재생 위치" min="0" max={duration||16} step=".1" value={Math.min(time,duration)} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setTime(Number(e.target.value));}}/><span><span>{clock(time)}</span><span>{clock(duration)}</span></span></label>
-    <div className="player-actions"><button className="icon" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="back"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} onClick={toggle}><Icon name={playing?"pause":"play"} size={25}/></button><button className="icon" aria-label="다음 곡" disabled={index===queue.length-1} onClick={()=>move(1)}><Icon name="next"/></button></div>
-    <p className="counter">{index+1} / {queue.length}</p>{issue&&<Notice kind="warn">{issue}</Notice>}
+  return <><Heading title="음악 감상" desc={source&&!track.audioUrl?"시연용 합성 음원을 재생해요.":undefined}/><LP playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
+    {source&&<audio key={`${trackId}:${source}`} ref={audio} src={source} preload="metadata" onPlay={()=>{setPlaying(true);setIssue("");}} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>{setPlaying(false);setIssue("음원을 불러오지 못했어요.");}}/>}
+    <label className="seek"><span className="sr-only">재생 위치</span><input type="range" aria-label="재생 위치" min="0" max={duration} step=".1" disabled={!duration} value={Math.min(time,duration)} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setTime(Number(e.target.value));}}/><span><span>{clock(time)}</span><span>{clock(duration)}</span></span></label>
+    <div className="player-actions"><button className="icon" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="back"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} disabled={!source} onClick={toggle}><Icon name={playing?"pause":"play"} size={25}/></button><button className="icon" aria-label="다음 곡" disabled={index===queue.length-1} onClick={()=>move(1)}><Icon name="next"/></button></div>
+    <p className="counter">{index+1} / {queue.length}</p>{!source?<Notice kind="warn">현재 이 음원은 재생할 수 없어요.</Notice>:issue&&<Notice kind="warn">{issue}</Notice>}
     <div className="actions"><Btn variant="secondary" onClick={onReview}>곡에 반응 남기기</Btn><button className="link" onClick={()=>move(1,true)}>이 곡 건너뛰기</button></div></>;
 }
 function Voice({onAnalyze,onFail,onBack}){
@@ -703,7 +704,7 @@ export default function App(){
       case "high":return <><Heading title={PAGES.high[0]}/><LP/><div className="analysis-result"><small>시제품이 짐작한 감정</small><strong>{moodInfo(result.candidates[0]).label}</strong></div>{claudeNotice}<div className="actions"><Btn onClick={()=>accept(result.candidates[0]??"steady")}>맞아요</Btn><Btn variant="secondary" onClick={manual}>다른 감정이에요</Btn></div></>;
       case "medium":return <><Heading title={PAGES.medium[0]} desc="기록에서 가까운 두 가지 감정을 골랐어요."/><LP/>{claudeNotice}<MoodSelect ids={result.candidates.length?result.candidates:["steady","low"]} stack onPick={accept}/><div className="actions"><button className="link" onClick={manual}>다른 감정 선택</button></div></>;
       case "low":case "manual":return <><Heading title={PAGES[page][0]} desc={page==="low"?"기록만으로는 판단하기 어려워요. 가까운 감정을 골라주세요.":"지금 마음에 가까운 감정을 하나 골라주세요."}/><LP/>{claudeNotice}<MoodSelect active={pick} onPick={id=>page==="low"?accept(id):setPick(id)}/>{page==="manual"&&<div className="actions"><Btn disabled={!pick} onClick={()=>accept(pick)}>선택 완료</Btn></div>}</>;
-      case "recommend":return <><Heading title="오늘의 추천 음악" desc="확정한 감정에 맞춰 세 곡을 골랐어요."/><div className="center mood-row"><span>확정 감정</span><Mood id={draft.mood}/></div><div className="cards">{queue.map((t,i)=><div key={t.id} className="track-card"><Cover theme={t.theme}/><div className="track-body"><strong>{t.title}</strong><small>{t.artist}</small><p>{t.reason}</p></div><button className={`icon queue-like ${draft.tracks[t.id]?.liked?"liked":""}`} aria-label={`${t.title} ${draft.tracks[t.id]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!draft.tracks[t.id]?.liked} onClick={()=>setReaction(t.id,"like")}><Icon name="heart" size={17} fill={draft.tracks[t.id]?.liked?"currentColor":"none"}/></button><button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>selectTrack(i)}><Icon name="play" size={17}/></button></div>)}</div><div className="actions"><Btn variant="secondary" onClick={review}>곡에 반응 남기기</Btn></div><Notice>추천 목록은 서버에서 가져와요. 재생에는 직접 합성한 시연 음원을 사용해요.</Notice></>;
+      case "recommend":return <><Heading title="오늘의 추천 음악" desc="확정한 감정에 맞춰 세 곡을 골랐어요."/><div className="center mood-row"><span>확정 감정</span><Mood id={draft.mood}/></div><div className="cards">{queue.map((t,i)=><div key={t.id} className="track-card"><Cover theme={t.theme}/><div className="track-body"><strong>{t.title}</strong><small>{t.artist}</small><p>{t.reason}</p></div><button className={`icon queue-like ${draft.tracks[t.id]?.liked?"liked":""}`} aria-label={`${t.title} ${draft.tracks[t.id]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!draft.tracks[t.id]?.liked} onClick={()=>setReaction(t.id,"like")}><Icon name="heart" size={17} fill={draft.tracks[t.id]?.liked?"currentColor":"none"}/></button><button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>selectTrack(i)}><Icon name="play" size={17}/></button></div>)}</div><div className="actions"><Btn variant="secondary" onClick={review}>곡에 반응 남기기</Btn></div></>;
       case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onReview={review}/>;
       case "react":return <><Heading title="곡에 반응 남기기" desc="곡마다 좋았던 순간을 표시해보세요."/><ReviewRows items={queue} states={draft.tracks} onAction={setReaction}/><Notice>완청 {count} / 3곡</Notice>
         {completionSaveFailed&&<Notice>일부 완청을 저장하지 못했어요. 다시 시도하거나 저장된 기록으로 계속할 수 있어요.</Notice>}
