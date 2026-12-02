@@ -129,8 +129,7 @@ cd backend
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:MOODWAVE_SCORES_CSV="점수표 CSV 경로"   # 없으면 tests\fixtures\sample_song_scores.csv
-$env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
+$env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 python -m uvicorn app.main:app --reload
 ```
 
@@ -150,7 +149,7 @@ python -m uvicorn app.main:app --reload
 - 글 감정 모델은 공개 모델 `hun3359/klue-bert-base-sentiment`(버전 `0b739e3`) 그대로입니다. `MOODWAVE_MODEL_DIR`에 `config.json`, `model.safetensors`(약 443MB), `tokenizer.json`, `tokenizer_config.json`을 먼저 저장합니다. HuBERT 다운로드가 실패해도 글 모델은 이 경로에서 불러올 수 있습니다.
 - `MOODWAVE_MODEL_DIR`은 글 모델 경로이고 `MOODWAVE_HF_CACHE`는 HuBERT와 Whisper 캐시 경로입니다. 새 터미널에서 서버를 켤 때 다운로드에 쓴 경로를 다시 지정합니다. macOS와 Linux에서는 해당 PC의 경로를 `export`로 지정합니다.
 - 목소리 감정 출력층(`head.pt`, `meta.json`)은 저장소 `ai/voice_emotion/model/`에 있습니다. 서버는 받아쓰기용 Whisper를 시작할 때 캐시에 받습니다. 기본값은 CPU에서 `base`, CUDA를 사용할 수 있으면 `large-v3-turbo`입니다. 항상 `base`를 쓰려면 실행 전에 `$env:MOODWAVE_STT_MODEL="base"`를 지정합니다.
-- 방법 A의 `MOODWAVE_SCORES_CSV`는 DEAM/PMEmo 추천용입니다. 등록 음원으로 시험하려면 등록 음원 추천을 지원하는 브랜치에서 음원 목록과 점수표를 SQLite에 가져오고, `MOODWAVE_RECOMMEND_SCOPE=CUSTOM`과 재생 경로를 설정합니다.
+- 기본 추천은 DB에 분류 결과를 등록한 음원을 사용합니다. 등록과 재생 경로는 [API 명세](API_CONTRACT.md#등록-음원-추천과-재생)를 따릅니다. 기존 DEAM/PMEmo 추천을 시험할 때는 `MOODWAVE_SCORES_CSV`를 지정합니다.
 
 - Swagger 문서: <http://127.0.0.1:8000/docs>
 - 서버 시작 로그에서 `감정 분석 꺼짐`, `받아쓰기 꺼짐`, `목소리 감정 꺼짐`을 각각 확인합니다. 목소리 감정이 꺼져 있고 받아쓰기와 글 감정 분석이 준비된 경우, 녹음의 받아쓰기 결과를 글 감정 모델로 분석합니다.
@@ -251,7 +250,7 @@ python -m ruff check --select BLE,PLR0402,I .
 | 데이터 | 용도 | 비고 |
 |---|---|---|
 | DEAM | 곡 밝기·에너지 점수, 시연 곡 | 45초 발췌 1,744곡 + 전곡 58곡 = 1,802곡. 저자 공개 조건은 비상업 크리에이티브 커먼즈(BY-NC). 공개 시연 재생 조건은 팀 확인 중 |
-| PMEmo | 곡 점수 (내부 시험 범위) | 공개 시연에는 DEAM만 사용 |
+| PMEmo | 곡 점수 (내부 시험 범위) | `ALL`로 기존 점수표 추천을 시험할 때 사용 |
 | AI 허브 감성 대화 말뭉치 | 글 감정 미세조정·평가 | 재배포 금지. 저장소에 올리지 않음 |
 | AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 저장소에는 학습한 출력층(`head.pt`, 768×4 가중치)과 평가 지표(`meta.json`)를 포함합니다. 원본 음성과 라벨은 AI 허브에서 제공하며 재배포할 수 없습니다. [AI 허브 데이터셋](https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=263) |
 | KOTE | 무난함(감정 없음) 문장 보충 | 3주차 사용 예정 |

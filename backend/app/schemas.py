@@ -85,6 +85,7 @@ class Song(BaseModel):
     brightness: float = Field(ge=0, le=1)
     energy: float = Field(ge=0, le=1)
     step: str
+    audio_url: str | None = None
 
 
 class RecommendationResponse(BaseModel):

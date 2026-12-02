@@ -2,7 +2,7 @@
 
 - **작성 기준:** 2026-11-17 (PR #10 DB v5 및 합의된 확신도 0.7 기준 반영)
 - **상태:** 2.1의 로그인 API는 서버 작업 브랜치 구현을 기준으로 한 화면 연동 초안입니다. 요청·응답 형식은 서버·화면 담당 협의 뒤 확정합니다. 배포 주소는 팀에서 확정합니다.
-- **주의:** 기존 `API_CONTRACT.md`의 `mock_*` 예시는 오래된 정보입니다. 현재 추천 서버는 별도 CSV에 저장된 DEAM·PMEmo **점수**를 이용합니다.
+- 기본 추천은 모델로 분류한 등록 음원을 사용합니다. DEAM·PMEmo 점수표는 별도 시험 환경에서 선택할 수 있습니다.
 
 
 ## 1. 전체 흐름과 화면 호출 순서
@@ -171,7 +171,7 @@
 {"record_id":123,"draft_version":1,"confirmed_emotion":"가라앉음"}
 ```
 
-취향 유형 검사를 했으면 선택 항목 `taste_side`를 더합니다.
+계정에 저장된 취향 대신 특정 방향을 쓰려면 선택 항목 `taste_side`를 더합니다.
 
 ```json
 {"record_id":123,"draft_version":1,"confirmed_emotion":"가라앉음","taste_side":"머무름"}
@@ -179,28 +179,28 @@
 
 **응답 예시 · 200**
 
-다음 예시는 기존 통합 테스트에서 확인한 형태입니다. 실제 선정 곡은 점수표·추천 정책에 따라 바뀔 수 있습니다.
+다음은 등록 음원 추천 응답 예시입니다.
 
 ```json
 {
   "draft_version": 2,
   "songs":[
-    {"song_id":"deam_1146","brightness":0.2,"energy":0.3,"step":"맞추기"},
-    {"song_id":"deam_1147","brightness":0.45,"energy":0.325,"step":"조금 밝게"},
-    {"song_id":"deam_1355","brightness":0.6625,"energy":0.35,"step":"더 밝게"}
+    {"song_id":"custom_001","brightness":0.2,"energy":0.3,"step":"맞추기","audio_url":"/api/audio/custom_001"},
+    {"song_id":"custom_002","brightness":0.22,"energy":0.25,"step":"곁에 머물기","audio_url":"/api/audio/custom_002"},
+    {"song_id":"custom_003","brightness":0.28,"energy":0.22,"step":"잔잔하게 마무리","audio_url":"/api/audio/custom_003"}
   ]
 }
 ```
 
 - `confirmed_emotion`: **사용자가 최종 확인한** `좋음` / `무난함` / `가라앉음` / `예민함`.
 - `taste_side` (선택): 취향 유형 검사로 정한 그 감정의 쪽. 가라앉음 `위로`/`머무름`, 예민함 `진정`/`발산`, 좋음 `유지`/`증폭`, 무난함 `잔잔`/`전환` (앞쪽이 기본 쪽).
-  - 없거나 `null`이면 기본 쪽으로 추천하고 `tb_record.taste_side`에 `NULL`을 저장합니다 (검사 안 함과 기본 쪽 선택을 구분).
+  - 생략하면 계정에 저장된 취향을 사용합니다. 검사 전이거나 요청 값이 `null`이면 기본 쪽으로 추천하고 `tb_record.taste_side`에 `NULL`을 저장합니다.
   - `confirmed_emotion`의 두 쪽이 아니면 **422** (예: 가라앉음 + 발산). 추천곡은 저장하지 않습니다.
   - 같은 날 다시 기록하면(`POST /api/records` 덮어쓰기) `taste_side`도 `NULL`로 비웁니다.
 - `songs`: **정확히 3개**.
 - `draft_version`: 이번 추천곡에 해당하는 초안 버전입니다. 초안 LP 조회와 새김에 같은 버전을 사용합니다.
 - 추천 응답이나 직후의 LP 조회가 끊기면 화면에서 **현재 초안의 추천 이어보기**를 선택할 수 있습니다. 이때 `GET /api/records/{record_id}/lp`로 현재 초안을 읽고, 완성된 추천 3곡과 해당 버전을 확인해 보여 줍니다.
-- 각 곡: `song_id` (문자열), `brightness` (0~1), `energy` (0~1), `step` (추천 단계 문자열).
+- 각 곡은 `song_id`, `brightness` (0~1), `energy` (0~1), `step`, `audio_url` (서버 상대 경로 또는 `null`)을 반환합니다.
 - 기록 날짜(한국 시간) 기준으로 같은 사용자의 이전 7일에 추천된 곡을 피합니다. 감정별 흐름을 지키는 새 곡 3개를 구성할 수 없을 때만 이전 추천곡을 필요한 최소 개수만큼 포함합니다.
 - 같은 `record_id`로 다시 호출하면 이전 3곡 추천·반응은 **새 결과로 교체**되고 `flow_ended_at`이 초기화됩니다. `mood_asked_at`, `mood_after`는 보존합니다. 같은 날 다른 감정을 시험할 때는 같은 ID로 다시 추천합니다.
 - 현재 점수 간 유클리드 거리로 후보를 선택하며, 목표 좌표는 **1차 구현값(검증된 최적값 아님)**입니다.
@@ -711,6 +711,15 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 - 점수는 JSON 정수만 받습니다. `"3"`, `true`, `3.5`, 범위 밖 값, 모르는 필드, 필수 필드 누락은 **422**이고 저장하지 않습니다.
 - `PUT`의 **200** 응답과 제출 뒤 `GET`의 응답은 요청 필드(생략한 선택 필드는 `null`)에 `"submitted_at": "2026-12-07T05:10:02Z"`를 더한 형식입니다. 제출 전 `GET`은 **200**과 JSON `null`입니다.
 
+### 등록 음원 추천과 재생
+
+- 기본 추천 범위 `CUSTOM`은 DB에 모델 분류가 저장돼 있고 현재 접속에서 재생할 수 있는 등록곡을 후보로 삼습니다. 추천에 필요한 3곡이 없으면 **503**을 반환합니다. 기존 점수표를 시험할 때는 `DEAM` 또는 `ALL`을 지정합니다.
+- 최근 추천을 피하고 감정별 흐름을 맞추는 범위에서 첫 곡은 확정 감정과 같은 모델 예측을 우선합니다. 이후 각 단계의 밝기·에너지 목표에는 사용자의 취향 방향을 반영합니다.
+- 추천, 감정 LP, 기록 목록, LP 상세의 각 곡에 `audio_url`을 반환합니다. 음원을 찾을 수 없거나 현재 접속에 재생이 허용되지 않으면 `null`입니다. 일기 저장본에는 곡 ID를 담고, 조회할 때 재생 경로를 계산합니다.
+- `backend`에서 `python -m app.import_audio <등록 CSV> --audio-dir <MP3 폴더>`로 음원을 먼저 등록한 뒤 `python -m app.import_song_scores <분류 CSV> --audio-dir <MP3 폴더>`를 실행합니다. 분류 CSV의 필드는 `song_id`, `source_folder`, `emotion`, `valence`, `arousal`, `model`, `audio_sha256`입니다. 등록한 MP3의 해시와 일치하는 결과만 가져옵니다.
+- 곡 ID는 같은 MP3에 유지합니다. 경로만 바뀐 파일은 다시 등록할 수 있고, 다른 MP3에는 새 곡 ID를 사용합니다. 재등록, 최종 추천곡 확인, 재생 요청 때 파일의 SHA-256을 다시 계산합니다. 해시가 다른 곡은 추천에서 제외하고 재생 요청에 **404**를 반환합니다. 음원 목록은 파일 속성이 같으면 해시 캐시를 재사용합니다. 기존 DB에서 분류 이력이 있는 곡은 그 해시를 사용하고, 해시가 없는 기존 곡은 첫 재등록 때 기존 MP3를 확인합니다.
+- 외부에서 추천부터 재생까지 평가하려면 일반 백엔드에 평가용 `MOODWAVE_DB_PATH`를 따로 설정하고, 재생이 승인된 음원 목록과 해당 점수표를 가져옵니다. 외부 요청에서 승인곡만으로 감정·취향별 세 곡을 고를 수 있는지와 세 `audio_url`이 재생되는지 확인합니다. 음원 전용 시연 서버는 목록과 재생을 제공합니다.
+
 ## 4. 대표 오류 처리
 
 | 상태 코드 | 뜻/대표 원인 | 조치 |
@@ -720,22 +729,21 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 | `409` | (3.9) 가입 아이디 중복 또는 `stale_draft` | 다른 아이디를 쓰거나 현재 초안 확인 |
 | `422` | 잘못된 JSON / 필드 누락 / 잘못된 감정 또는 확률 | 요청 JSON·타입·확률 합계 확인 |
 | `429` | (3.9) 같은 아이디로 5번 연속 로그인 실패 | `Retry-After` 초 뒤에 로그인 재시도 |
-| `503` | CSV 점수표 환경변수 미설정, 파일 오류, 후보 부족, 글 분석 불가 | CSV 상태 확인 또는 3.9.5의 분석 대체 흐름 사용 |
+| `503` | 추천 후보 부족, 점수표 오류, 글 분석 불가 | 등록 음원·점수표를 확인하거나 3.9.5의 분석 대체 흐름 사용 |
 | `500` | 기타 서버 내부 문제 | 서버 터미널 로그 확인 |
 
 ## 5. 로컬 서버 실행
 
 Windows PowerShell 기준입니다. **서버용 터미널과 작업용 터미널을 나눠** 씁니다(VS Code 터미널의 `+`). 모든 명령은 저장소 최상위 폴더(예: `C:\work\commit5-music-diary`)를 기준으로 합니다.
 
-### 5.1. 공통 준비: 점수표 위치
+### 5.1. 공통 준비 — 추천 후보
 
-- `song_scores.csv` 및 원본 음원은 **GitHub 저장소에 포함되어 있지 않습니다**. 점수표를 팀에 전달할 수 있는 라이선스/배포 조건을 확인하거나 각자 자료를 추출해야 합니다.
-- 점수표가 없으면 시험용 점수표 `backend\tests\fixtures\sample_song_scores.csv`(인공 점수 13곡)로 흐름만 확인할 수 있습니다.
-- `MOODWAVE_RECOMMEND_SCOPE=DEAM`: 기본 시연·추천 후보 범위. `ALL`: DEAM + PMEmo 내부 테스트 후보 범위.
+- 기본값 `MOODWAVE_RECOMMEND_SCOPE=CUSTOM`에서는 [등록 음원과 분류 결과를 불러온 DB](#등록-음원-추천과-재생)를 사용합니다. 음원 경로는 `MOODWAVE_AUDIO_DIR`로 지정하며, 생략하면 저장소의 `data/music`을 사용합니다.
+- 기존 데이터셋을 시험할 때는 `DEAM`(단독) 또는 `ALL`(DEAM과 PMEmo)과 `MOODWAVE_SCORES_CSV` 경로를 지정합니다. 인공 점수로는 `backend\tests\fixtures\sample_song_scores.csv`를 사용할 수 있습니다.
 
 ### 5.2. 방법 A — 서버만 실행 (감정 분석 없이)
 
-AI 패키지가 필요 없습니다. 이때 `POST /api/records/analyze`만 `503`이고, 나머지 API는 정상입니다.
+AI 패키지 없이 서버를 실행할 수 있습니다. 자동 글 분석을 사용할 수 없으므로, 감정을 직접 선택하고 준비된 후보로 추천을 테스트합니다.
 
 ```powershell
 cd backend
@@ -743,13 +751,11 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 
-$env:MOODWAVE_SCORES_CSV="C:\work\moodwave_data\processed\song_scores.csv"
-$env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
+$env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 
 python -m uvicorn app.main:app --reload
 ```
 
-- `MOODWAVE_SCORES_CSV`는 **해당 컴퓨터에서 실제 CSV가 있는 경로**로 변경해야 합니다.
 - 서버 시작 로그에 `감정 분석 꺼짐: ...` 경고가 한 줄 나오는 것은 정상입니다.
 
 ### 5.3. 방법 B — 감정 분석까지 실행
@@ -762,8 +768,7 @@ python -m uvicorn app.main:app --reload
 
 ```powershell
 cd backend
-$env:MOODWAVE_SCORES_CSV="C:\work\moodwave_data\processed\song_scores.csv"
-$env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
+$env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 $env:MOODWAVE_MODEL_DIR="C:\work\moodwave_data\models\klue-bert-base-sentiment"
 $env:MOODWAVE_HF_CACHE="C:\work\moodwave_data\hf_cache\hub"
 C:\work\moodwave_data\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
@@ -787,8 +792,7 @@ $env:MOODWAVE_HF_CACHE="D:\moodwave_data\hf_cache\hub"
 python ..\ai\emotion\download_model.py
 
 # 4) 추천 설정 후 서버 실행
-$env:MOODWAVE_SCORES_CSV="C:\work\moodwave_data\processed\song_scores.csv"
-$env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
+$env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 python -m uvicorn app.main:app --reload
 ```
 

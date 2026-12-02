@@ -7,9 +7,10 @@ from contextlib import closing
 from datetime import datetime, timezone
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from .audio import song_audio_urls
 from .auth import CurrentSession
 from .db import connect, utc_timestamp
 from .emotion_lp import LP_SIZE, read_emotion_lp
@@ -71,6 +72,7 @@ class EmotionLPSong(BaseModel):
     title: str | None
     artist: str | None
     source: Literal["base", "engraved"]
+    audio_url: str | None = None
 
 
 class EmotionLP(BaseModel):
@@ -101,6 +103,7 @@ def get_account(session: CurrentSession, response: Response):
 )
 def get_records(
     session: CurrentSession,
+    request: Request,
     response: Response,
     month: Annotated[str | None, Query(description="조회할 한국 날짜 기준 월 (YYYY-MM, 예시 2026-12)")] = None,
 ):
@@ -122,33 +125,46 @@ def get_records(
 
     with closing(connect()) as con:
         rows = con.execute(query + " ORDER BY r.record_date DESC", params).fetchall()
+        records = [
+            {"record_id": row["record_id"], "record_date": row["record_date"],
+             "saved_at": row["saved_at"], **json.loads(row["content"])}
+            for row in rows
+        ]
+        songs = [song for record in records for song in record["songs"]]
+        urls = song_audio_urls(con, request, (song["song_id"] for song in songs))
+    for song in songs:
+        song["audio_url"] = urls.get(song["song_id"])
     response.headers["Cache-Control"] = "no-store"
-    return {"records": [
-        {"record_id": row["record_id"], "record_date": row["record_date"],
-         "saved_at": row["saved_at"], **json.loads(row["content"])}
-        for row in rows
-    ]}
+    return {"records": records}
 
 
 @router.get("/lps", response_model=EmotionLP)
-def get_emotion_lp(emotion: Emotion, session: CurrentSession, response: Response):
+def get_emotion_lp(emotion: Emotion, session: CurrentSession, request: Request, response: Response):
     with closing(connect()) as con:
         con.execute("BEGIN")
         lp = read_emotion_lp(con, session.user_id, emotion)
+        urls = song_audio_urls(con, request, (song["song_id"] for song in lp["songs"]))
+    for song in lp["songs"]:
+        song["audio_url"] = urls.get(song["song_id"])
     response.headers["Cache-Control"] = "no-store"
     return lp
+
+
+def read_saved_taste(con, user_id: int) -> TasteResult | None:
+    row = con.execute(
+        "SELECT taste_answers, taste_taken_at FROM tb_user WHERE user_id = ?", (user_id,),
+    ).fetchone()
+    if row is None or row["taste_answers"] is None:
+        return None
+    return _taste_result(json.loads(row["taste_answers"]), row["taste_taken_at"])
 
 
 @router.get("/taste")
 def get_taste(session: CurrentSession, response: Response) -> TasteResult | None:
     with closing(connect()) as con:
-        row = con.execute(
-            "SELECT taste_answers, taste_taken_at FROM tb_user WHERE user_id = ?", (session.user_id,),
-        ).fetchone()
+        result = read_saved_taste(con, session.user_id)
     response.headers["Cache-Control"] = "no-store"
-    if row is None or row["taste_answers"] is None:
-        return None
-    return _taste_result(json.loads(row["taste_answers"]), row["taste_taken_at"])
+    return result
 
 
 @router.put("/taste")
