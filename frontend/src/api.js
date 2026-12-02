@@ -1,8 +1,9 @@
 import {MOODS, recommend} from "./domain.js";
 import {parseTaste} from "./taste.js";
 
-// 음원 전용 화면에서는 ngrok 로그인과 음원 API가 같은 주소를 사용합니다.
-const base = import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
+const evaluation = import.meta.env?.VITE_NGROK_EVALUATION === "1";
+// 공유 화면과 API는 같은 주소를 사용합니다.
+const base = evaluation || import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
   ? ""
   : (import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const apiUrl = path => `${base}${path}`;
@@ -11,15 +12,17 @@ export const apiUrl = path => `${base}${path}`;
 let token = null, onExpired = null;
 export function setSession(next, expired = null) { token = next; onExpired = expired; }
 const PUBLIC_PATHS = ["/auth/login", "/auth/signup"];
+// 평가 링크의 Authorization은 ngrok Basic Auth에 사용합니다.
+const sessionHeaders = value => evaluation ? {"X-MoodWave-Session": value} : {Authorization: `Bearer ${value}`};
 // 로그아웃: 서버 응답을 기다리지 않음. 바로 새로고침해도 요청이 끝까지 가도록 keepalive
 export function logout() {
-  if (token) fetch(apiUrl("/api/auth/logout"), {method: "POST", headers: {Authorization: `Bearer ${token}`}, keepalive: true}).catch(() => {});
+  if (token) fetch(apiUrl("/api/auth/logout"), {method: "POST", headers: sessionHeaders(token), keepalive: true}).catch(() => {});
   setSession(null);
 }
 
 export async function request(path, method = "GET", body) {
   const sent = PUBLIC_PATHS.includes(path) ? null : token;
-  const auth = sent ? {Authorization: `Bearer ${sent}`} : {};
+  const auth = sent ? sessionHeaders(sent) : {};
   const response = await fetch(apiUrl(`/api${path}`), {
     method,
     signal: AbortSignal.timeout(30000),

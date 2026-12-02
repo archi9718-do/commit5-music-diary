@@ -85,6 +85,31 @@ ngrok http http://127.0.0.1:8001 --traffic-policy-file data/ngrok-audio-auth.jso
 
 음원 전용 서버는 승인 값이 1인 곡만 제공합니다. 목록이 비어 있으면 CSV 등록 여부와 DB·음원 경로 설정을 확인합니다. 인증 파일, 음원, SQLite DB는 로컬에 보관합니다.
 
+### ngrok에서 전체 평가 앱 실행
+
+기록·감정 분석·추천까지 공유하려면 전체 평가 모드로 빌드합니다. 평가용 SQLite DB를 따로 만들고 승인 음원과 분류 점수를 가져옵니다. 감정 모델은 [프로젝트 설치 안내](../README.md)에 따라 준비합니다.
+
+```powershell
+cd frontend
+Remove-Item Env:VITE_AUDIO_DEMO_ONLY -ErrorAction SilentlyContinue
+$env:VITE_NGROK_EVALUATION = "1"
+npm.cmd run build -- --outDir ../data/evaluation-demo-dist
+$buildExit = $LASTEXITCODE
+Remove-Item Env:VITE_NGROK_EVALUATION
+if ($buildExit -ne 0) { throw "전체 평가 화면 빌드 실패" }
+cd ../backend
+$env:MOODWAVE_DB_PATH = "D:\moodwave_data\evaluation.db"
+$env:MOODWAVE_AUDIO_DIR = "D:\moodwave_data\music"
+$env:MOODWAVE_MODEL_DIR = "D:\moodwave_data\models\klue-bert-base-sentiment"
+$env:MOODWAVE_HF_CACHE = "D:\moodwave_data\hf_cache\hub"
+$env:MOODWAVE_RECOMMEND_SCOPE = "CUSTOM"
+.\.venv\Scripts\python.exe -m uvicorn app.evaluation_demo:create_app --factory --host 127.0.0.1 --port 8001
+```
+
+ngrok은 앞의 Basic Auth 설정으로 같은 포트에 연결합니다. 같은 포트에서 실행 중인 음원 전용 서버가 있으면 먼저 종료합니다. 평가 빌드는 화면과 API를 같은 주소로 요청합니다. ngrok은 `Authorization`으로 접속을 확인하고, MoodWave는 평가 모드의 `X-MoodWave-Session`으로 앱 로그인을 확인합니다. 평가용 백엔드는 루프백에 바인딩하고, 외부 접속은 ngrok 인증을 거칩니다.
+
+공유 주소에서 시연 비밀번호로 접속한 뒤 각자 MoodWave 평가 계정으로 로그인합니다. 글이나 녹음을 기록하고 감정을 확정한 뒤, 추천된 등록곡 3개를 재생합니다. 평가 서버는 승인 음원만 제공합니다.
+
 ## 팀 사용자 테스트
 
 반 친구에게 자율 참여를 요청하고 가상 일기로 같은 흐름을 체험하도록 안내합니다. 실제 개인정보나 민감한 기록은 받지 않습니다. 참여 코드를 써서 아래 항목을 따로 적습니다.
