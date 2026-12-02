@@ -41,7 +41,7 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
         assert account.status_code == 201, account.text
         token = account.json()["token"]
         headers = {"Authorization": "Basic test", "X-MoodWave-Session": token}
-        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01"}
+        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01", "taste_offered": False}
         assert client.get("/api/me", headers={"Authorization": "Basic test"}).status_code == 401
         assert client.post("/api/auth/logout", headers=headers).status_code == 204
         assert client.get("/api/me", headers=headers).status_code == 401
