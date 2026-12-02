@@ -14,6 +14,7 @@ else:
 
 HF_CACHE = r"C:\work\moodwave_data\hf_cache"
 ENCODERS = {"wav2vec2": "facebook/wav2vec2-base", "hubert": "facebook/hubert-base-ls960"}
+ENCODER_REVISIONS = {"hubert": "dba3bb02fda4248b6e082697eee756de8fe8aa8a"}
 SR = 16000
 MAX_SAMPLES = 10 * SR  # ai/stt/service.py MAX_SEC = 10과 같게
 SAVE_EVERY = 500
@@ -27,8 +28,9 @@ def load_encoder(name: str):
     repo = ENCODERS[name]
     # 서버에서는 글·받아쓰기 모델이 transformers를 먼저 불러와 HF_HOME이 안 먹으므로 경로를 직접 넘김
     cache = os.environ.get("MOODWAVE_HF_CACHE", os.path.join(HF_CACHE, "hub"))  # ai/stt/service.py와 같은 변수
-    extractor = AutoFeatureExtractor.from_pretrained(repo, cache_dir=cache, local_files_only=True)
-    model = AutoModel.from_pretrained(repo, cache_dir=cache, local_files_only=True)
+    options = {"cache_dir": cache, "revision": ENCODER_REVISIONS.get(name), "local_files_only": True}
+    extractor = AutoFeatureExtractor.from_pretrained(repo, **options)
+    model = AutoModel.from_pretrained(repo, **options)
     model.eval()
     return extractor, model
 

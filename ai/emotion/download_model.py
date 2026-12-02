@@ -4,6 +4,7 @@
 # - 목소리 감정 인코더(HuBERT)는 MOODWAVE_HF_CACHE 캐시에 받아 둠 (서버는 캐시에서만 읽음, local_files_only)
 # 저장소 최상위에서: python ai/emotion/download_model.py
 import os
+import sys
 from pathlib import Path
 
 SAVE_DIR = os.environ.get("MOODWAVE_MODEL_DIR", r"C:\work\moodwave_data\models\klue-bert-base-sentiment")
@@ -14,21 +15,30 @@ import torch
 from huggingface_hub import snapshot_download
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+# 파일 경로로 실행해도 저장소의 인코더 설정을 가져옵니다.
+REPO_ROOT = str(Path(__file__).resolve().parents[2])
+if not __package__ and REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+from ai.voice_emotion.features import ENCODERS, ENCODER_REVISIONS
+
 MODEL_NAME = "hun3359/klue-bert-base-sentiment"                     # 허깅페이스 모델 이름
 REVISION = "0b739e34cc946346b75f514dd1d0e9d5c5981fa9"               # 11/19에 받아 서비스에 쓰는 버전
-VOICE_ENCODER, VOICE_REVISION = "facebook/hubert-base-ls960", "dba3bb02fda4248b6e082697eee756de8fe8aa8a"
 
-# 1) 내려받기: 처음 실행할 때만 인터넷에서 받고, 이후에는 저장된 것을 씀
+# 1) 글 모델은 내려받은 뒤 바로 저장해 목소리 인코더 다운로드가 실패해도 쓸 수 있게 합니다.
 tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME, revision=REVISION, cache_dir=HUB_CACHE)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, revision=REVISION, cache_dir=HUB_CACHE)
-snapshot_download(VOICE_ENCODER, revision=VOICE_REVISION, cache_dir=HUB_CACHE,
-                  allow_patterns=["*.json", "pytorch_model.bin"])  # 텐서플로 가중치(약 378MB)는 받지 않음
-print(f"목소리 감정 인코더 받음: {VOICE_ENCODER} → {HUB_CACHE}")
-
-# 2) 정해 둔 폴더에 그대로 저장 (나중에 인터넷 없이도 이 폴더에서 불러올 수 있음)
 tokenizer.save_pretrained(SAVE_DIR)
 model.save_pretrained(SAVE_DIR)
 print(f"저장 완료: {SAVE_DIR}")
+
+# 2) 서비스가 읽는 버전으로 목소리 인코더를 캐시에 받습니다.
+snapshot_download(
+    ENCODERS["hubert"],
+    revision=ENCODER_REVISIONS["hubert"],
+    cache_dir=HUB_CACHE,
+    allow_patterns=["*.json", "pytorch_model.bin"],
+)
+print(f"목소리 감정 인코더 받음: {ENCODERS['hubert']} → {HUB_CACHE}")
 
 # 3) 감정 종류 확인: 이 모델이 고를 수 있는 감정 목록
 labels = model.config.id2label

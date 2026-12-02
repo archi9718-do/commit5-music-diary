@@ -134,7 +134,7 @@ $env:MOODWAVE_RECOMMEND_SCOPE="DEAM"
 python -m uvicorn app.main:app --reload
 ```
 
-**방법 B — 감정 분석까지** (파이썬 3.11 이상)
+**방법 B — 감정 분석까지** (파이썬 3.12 이상)
 
 ```powershell
 # 방법 A의 가상환경에서, backend 폴더 기준
@@ -147,13 +147,13 @@ python ..\ai\emotion\download_model.py   # 처음 한 번: 글 감정 모델 + �
 python -m uvicorn app.main:app --reload
 ```
 
-- `download_model.py`는 두 환경 변수가 가리키는 곳에 받습니다. 변수가 없으면 상현 PC 경로(`C:\work\moodwave_data\...`)를 씁니다. 서버도 같은 변수를 읽으므로, 다르게 지정하면 모델을 못 찾아 글 분석이 503 `analysis_unavailable`이 됩니다.
-- 글 감정 모델은 공개 모델 `hun3359/klue-bert-base-sentiment`(버전 `0b739e3`) 그대로입니다. 폴더에 `config.json`, `model.safetensors`(약 443MB), `tokenizer.json`, `tokenizer_config.json`이 생기면 정상입니다.
-- 목소리 감정 출력층(`head.pt`, `meta.json`)은 저장소 `ai/voice_emotion/model/`에 있어 따로 받지 않습니다. 받아쓰기 Whisper `base`는 서버를 처음 켤 때 `MOODWAVE_HF_CACHE`로 자동으로 받습니다.
-- 추천 점수표 CSV는 저장소에 없습니다 (`MOODWAVE_SCORES_CSV`).
+- 글 감정 모델은 공개 모델 `hun3359/klue-bert-base-sentiment`(버전 `0b739e3`) 그대로입니다. `MOODWAVE_MODEL_DIR`에 `config.json`, `model.safetensors`(약 443MB), `tokenizer.json`, `tokenizer_config.json`을 먼저 저장합니다. HuBERT 다운로드가 실패해도 글 모델은 이 경로에서 불러올 수 있습니다.
+- `MOODWAVE_MODEL_DIR`은 글 모델 경로이고 `MOODWAVE_HF_CACHE`는 HuBERT와 Whisper 캐시 경로입니다. 새 터미널에서 서버를 켤 때 다운로드에 쓴 경로를 다시 지정합니다. macOS와 Linux에서는 해당 PC의 경로를 `export`로 지정합니다.
+- 목소리 감정 출력층(`head.pt`, `meta.json`)은 저장소 `ai/voice_emotion/model/`에 있습니다. 서버는 받아쓰기용 Whisper를 시작할 때 캐시에 받습니다. 기본값은 CPU에서 `base`, CUDA를 사용할 수 있으면 `large-v3-turbo`입니다. 항상 `base`를 쓰려면 실행 전에 `$env:MOODWAVE_STT_MODEL="base"`를 지정합니다.
+- 방법 A의 `MOODWAVE_SCORES_CSV`는 DEAM/PMEmo 추천용입니다. 등록 음원으로 시험하려면 등록 음원 추천을 지원하는 브랜치에서 음원 목록과 점수표를 SQLite에 가져오고, `MOODWAVE_RECOMMEND_SCOPE=CUSTOM`과 재생 경로를 설정합니다.
 
 - Swagger 문서: <http://127.0.0.1:8000/docs>
-- 서버 시작 로그에 `감정 분석 꺼짐: ...`이 나오면 감정 분석만 꺼진 상태입니다(나머지 API는 정상).
+- 서버 시작 로그에서 `감정 분석 꺼짐`, `받아쓰기 꺼짐`, `목소리 감정 꺼짐`을 각각 확인합니다. 목소리 감정이 꺼져 있고 받아쓰기와 글 감정 분석이 준비된 경우, 녹음의 받아쓰기 결과를 글 감정 모델로 분석합니다.
 
 **시험**
 
