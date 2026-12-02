@@ -36,7 +36,7 @@ def test_account_and_session_store_hashes_only(client):
     assert response.status_code == 201
     token = response.json()["token"]
     assert response.headers["cache-control"] == "no-store"
-    assert client.get("/api/me", headers=bearer(token)).json() == {"login_id": "eval01"}
+    assert client.get("/api/me", headers=bearer(token)).json() == {"login_id": "eval01", "taste_offered": False}
     assert client.post("/api/auth/signup", json=credentials()).status_code == 409
     other_token = sign_in(client, "eval02")["Authorization"].split()[1]
     with closing(db.connect()) as con:
@@ -503,7 +503,7 @@ def test_legacy_db_keeps_rows_and_adds_login_columns(monkeypatch, tmp_path):
     path = tmp_path / "legacy.db"
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(path))
     legacy_schema = db.SCHEMA_PATH.read_text(encoding="utf-8").splitlines()
-    new_items = ("taste_answers ", "taste_taken_at ", "saved_at ", "draft_version ")
+    new_items = ("taste_answers ", "taste_taken_at ", "taste_offered_at ", "saved_at ", "draft_version ")
     previous_schema = "\n".join(
         line for line in legacy_schema if not line.lstrip().startswith(new_items)
     ).replace("CHECK (record_consent_agreed IN (0, 1)),", "CHECK (record_consent_agreed IN (0, 1))")
@@ -516,8 +516,8 @@ def test_legacy_db_keeps_rows_and_adds_login_columns(monkeypatch, tmp_path):
     db.init_db()
     db.init_db()
     with closing(db.connect()) as con:
-        assert tuple(con.execute("SELECT email, taste_answers, taste_taken_at FROM tb_user").fetchone()) == (
-            "demo@moodwave.local", None, None,
+        assert tuple(con.execute("SELECT email, taste_answers, taste_taken_at, taste_offered_at FROM tb_user").fetchone()) == (
+            "demo@moodwave.local", None, None, None,
         )
         assert tuple(con.execute(
             "SELECT record_id, user_id, record_text, saved_at, draft_version FROM tb_record"

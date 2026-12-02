@@ -92,8 +92,22 @@ def _taste_result(answers: list[TasteAnswer], taken_at: str) -> TasteResult:
 
 @router.get("")
 def get_account(session: CurrentSession, response: Response):
+    with closing(connect()) as con:
+        row = con.execute("SELECT taste_offered_at FROM tb_user WHERE user_id = ?", (session.user_id,)).fetchone()
     response.headers["Cache-Control"] = "no-store"
-    return {"login_id": session.login_id}
+    return {"login_id": session.login_id, "taste_offered": row is not None and row["taste_offered_at"] is not None}
+
+
+@router.post("/taste-offer")
+def claim_taste_offer(session: CurrentSession, response: Response) -> dict[str, bool]:
+    """취향 검사 권유를 이 계정에서 처음 요청한 쪽만 claimed=true (두 탭이 동시에 물어도 한 번만 권함, #55 건호 리뷰)."""
+    with closing(connect()) as con, con:
+        claimed = con.execute(
+            "UPDATE tb_user SET taste_offered_at = ? WHERE user_id = ? AND taste_offered_at IS NULL",
+            (utc_timestamp(datetime.now(timezone.utc)), session.user_id),
+        ).rowcount == 1
+    response.headers["Cache-Control"] = "no-store"
+    return {"claimed": claimed}
 
 
 @router.get(

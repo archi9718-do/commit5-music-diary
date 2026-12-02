@@ -111,6 +111,8 @@ def add_login_columns(con: sqlite3.Connection) -> None:
         )
     if "taste_taken_at" not in user_columns:
         con.execute("ALTER TABLE tb_user ADD COLUMN taste_taken_at TEXT")
+    if "taste_offered_at" not in user_columns:
+        con.execute("ALTER TABLE tb_user ADD COLUMN taste_offered_at TEXT")
     record_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_record)")}
     if "saved_at" not in record_columns:
         con.execute("ALTER TABLE tb_record ADD COLUMN saved_at TEXT")
