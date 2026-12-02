@@ -368,8 +368,10 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser,
             require_owner(con, payload.record_id, user_id)
             require_draft_version(con, payload.record_id, payload.draft_version)
             candidates = load_recommendation_candidates()
-            urls = song_audio_urls(con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"))
-            candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in urls]
+            available_audio = song_audio_urls(
+                con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"), verify_digest=False,
+            )
+            candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in available_audio]
             if len(candidates) < 3:
                 raise ScoreDataError("이 접속 환경에서 추천할 수 있는 음원이 3개 미만입니다.")
             con.execute("BEGIN IMMEDIATE")
@@ -390,10 +392,17 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser,
                    WHERE target.record_id = ?""",
                 (payload.record_id,),
             )
-            songs = recommend_three(
-                payload.confirmed_emotion, {row["song_id"] for row in recent_songs},
-                side=side, candidates=candidates,
-            )
+            recent_ids = {row["song_id"] for row in recent_songs}
+            urls: dict[str, str] = {}
+            while True:
+                songs = recommend_three(payload.confirmed_emotion, recent_ids, side=side, candidates=candidates)
+                selected_audio_ids = {song.song_id for song in songs if song.song_id in available_audio}
+                # 추천곡만 새로 해시하고, 파일이 바뀌었으면 제외하고 다시 고릅니다.
+                urls.update(song_audio_urls(con, request, selected_audio_ids - urls.keys()))
+                changed = selected_audio_ids - urls.keys()
+                if not changed:
+                    break
+                candidates = [song for song in candidates if song.song_id not in changed]
             # 새 추천 = 새 3곡 흐름 시작이므로 흐름 종료 일시도 비웁니다.
             updated = con.execute(
                 """UPDATE tb_record

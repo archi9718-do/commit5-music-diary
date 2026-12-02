@@ -33,7 +33,9 @@ def _audio_root() -> Path:
     return Path(os.environ.get("MOODWAVE_AUDIO_DIR", str(DEFAULT_AUDIO_DIR))).resolve()
 
 
-def song_audio_urls(con: sqlite3.Connection, request: Request, song_ids: Iterable[str]) -> dict[str, str]:
+def song_audio_urls(
+    con: sqlite3.Connection, request: Request, song_ids: Iterable[str], *, verify_digest: bool = True,
+) -> dict[str, str]:
     ids = set(song_ids)
     if not ids:
         return {}
@@ -47,7 +49,10 @@ def song_audio_urls(con: sqlite3.Connection, request: Request, song_ids: Iterabl
     root = _audio_root()
     return {
         row["song_id"]: f'/api/audio/{row["audio_id"]}'
-        for row in rows if resolve_audio_path(root, row["relative_path"], row["audio_sha256"]) is not None
+        for row in rows
+        if resolve_audio_path(
+            root, row["relative_path"], row["audio_sha256"] if verify_digest else None,
+        ) is not None
     }
 
 
@@ -63,7 +68,8 @@ def list_audio(request: Request):
     return {"tracks": [
         {"audio_id": row["audio_id"], "title": row["title"], "artist": row["artist"],
          "audio_url": f'/api/audio/{row["audio_id"]}'}
-        for row in rows if resolve_audio_path(root, row["relative_path"], row["audio_sha256"]) is not None
+        for row in rows
+        if resolve_audio_path(root, row["relative_path"], row["audio_sha256"], use_catalog_cache=True) is not None
     ]}
 
 

@@ -4,6 +4,7 @@ import csv
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from hashlib import sha256
+from os import utime
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,56 @@ def test_changed_mp3_is_unavailable_after_catalog_migration(monkeypatch, tmp_pat
     next_recommendation = client.post("/api/recommendations", headers=headers, json=req)
     assert next_recommendation.status_code == 200
     assert "custom_001" not in {song["song_id"] for song in next_recommendation.json()["songs"]}
+
+
+def test_same_metadata_replacement_is_rejected_outside_the_catalog(monkeypatch, tmp_path):
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "catalog.db"))
+    monkeypatch.setenv("MOODWAVE_AUDIO_DIR", str(tmp_path))
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "CUSTOM")
+    predictions = write_classified_audio(tmp_path)
+    assert import_song_scores(predictions, tmp_path) == 5
+
+    client = TestClient(main.app, base_url="http://localhost", client=("127.0.0.1", 10000))
+    headers = sign_in(client, "samehash")
+    record = client.post("/api/records", headers=headers, json={"text": "오늘 기록"}).json()
+    request = {
+        "record_id": record["record_id"], "draft_version": record["draft_version"], "confirmed_emotion": "좋음",
+    }
+    recommendation = client.post("/api/recommendations", headers=headers, json=request)
+    assert recommendation.status_code == 200, recommendation.text
+    first_song = recommendation.json()["songs"][0]
+    assert first_song["song_id"] == "custom_001"
+    url = first_song["audio_url"]
+    assert client.get(url, headers={"Range": "bytes=0-3"}).content == b"test"
+    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+
+    track_path = tmp_path / "custom_001.mp3"
+    original_stat = track_path.stat()
+    track_path.write_bytes(b"x" * original_stat.st_size)
+    utime(track_path, ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns))
+    real_stat = Path.stat
+
+    def stat_with_unchanged_file_identity(path, *args, **kwargs):
+        # Windows와 같은 파일 속성 재사용을 다른 OS에서도 재현합니다.
+        return original_stat if path == track_path else real_stat(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "stat", stat_with_unchanged_file_identity)
+    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+    assert client.get(url, headers={"Range": "bytes=0-3"}).status_code == 404
+    assert client.head(url).status_code == 404
+    with pytest.raises(ValueError, match="같은 MP3만 등록"):
+        import_audio(tmp_path / "audio.csv", tmp_path)
+    with pytest.raises(ValueError, match="현재 파일이 다릅니다"):
+        import_song_scores(predictions, tmp_path)
+
+    request["draft_version"] = recommendation.json()["draft_version"]
+    updated = client.post("/api/recommendations", headers=headers, json=request)
+    assert updated.status_code == 200, updated.text
+    songs = updated.json()["songs"]
+    assert len({song["song_id"] for song in songs}) == 3
+    assert all(song["song_id"] != "custom_001" for song in songs)
+    for song in songs:
+        assert client.get(song["audio_url"], headers={"Range": "bytes=0-3"}).status_code == 206
 
 
 def test_excluded_folder_and_mismatched_file_cannot_be_imported(monkeypatch, tmp_path):
