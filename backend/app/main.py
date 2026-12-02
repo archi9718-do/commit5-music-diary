@@ -167,12 +167,21 @@ def health():
     return {"status": "ok", "service": "moodwave-backend"}
 
 
+def _reject_risk(text: str | None) -> None:
+    """위험 표현 글은 저장하지 않습니다. 화면이 109 안내로 보내는 것과 실제 저장 동작을 맞춥니다."""
+    if reasons.is_risk(text):  # reasons.py가 저장소 경로를 잡고 불러 둔 규칙 (화면 SIGNALS와 같은 목록)
+        raise HTTPException(status_code=422, detail={
+            "code": "risk_text", "message": "지금 도움을 받을 수 있는 곳을 먼저 안내할게요.",
+        })
+
+
 @app.post("/api/records", status_code=201, tags=["기록"])
 def create_record(payload: RecordStart, user_id: CurrentUser):
     """먼저 기록 ID를 발급합니다. 이후 상현의 분석 JSON에 이 ID를 포함합니다.
 
     같은 날 다시 부르면 오늘의 초안을 덮어쓰고 같은 ID를 반환합니다.
     """
+    _reject_risk(payload.text)
     with closing(connect()) as con, con:
         if payload.expected_draft is not None:
             con.execute("BEGIN IMMEDIATE")
@@ -231,6 +240,7 @@ def _analyze_and_save(
     text: str, user_id: int, expected: DraftBaseline, audio: bytes | None = None,
 ) -> DraftEmotionResult:
     """글 감정을 검증하고, 녹음이면 검증된 결합 결과를 우선해 저장합니다."""
+    _reject_risk(text)  # 글·받아쓴 글 모두 모델 실행·저장 전에
     _check_emotion_ready()
 
     # 1) 감정 분석 먼저 (아직 DB에 아무것도 쓰지 않음)
@@ -340,6 +350,7 @@ def _voice_to_result(audio: bytes, user_id: int, expected: DraftBaseline) -> Dra
 @app.post("/api/emotions", tags=["감정 인식 연동"])
 def save_emotion_result(payload: DraftEmotionResult, user_id: CurrentUser):
     """상현의 JSON을 받아 저장하되, 예측 감정을 확정 감정으로 취급하지 않습니다."""
+    _reject_risk(payload.text)
     con = connect()
     try:
         with con:

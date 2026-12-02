@@ -144,7 +144,11 @@ def test_not_ready_gives_template_without_calling_agent(client, agent, monkeypat
 
 
 def test_risk_text_skips_agent(client, agent):
-    body = client.post(f"/api/records/{recommend(client, text='더는 살고 싶지 않아')}/reasons").json()
+    # 위험 표현 글은 이제 API로 저장되지 않음(test_risk_save.py). 그 전에 저장된 기록을 흉내 내 DB 글만 바꿈
+    record_id = recommend(client)
+    with closing(db.connect()) as con, con:
+        con.execute("UPDATE tb_record SET record_text = ? WHERE record_id = ?", ("더는 살고 싶지 않아", record_id))
+    body = client.post(f"/api/records/{record_id}/reasons").json()
     assert body["risk"] is True and body["source"] == "template" and agent.facts == []
     assert len(body["reasons"]) == 3
 
