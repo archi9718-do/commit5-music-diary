@@ -133,20 +133,26 @@ $env:MOODWAVE_RECOMMEND_SCOPE="CUSTOM"
 python -m uvicorn app.main:app --reload
 ```
 
-**방법 B — 감정 분석까지** (파이썬 3.11 이상)
+**방법 B — 감정 분석까지** (파이썬 3.12 이상)
 
 ```powershell
 # 방법 A의 가상환경에서, backend 폴더 기준
 python -m pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cu132   # GPU가 있을 때만 (CUDA 버전에 맞게)
 python -m pip install -r ..\ai\requirements.txt
-python ..\ai\emotion\download_model.py
-$env:MOODWAVE_MODEL_DIR="감정 모델 폴더 경로"
+# 모델을 둘 폴더 (저장소·원드라이브 밖). 서버를 켤 때마다 같은 값으로 지정합니다
+$env:MOODWAVE_MODEL_DIR="D:\moodwave_data\models\klue-bert-base-sentiment"   # 글 감정 모델
+$env:MOODWAVE_HF_CACHE="D:\moodwave_data\hf_cache\hub"                       # Whisper·HuBERT 캐시
+python ..\ai\emotion\download_model.py   # 처음 한 번: 글 감정 모델 + 목소리 인코더(HuBERT), 버전 고정
 python -m uvicorn app.main:app --reload
 ```
 
+- 글 감정 모델은 공개 모델 `hun3359/klue-bert-base-sentiment`(버전 `0b739e3`) 그대로입니다. `MOODWAVE_MODEL_DIR`에 `config.json`, `model.safetensors`(약 443MB), `tokenizer.json`, `tokenizer_config.json`을 먼저 저장합니다. HuBERT 다운로드가 실패해도 글 모델은 이 경로에서 불러올 수 있습니다.
+- `MOODWAVE_MODEL_DIR`은 글 모델 경로이고 `MOODWAVE_HF_CACHE`는 HuBERT와 Whisper 캐시 경로입니다. 새 터미널에서 서버를 켤 때 다운로드에 쓴 경로를 다시 지정합니다. macOS와 Linux에서는 해당 PC의 경로를 `export`로 지정합니다.
+- 목소리 감정 출력층(`head.pt`, `meta.json`)은 저장소 `ai/voice_emotion/model/`에 있습니다. 서버는 받아쓰기용 Whisper를 시작할 때 캐시에 받습니다. 기본값은 CPU에서 `base`, CUDA를 사용할 수 있으면 `large-v3-turbo`입니다. 항상 `base`를 쓰려면 실행 전에 `$env:MOODWAVE_STT_MODEL="base"`를 지정합니다.
+- 기본 추천은 DB에 분류 결과를 등록한 음원을 사용합니다. 등록과 재생 경로는 [API 명세](API_CONTRACT.md#등록-음원-추천과-재생)를 따릅니다. 기존 DEAM/PMEmo 추천을 시험할 때는 `MOODWAVE_SCORES_CSV`를 지정합니다.
+
 - Swagger 문서: <http://127.0.0.1:8000/docs>
-- 기본 추천은 DB에 분류 결과를 등록한 음원을 사용합니다. 등록과 재생 경로는 [API 명세](API_CONTRACT.md#등록-음원-추천과-재생)를 따릅니다.
-- 서버 시작 로그에 `감정 분석 꺼짐: ...`이 나오면 감정 분석만 꺼진 상태입니다(나머지 API는 정상).
+- 서버 시작 로그에서 `감정 분석 꺼짐`, `받아쓰기 꺼짐`, `목소리 감정 꺼짐`을 각각 확인합니다. 목소리 감정이 꺼져 있고 받아쓰기와 글 감정 분석이 준비된 경우, 녹음의 받아쓰기 결과를 글 감정 모델로 분석합니다.
 
 **시험**
 
@@ -239,14 +245,14 @@ python -m ruff check --select BLE,PLR0402,I .
 
 ## 7. 데이터와 저작권
 
-**이 저장소에는 원본 데이터, 음원, 모델 파일이 들어 있지 않습니다.** 각자 컴퓨터의 저장소 밖 폴더(예: `C:\work\moodwave_data`)에 두고, `.gitignore`로 막아 둡니다.
+**이 저장소에는 원본 데이터와 음원이 들어 있지 않습니다.** 각자 컴퓨터의 저장소 밖 폴더(예: `C:\work\moodwave_data`)에 두고, `.gitignore`로 막아 둡니다. 모델 파일도 공개 모델은 받는 스크립트로 대신하고, 저장소에는 목소리 감정 출력층 하나(`ai/voice_emotion/model/head.pt`, 14KB)만 둡니다.
 
 | 데이터 | 용도 | 비고 |
 |---|---|---|
 | DEAM | 곡 밝기·에너지 점수, 시연 곡 | 45초 발췌 1,744곡 + 전곡 58곡 = 1,802곡. 저자 공개 조건은 비상업 크리에이티브 커먼즈(BY-NC). 공개 시연 재생 조건은 팀 확인 중 |
 | PMEmo | 곡 점수 (내부 시험 범위) | `ALL`로 기존 점수표 추천을 시험할 때 사용 |
 | AI 허브 감성 대화 말뭉치 | 글 감정 미세조정·평가 | 재배포 금지. 저장소에 올리지 않음 |
-| AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 재배포 금지. 저장소에 올리지 않음 |
+| AI 허브 감정 분류를 위한 대화 음성 데이터셋 | 목소리 감정 모델 | 저장소에는 학습한 출력층(`head.pt`, 768×4 가중치)과 평가 지표(`meta.json`)를 포함합니다. 원본 음성과 라벨은 AI 허브에서 제공하며 재배포할 수 없습니다. [AI 허브 데이터셋](https://aihub.or.kr/aihubdata/data/view.do?dataSetSn=263) |
 | KOTE | 무난함(감정 없음) 문장 보충 | 3주차 사용 예정 |
 
 - 녹음 원본은 감정 인식 직후 삭제하고, 받아쓴 글만 저장하는 것이 원칙입니다(녹음 기능 구현 시 적용).
