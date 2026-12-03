@@ -1,5 +1,30 @@
 -- 과거 방 조회는 placement.item_version과 room.scene_version을 사용합니다.
 -- item의 현재 표시값이나 최신 방 규격을 조인하면 과거 모습이 바뀔 수 있습니다.
+-- 파일을 읽을 수 없는 시작 시점에는 기존 경로의 해시를 추정하지 않습니다.
+-- 등록 도구가 실제 파일을 검증한 시점에 기준 해시를 추가합니다.
+CREATE TABLE IF NOT EXISTS tb_minihome_asset (
+  image_path TEXT PRIMARY KEY NOT NULL,
+  sha256     TEXT NOT NULL CHECK (
+    length(sha256) = 64 AND sha256 NOT GLOB '*[^0-9a-f]*'
+  )
+);
+CREATE TRIGGER IF NOT EXISTS trg_minihome_asset_no_replace
+BEFORE INSERT ON tb_minihome_asset
+WHEN EXISTS (SELECT 1 FROM tb_minihome_asset WHERE image_path = NEW.image_path)
+BEGIN
+  SELECT RAISE(ABORT, 'minihome_asset_immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_minihome_asset_no_update
+BEFORE UPDATE ON tb_minihome_asset
+BEGIN
+  SELECT RAISE(ABORT, 'minihome_asset_immutable');
+END;
+CREATE TRIGGER IF NOT EXISTS trg_minihome_asset_no_delete
+BEFORE DELETE ON tb_minihome_asset
+BEGIN
+  SELECT RAISE(ABORT, 'minihome_asset_immutable');
+END;
+
 CREATE TABLE IF NOT EXISTS tb_minihome_item_version (
   item_id    INTEGER NOT NULL REFERENCES tb_minihome_item (item_id),
   version    INTEGER NOT NULL CHECK (typeof(version) = 'integer' AND version >= 1),
