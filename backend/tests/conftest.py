@@ -52,6 +52,13 @@ def no_agent_warm_up(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def nearest_song_recommendation(monkeypatch):
+    """추천 API는 가까운 곡 중 무작위로 고르지만, 시험은 곡 ID를 비교하므로 가장 가까운 곡을 고르게 합니다.
+    무작위 선택 자체는 test_recommender.py가 시드를 고정해 시험합니다."""
+    monkeypatch.setattr(main, "RECOMMEND_RNG", None)
+
+
+@pytest.fixture(autouse=True)
 def no_real_voice_emotion(monkeypatch):
     """진짜 목소리 인코더를 서버 시작마다 불러오지 않게 꺼 둡니다. 목소리 시험(test_voice.py)은 가짜를 끼워 넣습니다."""
     monkeypatch.setattr(main, "voice_service", None)

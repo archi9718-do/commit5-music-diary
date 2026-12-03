@@ -1,5 +1,6 @@
 import json
 import logging
+import random
 import sys
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
@@ -284,6 +285,8 @@ def _analyze_and_save(
 
 
 MAX_AUDIO_BYTES = 3 * 1024 * 1024  # 10초 wav(48kHz 스테레오) 약 1.9MB + 여유
+RECENT_SONG_DAYS = 14  # 이 기간에 추천한 곡은 새 곡이 모자랄 때만 다시 추천
+RECOMMEND_RNG = random.Random()  # 가까운 곡 중 무작위 선택 (시험은 None으로 바꿔 가장 가까운 곡을 고름)
 
 
 @app.post("/api/records/voice", status_code=201, response_model=DraftEmotionResult, tags=["감정 인식 연동"])
@@ -392,21 +395,24 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser,
                 saved_taste = read_saved_taste(con, user_id)
                 if saved_taste is not None:
                     side = saved_taste.sides[payload.confirmed_emotion]
+            # 최근 14일과 오늘(같은 기록에서 다시 추천받기 전의 곡) 추천곡은 새 곡이 모자랄 때만 다시 고릅니다.
             recent_songs = con.execute(
                 """SELECT DISTINCT rs.song_id
                    FROM tb_record AS target
                    JOIN tb_record AS prior
                      ON prior.user_id = target.user_id
-                    AND prior.record_date >= date(target.record_date, '-7 days')
-                    AND prior.record_date < target.record_date
+                    AND prior.record_date >= date(target.record_date, ?)
+                    AND prior.record_date <= target.record_date
                    JOIN tb_record_song AS rs ON rs.record_id = prior.record_id
                    WHERE target.record_id = ?""",
-                (payload.record_id,),
+                (f"-{RECENT_SONG_DAYS} days", payload.record_id),
             )
             recent_ids = {row["song_id"] for row in recent_songs}
             urls: dict[str, str] = {}
             while True:
-                songs = recommend_three(payload.confirmed_emotion, recent_ids, side=side, candidates=candidates)
+                songs = recommend_three(
+                    payload.confirmed_emotion, recent_ids, side=side, candidates=candidates, rng=RECOMMEND_RNG,
+                )
                 selected_audio_ids = {song.song_id for song in songs if song.song_id in available_audio}
                 # 추천곡만 새로 해시하고, 파일이 바뀌었으면 제외하고 다시 고릅니다.
                 urls.update(song_audio_urls(con, request, selected_audio_ids - urls.keys()))

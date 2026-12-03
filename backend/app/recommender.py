@@ -6,6 +6,7 @@
 import csv
 import math
 import os
+import random
 from collections.abc import Set
 from contextlib import closing
 from dataclasses import dataclass
@@ -67,6 +68,8 @@ SIDE_TARGETS: dict[str, tuple[tuple[float, float, str], ...]] = {
 }
 # 밝기·에너지가 정해진 방향으로만 이어져야 하는 쪽 (_can_follow)
 ORDERED_SIDES = {"위로", "진정", "발산"}
+# 단계마다 목표에 가장 가까운 몇 곡 중에서 무작위로 고릅니다. 같은 감정이어도 매번 같은 3곡이 나오지 않게 합니다.
+CHOICE_POOL_SIZE = 5
 
 
 def load_song_scores(csv_path: Path) -> list[ScoredSong]:
@@ -148,8 +151,14 @@ def recommend_three(
     *,
     side: TasteSide | None = None,
     candidates: list[ScoredSong] | None = None,
+    rng: random.Random | None = None,
 ) -> list[Song]:
-    """감정·쪽별 순서를 지키면서 이전 추천곡이 가장 적은 3곡을 고릅니다. side가 없으면 기본 쪽."""
+    """감정·쪽별 순서를 지키면서 이전 추천곡이 가장 적은 3곡을 고릅니다. side가 없으면 기본 쪽.
+
+    rng가 있으면 단계마다 목표에 가장 가까운 CHOICE_POOL_SIZE곡 중 하나를 무작위로 고르고,
+    없으면 가장 가까운 곡을 고릅니다. 무작위로 고를 때도 이전 추천곡·다른 감정의 곡은
+    새 곡·같은 감정의 곡이 있으면 고르지 않습니다.
+    """
     if side is None:
         side = SIDES[emotion][0]
     elif side not in SIDES[emotion]:
@@ -171,18 +180,23 @@ def recommend_three(
 
     selected: list[ScoredSong] = []
     for stage in range(3):
-        eligible = (
-            song for song in candidates
-            if song not in selected
-            and (
-                not selected
-                or _can_follow(side, selected[-1], song, stage, allow_energy_ties=allow_energy_ties)
-            )
+        eligible = sorted(
+            (
+                song for song in candidates
+                if song not in selected
+                and (
+                    not selected
+                    or _can_follow(side, selected[-1], song, stage, allow_energy_ties=allow_energy_ties)
+                )
+            ),
+            key=lambda song: rank(song, stage),
         )
-        best = min(eligible, key=lambda song: rank(song, stage), default=None)
-        if best is None:
+        if not eligible:
             break
-        selected.append(best)
+        # 가장 가까운 곡과 우선순위(이전 추천 여부·감정 일치)가 같은 곡만 후보로 둡니다.
+        best_group = rank(eligible[0], stage)[:2]
+        pool = [song for song in eligible[:CHOICE_POOL_SIZE] if rank(song, stage)[:2] == best_group]
+        selected.append(rng.choice(pool) if rng is not None else pool[0])
 
     # 새 곡이 충분하면 0곡, 부족하면 부족분이 재추천 곡 수의 하한입니다.
     min_repeats = max(0, 3 - sum(song.song_id not in recent_song_ids for song in candidates))
