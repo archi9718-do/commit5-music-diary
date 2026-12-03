@@ -4,7 +4,7 @@
 
 > 서버·경로·SQLite는 **시작용 제안**입니다. 최종 DB, API 명세, 권한·안전 정책은 팀 합의가 필요합니다. 이 스타터에는 **실제 DEAM/PMEmo 음원/곡 데이터가 들어 있지 않습니다**.
 
-## 1. 설치 (Windows PowerShell / Python 3.10+)
+## 1. 설치 (Windows PowerShell / Python 3.11+)
 
 이 폴더가 GitHub 저장소 루트라면:
 
