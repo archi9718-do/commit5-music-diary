@@ -78,9 +78,9 @@ def test_missing_record_and_bad_probabilities():
 
 @pytest.mark.parametrize(
     ("days_ago", "same_user", "exclude_recent"),
-    [(7, True, True), (8, True, False), (1, False, False)],
+    [(14, True, True), (15, True, False), (1, False, False)],
 )
-def test_recommendations_use_only_same_users_previous_week(
+def test_recommendations_use_only_same_users_previous_two_weeks(
     monkeypatch, tmp_path, days_ago, same_user, exclude_recent,
 ):
     monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "recommendation_history.db"))
@@ -120,5 +120,28 @@ def test_recommendations_use_only_same_users_previous_week(
 
         lp = client.get(f"/api/records/{record_id}/lp")
         assert [song["song_id"] for song in lp.json()["songs"]] == [song["song_id"] for song in songs]
+        # 같은 기록으로 다시 추천받으면 방금 받은 곡도 피합니다 (새 곡이 남아 있을 때).
         payload["draft_version"] = response.json()["draft_version"]
-        assert client.post("/api/recommendations", json=payload).json()["songs"] == songs
+        again = client.post("/api/recommendations", json=payload)
+        assert again.status_code == 200
+        assert {song["song_id"] for song in again.json()["songs"]}.isdisjoint(ids)
+
+
+def test_recommendations_choose_among_near_songs_with_the_server_rng(monkeypatch, tmp_path):
+    from app import main
+
+    class LastChoice:
+        def choice(self, pool):
+            return pool[-1]
+
+    def recommend(rng):
+        monkeypatch.setattr(main, "RECOMMEND_RNG", rng)
+        monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / f"rng_{type(rng).__name__}.db"))
+        with signed_in_client(app) as client:
+            record_id = client.post("/api/records", json={"text": "오늘 기록"}).json()["record_id"]
+            payload = {"record_id": record_id, "draft_version": draft_version(client, record_id), "confirmed_emotion": "좋음"}
+            response = client.post("/api/recommendations", json=payload)
+            assert response.status_code == 200, response.text
+            return [song["song_id"] for song in response.json()["songs"]]
+
+    assert recommend(LastChoice()) != recommend(None)

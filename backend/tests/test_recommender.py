@@ -139,3 +139,74 @@ def test_side_of_other_emotion_is_rejected(monkeypatch):
     monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(FIXTURE))
     with pytest.raises(ValueError):
         recommend_three("가라앉음", side="발산")
+
+
+def _grid_songs(emotion=None):
+    """밝기·에너지가 고르게 퍼진 가상 곡 100개 (모델 감정은 모두 같게)."""
+    from app.recommender import ScoredSong
+    return [
+        ScoredSong(f"custom_{v}{a}", "CUSTOM", v / 10 + 0.05, a / 10 + 0.05, emotion)
+        for v in range(10) for a in range(10)
+    ]
+
+
+UNORDERED_SIDES = [(e, s) for e, sides in SIDES.items() for s in sides if s not in {"위로", "진정", "발산"}]
+
+
+@pytest.mark.parametrize(("emotion", "side"), UNORDERED_SIDES)
+def test_random_choice_varies_songs_but_stays_near_each_target(emotion, side):
+    import random
+
+    from app.recommender import CHOICE_POOL_SIZE, SIDE_TARGETS
+    candidates = _grid_songs()
+    results = set()
+    for seed in range(30):
+        songs = recommend_three(emotion, side=side, candidates=candidates, rng=random.Random(seed))
+        results.add(tuple(song.song_id for song in songs))
+        for stage, song in enumerate(songs):
+            # 앞 단계에서 고른 곡을 뺀 나머지 중 목표에 가까운 순서로 CHOICE_POOL_SIZE 안에 들어야 함
+            target_v, target_a, _ = SIDE_TARGETS[side][stage]
+            taken = {picked.song_id for picked in songs[:stage]}
+            nearer = sorted(
+                (c for c in candidates if c.song_id not in taken),
+                key=lambda c: ((c.valence - target_v) ** 2 + (c.arousal - target_a) ** 2, c.song_id),
+            )
+            assert song.song_id in {c.song_id for c in nearer[:CHOICE_POOL_SIZE]}
+    assert len(results) > 1  # 같은 감정이어도 매번 같은 3곡이 아님
+
+
+@pytest.mark.parametrize(("emotion", "side"), [(e, s) for e, sides in SIDES.items() for s in sides])
+def test_random_choice_keeps_each_sides_flow(emotion, side):
+    import random
+    candidates = _grid_songs()
+    for seed in range(20):
+        songs = recommend_three(emotion, side=side, candidates=candidates, rng=random.Random(seed))
+        assert len({song.song_id for song in songs}) == 3
+        if side == "위로":
+            assert songs[0].brightness < songs[1].brightness < songs[2].brightness
+        elif side == "진정":
+            assert songs[0].energy > songs[1].energy > songs[2].energy
+            assert songs[2].brightness > songs[1].brightness
+        elif side == "발산":
+            assert songs[0].energy < songs[1].energy < songs[2].energy
+
+
+def test_random_choice_never_picks_recent_or_other_emotion_songs_when_avoidable():
+    import random
+
+    from app.recommender import ScoredSong
+    candidates = [*_grid_songs("happy"), ScoredSong("custom_sad", "CUSTOM", 0.80, 0.70, "sad")]
+    # 목표(0.80, 0.70)에 가장 가까운 곡들을 최근 추천곡으로 둠
+    recent = {"custom_77", "custom_76", "custom_86", "custom_67", "custom_66"}
+    for seed in range(30):
+        songs = recommend_three("좋음", recent, candidates=candidates, rng=random.Random(seed))
+        ids = {song.song_id for song in songs}
+        assert ids.isdisjoint(recent)
+        assert songs[0].song_id != "custom_sad"  # 첫 곡은 같은 감정으로 분류된 곡
+
+
+def test_without_rng_the_nearest_song_is_chosen():
+    candidates = _grid_songs()
+    first = recommend_three("좋음", candidates=candidates)
+    assert first == recommend_three("좋음", candidates=candidates)
+    assert first[0].song_id == "custom_76"  # (0.75, 0.65): 목표 (0.80, 0.70)에 가장 가까운 칸
