@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="373.763" height="253" viewBox="0 0 373.763 253" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Original orbit artwork">
+<path id="Rectangle 30" d="M36.6786 69.2601L249.552 1.54267L307.511 183.74L94.6376 251.457L36.6786 69.2601Z" stroke-width="2.45631" stroke="white"/>
+<circle id="Ellipse 10" cx="187.198" cy="123.278" r="106.3" fill="white" fill-opacity="0.1"/>
+<circle id="Ellipse 11" cx="187.199" cy="122.713" r="37.6538" fill="white" fill-opacity="0.1" stroke-width="1.22816" stroke="url(#paint0_radial_0_23)"/>
+<path id="Subtract" d="M291.69 72.8517C337.326 67.1551 368.882 70.6972 373.249 84.4982C380.833 108.466 303.543 154.301 200.615 186.872C97.6874 219.444 8.09879 226.418 0.513672 202.45C-2.43501 193.132 7.44433 180.509 26.6709 166.646C19.2645 173.297 15.8376 179.138 17.2754 183.682C22.8746 201.376 100.112 192.714 189.789 164.336C279.466 135.958 347.626 98.608 342.026 80.9142C339.36 72.4893 320.451 70.0423 291.69 72.8517Z" fill="white" fill-opacity="0.1"/>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_23" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(187.582 123.142) rotate(129.965) scale(42.3072 198.028)">
+<stop offset="0.25" stop-color="#FAFF66"/>
+<stop offset="1" stop-color="#3FCAFD"/>
+</radialGradient>
+</defs>
+</svg>

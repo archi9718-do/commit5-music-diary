@@ -1,5 +1,15 @@
 # MoodWave React MVP
 
+PR #62 화면은 `src/app/(frontend)/components/MoodWaveApp.tsx`를 공유하며,
+이 폴더의 Vite 실행·빌드에서도 같은 디자인을 사용합니다. API 연결은
+`src/lib/moodwave-client.js`와 `useMoodwave.ts`에서 처리합니다.
+기존 `VITE_API_BASE_URL`, `VITE_NGROK_EVALUATION` 설정을 사용할 수 있습니다.
+Next.js에서 별도 실행하는 경우 `MOODWAVE_BACKEND_URL`로 FastAPI 주소를 지정하면
+회원·기록·취향·추천·음원 요청을 프록시합니다. 기본 주소는 `http://127.0.0.1:8000`입니다.
+
+기록 내역과 LP는 서버 응답을 조회하며, LP 선택 화면은 현재 디자인의 추천 카드로
+수록곡 최대 3개를 재생합니다. 마이페이지와 계정 복구 화면은 기존 시안의 준비 상태를 유지합니다.
+
 글로 기분을 기록하고, 음악을 감상해 오늘의 LP판을 남기는 React 시제품입니다. 기록, 감정 분석, 추천곡, 곡별 반응과 LP 새김은 FastAPI 서버에 연결됩니다.
 
 ## VS Code에서 실행

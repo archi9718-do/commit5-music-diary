@@ -18,6 +18,15 @@ const makePublicPreviewURL = (() => {
 })()
 
 const nextConfig: NextConfig = {
+  async rewrites() {
+    const backend = (process.env.MOODWAVE_BACKEND_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '')
+    return {
+      beforeFiles: ['auth', 'records', 'me', 'audio', 'emotions', 'recommendations'].map((route) => ({
+        source: `/api/${route}/:path*`, destination: `${backend}/api/${route}/:path*`,
+      })),
+      afterFiles: [], fallback: [],
+    }
+  },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],

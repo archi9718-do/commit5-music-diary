@@ -1,23 +1,49 @@
+# Python / IDE
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+.vscode/
+.idea/
+
+# Local environment and DB
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+
+# Raw / licensed audio, datasets, trained weights
+# 원본 데이터는 깃허브와 원드라이브 밖: 예) C:\work\moodwave_data
+data/
+datasets/
+raw_data/
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.ogg
+*.aac
+*.pt
+# 서비스용 목소리 출력층은 저장소에 둠 (14KB, 12/2 상현 결정)
+!ai/voice_emotion/model/head.pt
+*.pth
+*.safetensors
+
+# 감정 모델 (상현)
+models/
+hf_cache/
+*.bin
+
+# Node / 프론트 빌드 결과
 node_modules/
+dist/
+# Next preview build and generated platform state
 .next/
 out/
-dist/
-build/
-.cache/
-.env*
 next-env.d.ts
 *.tsbuildinfo
-*-debug.log*
-logs/
-*.log
-.claude-replay.*
-.figma/runtime/
-.tmp-*
+/.figma/runtime/
 /.figma/design-context/
-
-# Platform-managed agentplat state, not project source. In the
-# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
-# repo root IS the workspace root, so these land inside this repo rather than
-# beside it.
-/.plugins/
-/.opencode-skills/

@@ -5,7 +5,7 @@ import {
   manifest,
   render,
   setup,
-} from '@/lib/custom-effects/CodeComponentId_ef36259fe6234eefc467a13193e7fb6ffc6f04e7_8354'
+} from '../../../lib/custom-effects/CodeComponentId_ef36259fe6234eefc467a13193e7fb6ffc6f04e7_8354'
 
 export function LpShader() {
   return (
