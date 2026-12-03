@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="574.998" height="389.216" viewBox="0 0 574.998 389.216" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Original orbit artwork">
+<g id="Rectangle 30">
+</g>
+<circle id="Ellipse 10" cx="287.987" cy="189.65" r="163.532" fill="#7594FD" fill-opacity="0.28"/>
+<circle id="Ellipse 11" cx="287.987" cy="188.782" r="57.9267" fill="white" fill-opacity="0.28" stroke-width="1.8894" stroke="url(#paint0_radial_0_19)"/>
+<g id="Subtract">
+</g>
+</g>
+<defs>
+<radialGradient id="paint0_radial_0_19" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(288.577 189.441) rotate(129.965) scale(65.0855 304.647)">
+<stop offset="0.25" stop-color="#FAFF66"/>
+<stop offset="1" stop-color="#3FCAFD"/>
+</radialGradient>
+</defs>
+</svg>

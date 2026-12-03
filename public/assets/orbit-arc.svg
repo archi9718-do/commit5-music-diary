@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="304.329" height="206" viewBox="0 0 304.329 206" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M237.536 59.3151C274.676 54.6826 300.355 57.5669 303.91 68.8004C310.086 88.3161 247.154 125.636 163.347 152.157C79.5397 178.678 6.59369 184.356 0.417969 164.84C-1.98213 157.254 6.06004 146.978 21.7109 135.692C15.6838 141.106 12.896 145.86 14.0664 149.559C18.6254 163.966 81.5143 156.914 154.532 133.807C227.55 110.701 283.046 80.2902 278.487 65.8834C276.317 59.0266 260.935 57.0326 237.536 59.3151Z" fill="url(#arcGlass)" stroke="white" stroke-opacity="0.5" stroke-width="0.65"/>
+<defs>
+<linearGradient id="arcGlass" x1="16" y1="172" x2="282" y2="62" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.14"/>
+<stop offset="0.38" stop-color="white" stop-opacity="0.42"/>
+<stop offset="0.68" stop-color="white" stop-opacity="0.2"/>
+<stop offset="1" stop-color="white" stop-opacity="0.4"/>
+</linearGradient>
+</defs>
+</svg>

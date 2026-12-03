@@ -1,0 +1,10 @@
+{
+  "description": "A mood-tracking app that helps users understand and reflect on their emotions through an intuitive, wave-inspired experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
