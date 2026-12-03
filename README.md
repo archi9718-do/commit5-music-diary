@@ -114,22 +114,32 @@ commit5-music-diary/
 ├─ README.md
 ├─ API_CONTRACT.md          # API 명세서 (화면 호출 순서, 실행 방법, 오류 처리)
 ├─ BACKEND_SETUP.md         # 서버 시작용 안내 (초기 버전)
+├─ DB_V5_MIGRATION.md       # DB v5 변경 기록
 ├─ ai/
 │  ├─ requirements.txt      # 감정 모델용 패키지 (torch, transformers) — 서버 패키지와 분리
-│  └─ emotion/
-│     ├─ service.py         # 서버가 부르는 입구 함수 analyze_text(), warm_up()
-│     ├─ emotion_mapper.py  # 60가지 감정 → 4종 변환, 확률 합 보정, 확신도
-│     ├─ download_model.py  # 공개 감정 모델 내려받기
-│     └─ send_to_server.py  # 개발용: 기록 생성 → 감정 저장 시험
-└─ backend/
-   ├─ requirements.txt      # 서버 패키지
-   ├─ app/
-   │  ├─ main.py            # FastAPI 경로
-   │  ├─ schemas.py         # 요청·응답 검사 규칙
-   │  ├─ db.py              # SQLite
-   │  └─ recommender.py     # 점수 기반 3곡 추천
-   └─ tests/                # pytest (모델 없이도 통과)
+│  ├─ emotion/              # 글 감정: 60가지 감정 → 4종, 확신도 (service.py가 서버 입구), 모델 받기 download_model.py
+│  ├─ stt/                  # 받아쓰기: Whisper, 무음·잡음·애매한 받아쓰기 거르기
+│  ├─ voice_emotion/        # 목소리 감정: HuBERT 특징 + 출력층, 글 감정과 합침 (model/에 서비스용 출력층)
+│  └─ agent/                # 추천 이유 한 줄: Claude API, 검사기, 템플릿
+├─ backend/
+│  ├─ requirements.txt      # 서버 패키지
+│  ├─ app/
+│  │  ├─ main.py            # FastAPI 경로 (기록·감정·추천·LP·새김)
+│  │  ├─ auth.py · account.py · owner.py   # 로그인, 내 계정(내역·취향·감정 LP), 기록 주인 확인
+│  │  ├─ survey.py          # 평가 설문
+│  │  ├─ recommender.py     # 밝기·에너지 점수 기반 3곡 추천 (등록 음원 또는 DEAM)
+│  │  ├─ reasons.py · post_listening.py    # 추천 이유, 감상 후 기분
+│  │  ├─ emotion_lp.py      # 감정별 LP 10자리
+│  │  ├─ audio.py · audio_files.py · import_audio.py · import_song_scores.py   # 등록 음원 목록·재생·가져오기
+│  │  ├─ evaluation_demo.py · audio_demo.py # ngrok 평가 링크용 서버, 음원 전용 시연 서버
+│  │  ├─ db.py · schemas.py # SQLite, 요청·응답 검사 규칙
+│  │  └─ schema.sql · audio_schema.sql · minihome_versions.sql   # 테이블 정의
+│  └─ tests/                # pytest (모델 없이도 통과)
+├─ frontend/                # React 화면 (Vite). 로그인·기록·추천·LP·취향 검사·평가 설문
+└─ docs/superpowers/        # 기능별 설계(specs)와 작업 계획(plans)
 ```
+
+원본 데이터·음원·평가 DB는 저장소 밖(예: `C:\work\moodwave_data`)에 둡니다 (7절).
 
 ## 4. 빠른 실행
 
@@ -177,28 +187,21 @@ python -m ruff check --select BLE,PLR0402,I .
 
 ## 5. API 요약
 
-| Method | 경로 | 역할 | 주 사용처 |
-|---|---|---|---|
-| `POST` | `/api/records/analyze` | 기록 생성 + 감정 분석 + 저장 | 화면 기본 흐름 |
-| `POST` | `/api/records` | 기록 생성 | 감정 분석 실패 시 대체 흐름 |
-| `POST` | `/api/emotions` | 감정 결과 저장 | 개발·시험용 |
-| `POST` | `/api/recommendations` | 확인된 감정으로 3곡 추천 | 화면 |
-| `GET` | `/api/records/{record_id}/lp` | 기록과 3곡 조회 (임시 판) | 화면 |
+자세한 요청·응답 형식과 오류는 [`API_CONTRACT.md`](API_CONTRACT.md)를 따릅니다. 로그인·가입·음원 외 요청은 `Authorization: Bearer <토큰>`이 필요하고, 남의 기록은 `404`입니다.
 
-감정 결과 양식 (`POST /api/records/analyze` 응답):
-
-```json
-{
-  "record_id": 124,
-  "text": "오늘 좀 지쳤어",
-  "probs": {"좋음": 0.02, "무난함": 0.03, "가라앉음": 0.33, "예민함": 0.62},
-  "emotion": "예민함",
-  "confidence": "높음"
-}
-```
-
-- `probs`는 소수 둘째 자리, 합은 정확히 1입니다.
-- 분석에 실패하면 아무것도 저장하지 않고 `503`을 돌려줍니다. 빈 글은 모델 상태와 상관없이 `422`입니다.
+| 구분 | Method · 경로 | 역할 |
+|---|---|---|
+| 로그인 | `POST /api/auth/signup` · `login` · `logout` | 가입·로그인(토큰 발급), 로그아웃 |
+| 내 계정 | `GET /api/me` · `POST /api/me/taste-offer` | 아이디와 취향 검사 권유 여부, 권유 기록(계정당 한 번) |
+| 내 계정 | `GET /api/me/records?month=YYYY-MM` · `GET /api/me/lps?emotion=` | 저장한 기록 내역, 감정별 LP |
+| 내 계정 | `GET`·`PUT /api/me/taste` · `GET`·`PUT /api/me/survey` | 취향 검사 결과, 평가 설문 |
+| 기록 | `POST /api/records/analyze` · `POST /api/records/voice` | 글·녹음을 분석해 기록과 예측 감정 저장 (위험 표현이면 저장하지 않고 `422 risk_text`) |
+| 기록 | `POST /api/records` · `POST /api/emotions` | 분석 없이 기록 생성(분석 실패 대체 흐름), 감정 결과 저장(개발·시험용) |
+| 추천 | `POST /api/recommendations` | 사용자가 확인한 감정(+취향 쪽)으로 3곡 추천 |
+| 추천 | `GET /api/records/{id}/lp` · `POST /api/records/{id}/reasons` | 기록과 3곡(초안·저장본), 곡별 추천 이유 |
+| 감상 | `PATCH /api/records/{id}/songs/{order}` · `POST /api/records/{id}/engrave` | 좋아요·건너뛰기·완청, LP에 새기고 저장본 만들기 |
+| 감상 | `GET .../post-listening` · `POST .../flow/end` · `POST .../mood-question` · `PATCH .../mood-after` | 감상 후 기분 질문과 답 |
+| 음원 | `GET /api/audio` · `GET /api/audio/{audio_id}` | 등록 음원 목록, MP3 재생(Range) |
 
 ## 6. 핵심 설계
 
@@ -276,13 +279,13 @@ python -m ruff check --select BLE,PLR0402,I .
 
 | 지표 | 목표 | 현재 |
 |---|---|---|
-| 감정 인식 매크로 F1 (정밀도·재현율 함께 보고) | 0.60 | 공개 모델 0.73 (짧은 구어체 80문장, 11/16) |
+| 감정 인식 매크로 F1 (정밀도·재현율 함께 보고) | 0.60 | 공개 모델 0.73 (짧은 구어체 80문장, 11/16). 녹음 평가 세트 1,802문장에서 글만 0.2864 → 글+목소리 0.5655 (6.2절) |
 | "높음"인데 틀린 비율 | 낮을수록 좋음 | 2.0% (높음 기준 0.7, 11/16) |
-| 녹음 끝 → 감정 확인 화면 | 5초 이내 | 목소리 감정을 합친 뒤 평균 3.39초 (합성 한국어 음성 약 11.7초 wav, 5회, CPU `base` + HuBERT, 11/26. 실제 마이크로는 아직 안 잼). 합치기 전 1.9~2.2초 (실제 마이크, 업로드 포함, CPU `base`, 3회, 11/24). GPU `large-v3-turbo` 받아쓰기만 평균 0.20초 |
-| 추천 적합도·감상 후 기분 (사용자 평가) | 약 25명 참여 | 5주차 이후 |
+| 녹음 끝 → 감정 확인 화면 | 5초 이내 | 목소리 감정을 합친 뒤 평균 3.39초 (합성 한국어 음성 약 11.7초 wav, 5회, CPU `base` + HuBERT, 11/26). 브라우저 가짜 마이크에 합성 음성을 넣은 녹음 3회 평균 3.65초 (12/1). 실제 마이크로는 아직 안 잼. 합치기 전 1.9~2.2초 (실제 마이크, 업로드 포함, CPU `base`, 3회, 11/24). GPU `large-v3-turbo` 받아쓰기만 평균 0.20초 |
+| 추천 적합도·감상 후 기분 (사용자 평가) | 약 25명 참여 | 12/7 평가 예정. 앱 안 설문 7문항(`tb_survey`)과 좋아요·건너뛰기·완청 기록으로 측정 |
 | 에이전트 출력 형식 준수율 | 95% | 99.2% (119/120, 1건은 네트워크 오류, 11/24 `ai/agent/eval.py`) |
 | 도구 결과 밖 내용(환각) | 0건 | 자동 검사(방향 검사 포함) 0/143. 판정 26/143(18.2%): 목표 좌표 20/119, 실제 추천 곡 6/24. 모두 "기분을 끌어올려요"처럼 곡의 효과를 말한 문장이고, 점수 방향 오류나 지어낸 곡 정보는 찾지 못함 (답변 11/24, 판정 11/25. AI가 표현을 먼저 골라 묶고 상현이 판정). 프롬프트 수정 뒤 실제 추천 곡으로 24회 재평가해 22회 통과했고, 2회는 밝기 방향 검사에서 탈락했습니다. 통과한 답변 22개 중 곡의 효과를 주장한 답변은 0개였습니다 (11/25, 최종 검사기 적용 전. AI가 먼저 읽고 상현이 확인). |
-| 위험 표현 문장에 상담전화 109 안내 | 100% | 100% (위험 문장 묶음 28개, 화면·서버 모두) |
+| 위험 표현 문장에 상담전화 109 안내 | 100% | 100% (위험 문장 묶음 28개, 화면·서버 모두). 12/2부터 서버도 저장 전에 막음 (#58) |
 
 ## 9. 협업 규칙
 
