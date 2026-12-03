@@ -92,11 +92,13 @@ function MonthSelect({month,onChange}){return <div className="month-picker"><but
 function ReviewRows({items,states,onAction}) {
   return <div className="cards">{items.map(t=>{const s=states[t.id]??{};return <div className="track-card reaction-card" key={t.id}><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>{s.completed?"완청":s.skipped?"건너뜀":"아직 완청하지 않음"}</small></div><div className="track-controls"><button className={`mini-like ${s.liked?"liked":""}`} aria-label={`${t.title} ${s.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!s.liked} onClick={()=>onAction(t.id,"like")}><Icon name="heart" size={16} fill={s.liked?"currentColor":"none"}/>{s.liked?"좋아요 취소":"좋아요"}</button>{!s.skipped&&!s.completed&&<button className="link" onClick={()=>onAction(t.id,"skip")}>건너뛰기</button>}</div></div>})}</div>;
 }
-function Player({queue,index,onIndex,onAction,onReview}){
+function Player({queue,index,onIndex,onAction,onReview,autoStart=false,onAutoStarted}){
   const audio=useRef(null),track=queue[index],trackId=track?.id;
   const source=trackAudioSource(track);
   const [time,setTime]=useState(0),[duration,setDuration]=useState(0),[playing,setPlaying]=useState(false),[issue,setIssue]=useState("");
-  const auto=useRef(false);
+  // 추천 화면에서 곡을 눌러 들어오면(autoStart) 재생 버튼을 다시 누르지 않아도 바로 재생
+  const auto=useRef(autoStart);
+  useEffect(()=>{if(autoStart)onAutoStarted?.();},[]); // 처음 들어올 때 한 번만 쓰고 끔
   useEffect(()=>{
     const a=audio.current;
     setTime(0); setDuration(Number.isFinite(a?.duration)?a.duration:0); setPlaying(false);setIssue("");
@@ -234,7 +236,7 @@ export default function App(){
   const [records,setRecords]=useState([]);
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
-  const [index,setIndex]=useState(0),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
+  const [index,setIndex]=useState(0),[autoStart,setAutoStart]=useState(false),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
   const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
   const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const tasteSavePending=useRef(false);
@@ -550,7 +552,7 @@ export default function App(){
       go(output.kind,false);
     },failed);
   }
-  function selectTrack(i){setIndex(i);go("player");}
+  function selectTrack(i){setAutoStart(true);setIndex(i);go("player");}
   function review(){go("react");}
   function prepareLP(response){
     patch({response,askMood:false,engrave:queue.filter(t=>reactionStates.current[t.id]?.liked).map(t=>t.id)});
@@ -750,7 +752,7 @@ export default function App(){
       case "medium":return <><Heading title={PAGES.medium[0]} desc="기록에서 가까운 두 가지 감정을 골랐어요."/><LP/>{claudeNotice}<MoodSelect ids={result.candidates.length?result.candidates:["steady","low"]} stack onPick={accept}/><div className="actions"><button className="link" onClick={manual}>다른 감정 선택</button></div></>;
       case "low":case "manual":return <><Heading title={PAGES[page][0]} desc={page==="low"?"기록만으로는 판단하기 어려워요. 가까운 감정을 골라주세요.":"지금 마음에 가까운 감정을 하나 골라주세요."}/><LP/>{claudeNotice}<MoodSelect active={pick} onPick={id=>page==="low"?accept(id):setPick(id)}/>{page==="manual"&&<div className="actions"><Btn disabled={!pick} onClick={()=>accept(pick)}>선택 완료</Btn></div>}</>;
       case "recommend":return <><Heading title="오늘의 추천 음악" desc="확정한 감정에 맞춰 세 곡을 골랐어요."/><div className="center mood-row"><MoodConfirm id={draft.mood}/></div><div className="cards">{queue.map((t,i)=><div key={t.id} className="track-card"><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>{t.artist}</small><p>{t.reason}</p></div><button className={`icon queue-like ${draft.tracks[t.id]?.liked?"liked":""}`} aria-label={`${t.title} ${draft.tracks[t.id]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!draft.tracks[t.id]?.liked} onClick={()=>setReaction(t.id,"like")}><Icon name="heart" size={17} fill={draft.tracks[t.id]?.liked?"currentColor":"none"}/></button><button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>selectTrack(i)}><Icon name="play" size={17}/></button></div>)}</div><div className="actions"><Btn variant="secondary" onClick={review}>곡에 반응 남기기</Btn></div></>;
-      case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onReview={review}/>;
+      case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onReview={review} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
       case "react":return <><Heading title="곡에 반응 남기기" desc="곡마다 좋았던 순간을 표시해보세요."/><ReviewRows items={queue} states={draft.tracks} onAction={setReaction}/><Notice>완청 {count} / 3곡</Notice>
         {completionSaveFailed&&<Notice>일부 완청을 저장하지 못했어요. 다시 시도하거나 저장된 기록으로 계속할 수 있어요.</Notice>}
         <div className="actions"><Btn disabled={busy} onClick={()=>finishReaction()}>{completionSaveFailed?"완청 저장 다시 시도":"감상 마치기"}</Btn>
