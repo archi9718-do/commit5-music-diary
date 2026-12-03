@@ -63,6 +63,9 @@ def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
     (dist / "assets" / "test.js").write_text("// js", encoding="utf-8")
     (dist / "index.html").write_text("Audio demo", encoding="utf-8")
     (dist / "server-config.json").write_text("private", encoding="utf-8")
+    (dist / "images").mkdir()
+    (dist / "images" / "lp.webp").write_bytes(b"webp")
+    (dist / "apple-touch-icon.png").write_bytes(b"png")
     client = TestClient(create_app(dist), base_url="http://localhost", client=("127.0.0.1", 10000))
     assert client.get("/").text == "Audio demo"
     assert [track["audio_id"] for track in client.get("/api/audio").json()["tracks"]] == ["custom_002"]
@@ -71,6 +74,9 @@ def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
     assert client.get("/docs").status_code == 404
     assert client.get("/assets/test.js").status_code == 200
     assert client.get("/server-config.json").status_code == 404
+    assert client.get("/images/lp.webp").content == b"webp"
+    assert client.get("/apple-touch-icon.png").content == b"png"
+    assert client.get("/images/../server-config.json").status_code == 404
 
 
 def test_first_start_creates_only_audio_table(monkeypatch, tmp_path):
