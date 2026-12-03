@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .audio import router
 from .db import connect, init_audio_catalog
+from .demo_static import add_frontend_art
 
 DEFAULT_FRONTEND_DIR = Path(__file__).resolve().parents[2] / "data" / "audio-demo-dist"
 
@@ -40,4 +41,5 @@ def create_app(frontend_dir: Path = DEFAULT_FRONTEND_DIR) -> FastAPI:
         app.add_route("/icon.svg", lambda request: FileResponse(icon, media_type="image/svg+xml"), methods=["GET"])
     # 빌드 폴더 전체를 열지 않고 화면이 쓰는 자산만 제공합니다.
     app.mount("/assets", StaticFiles(directory=assets))
+    add_frontend_art(app, frontend_dir)
     return app

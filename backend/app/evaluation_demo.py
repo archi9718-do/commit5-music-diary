@@ -11,6 +11,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import Receive, Scope, Send
 from starlette.websockets import WebSocketClose
 
+from .demo_static import add_frontend_art
 from .main import app as api_app
 
 DEFAULT_FRONTEND_DIR = Path(__file__).resolve().parents[2] / "data" / "evaluation-demo-dist"
@@ -66,5 +67,6 @@ def create_app(frontend_dir: Path | None = None) -> FastAPI:
 
     app.mount("/assets", StaticFiles(directory=assets))
     app.mount("/audio", StaticFiles(directory=audio))
+    add_frontend_art(app, dist)
     app.mount("/", evaluation_api)
     return app

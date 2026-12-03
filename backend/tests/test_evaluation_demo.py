@@ -27,11 +27,18 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
     (dist / "audio" / "sample.wav").write_bytes(b"sample")
     (dist / "index.html").write_text("Full evaluation", encoding="utf-8")
     (dist / "icon.svg").write_text("<svg/>", encoding="utf-8")
+    (dist / "images").mkdir()
+    (dist / "images" / "lp.webp").write_bytes(b"webp")
+    (dist / "favicon-32.png").write_bytes(b"png")
+    (dist / "server-config.json").write_text("private", encoding="utf-8")
 
     with TestClient(create_app(dist), base_url="http://127.0.0.1", client=("127.0.0.1", 5000)) as client:
         assert client.get("/").text == "Full evaluation"
         assert client.get("/assets/app.js").status_code == 200
         assert client.get("/audio/sample.wav").status_code == 200
+        assert client.get("/images/lp.webp").content == b"webp"
+        assert client.get("/favicon-32.png").content == b"png"
+        assert client.get("/server-config.json").status_code == 404
         assert client.get("/openapi.json").status_code == 404
         assert [track["audio_id"] for track in client.get("/api/audio").json()["tracks"]] == ["custom_001"]
         assert client.get("/api/audio/custom_002").status_code == 404
