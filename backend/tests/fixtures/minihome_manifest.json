@@ -1,0 +1,35 @@
+{
+  "scenes": [
+    {
+      "version": 2,
+      "background_image_path": "/minihome/rooms/room-v1.png",
+      "slots": {
+        "desk": {"x": 0.3, "y": 0.55, "width": 0.25, "height": 0.25, "z_index": 2},
+        "wall": {"x": 0.55, "y": 0.15, "width": 0.15, "height": 0.15, "z_index": 1}
+      }
+    }
+  ],
+  "items": [
+    {
+      "item_id": 1001,
+      "item_type": "FURNITURE",
+      "name": "작은 책상",
+      "image_path": "/minihome/items/desk-v1.png",
+      "version": 1,
+      "allowed_slots": ["desk"]
+    },
+    {
+      "item_id": 1002,
+      "item_type": "DECORATION",
+      "name": "벽 그림",
+      "image_path": "/minihome/items/picture-v1.png",
+      "version": 1,
+      "allowed_slots": ["wall"]
+    }
+  ],
+  "months": [
+    {"month": "2026-11", "items": [{"item_id": 1001, "reward_order": 1}, {"item_id": 1002, "reward_order": 2}]},
+    {"month": "2026-12", "items": [{"item_id": 1002, "reward_order": 1}, {"item_id": 1001, "reward_order": 2}]},
+    {"month": "2027-01", "items": [{"item_id": 1001, "reward_order": 1}, {"item_id": 1002, "reward_order": 2}]}
+  ]
+}
