@@ -40,8 +40,8 @@ const savedTrack=(record,id)=>record?.queue?.find(track=>track.id===id)??getTrac
 const PIXEL_ICONS=new Set(["pencil","list","disc","user","mic","play","pause","rewind","forward","back","next","note","check","shield","arrow"]);
 function Icon({name,size=19,fill,...props}){
   const file=name==="heart"?(fill&&fill!=="none"?"heart-filled":"heart"):name==="prev"?"next":PIXEL_ICONS.has(name)?name:null;
-  const [failed,setFailed]=useState(false);
-  if(file&&!failed)return <img className="px-icon" src={`${IMG}icon-${file}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)} {...props} style={name==="prev"?{transform:"scaleX(-1)",...props.style}:props.style}/>;
+  const [failed,setFailed]=useState(null); // 실패한 파일만 기억해, 재생↔일시정지처럼 바뀌면 다시 시도
+  if(file&&failed!==file)return <img className="px-icon" src={`${IMG}icon-${file}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(file)} {...props} style={name==="prev"?{transform:"scaleX(-1)",...props.style}:props.style}/>;
   return <LineIcon name={name} size={size} fill={fill} {...props}/>;
 }
 function LineIcon({name,size,fill="none",...props}){
@@ -71,7 +71,8 @@ function LP({small=false,playing=false,done=false}) {
     {done&&<Icon name="check" className="lp-done"/>}
   </span>;
 }
-function Cover({track}){return <span className={`cover ${track?.theme??""}`} aria-hidden="true"><Art src={`${IMG}cover-${track?.id}.webp`}><span/></Art></span>;}
+// 서버 추천곡(id "server:custom_001")은 화면 시연 곡(previewId)의 커버를 빌려 씀
+function Cover({track}){const id=track?.previewId??track?.id;return <span className={`cover ${track?.theme??""}`} aria-hidden="true"><Art key={id} src={`${IMG}cover-${id}.webp`}><span/></Art></span>;}
 const BANNER_BY_PAGE={login:"record",signup:"record",player:"player",today:"today",engrave:"today",engraved:"today",history:"history"};
 const BANNER_BY_GROUP={"감정 기록":"record","감정 확인":"record","음악 감상":"recommend","LP 기록":"today","나의 기록":"history","예외 및 안내":"recommend"};
 const bannerFor=page=>page==="start"?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
