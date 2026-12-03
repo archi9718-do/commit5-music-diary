@@ -201,3 +201,87 @@ CREATE TABLE IF NOT EXISTS tb_survey (
   comment       TEXT    CHECK (comment IS NULL OR length(comment) <= 500),
   submitted_at  TEXT    NOT NULL                                         -- UTC
 );
+
+CREATE TABLE IF NOT EXISTS tb_minihome_item (
+  item_id    INTEGER PRIMARY KEY REFERENCES tb_item (item_id),
+  name       TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  image_path TEXT NOT NULL CHECK (length(trim(image_path)) > 0)
+);
+-- 과거 방의 모습이 바뀌지 않도록 등록된 이미지 파일은 버전별로 보관합니다.
+-- 슬롯 이름·이미지·품목은 화면 담당과 합의한 뒤 등록합니다.
+CREATE TABLE IF NOT EXISTS tb_minihome_item_slot (
+  item_id  INTEGER NOT NULL REFERENCES tb_minihome_item (item_id),
+  slot_key TEXT NOT NULL CHECK (length(trim(slot_key)) > 0),
+  PRIMARY KEY (item_id, slot_key)
+);
+
+CREATE TABLE IF NOT EXISTS tb_minihome_month_item (
+  month        TEXT NOT NULL CHECK (
+    month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+    AND date(month || '-01') IS NOT NULL
+  ),
+  item_id      INTEGER NOT NULL REFERENCES tb_minihome_item (item_id),
+  reward_order INTEGER NOT NULL CHECK (typeof(reward_order) = 'integer' AND reward_order >= 1),
+  PRIMARY KEY (month, item_id),
+  UNIQUE (month, reward_order)
+);
+
+CREATE TABLE IF NOT EXISTS tb_minihome_room (
+  user_id        INTEGER NOT NULL REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  month          TEXT NOT NULL CHECK (
+    month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+    AND date(month || '-01') IS NOT NULL
+  ),
+  layout_version INTEGER NOT NULL DEFAULT 1
+                 CHECK (typeof(layout_version) = 'integer' AND layout_version >= 1),
+  scene_version  INTEGER NOT NULL DEFAULT 1
+                 CHECK (typeof(scene_version) = 'integer' AND scene_version >= 1),
+  created_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS tb_minihome_inventory (
+  user_id     INTEGER NOT NULL REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  month       TEXT NOT NULL,
+  item_id     INTEGER NOT NULL,
+  acquired_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, month, item_id),
+  FOREIGN KEY (month, item_id) REFERENCES tb_minihome_month_item (month, item_id)
+);
+
+-- 사용자·날짜의 유일 제약은 요청 재시도와 동시 요청의 중복 지급을 막습니다.
+-- 최종 기록 저장·보유 추가·이력 추가는 다음 단계에서 같은 트랜잭션으로 처리합니다.
+-- 기록 재작성·삭제 후에도 지급 사실이 남도록 record_id에 종속시키지 않습니다.
+CREATE TABLE IF NOT EXISTS tb_minihome_reward (
+  user_id     INTEGER NOT NULL REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  reward_date TEXT NOT NULL CHECK (
+    date(reward_date, '+0 days') IS NOT NULL
+    AND reward_date = date(reward_date, '+0 days')
+  ),
+  month       TEXT NOT NULL CHECK (month = substr(reward_date, 1, 7)),
+  item_id     INTEGER NOT NULL,
+  granted_at  TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, reward_date),
+  FOREIGN KEY (user_id, month, item_id)
+    REFERENCES tb_minihome_inventory (user_id, month, item_id),
+  UNIQUE (user_id, month, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS tb_minihome_placement (
+  user_id  INTEGER NOT NULL,
+  month    TEXT NOT NULL,
+  slot_key TEXT NOT NULL,
+  item_id  INTEGER NOT NULL,
+  item_version INTEGER NOT NULL DEFAULT 1
+               CHECK (typeof(item_version) = 'integer' AND item_version >= 1),
+  PRIMARY KEY (user_id, month, slot_key),
+  FOREIGN KEY (user_id, month)
+    REFERENCES tb_minihome_room (user_id, month) ON DELETE CASCADE,
+  FOREIGN KEY (user_id, month, item_id)
+    REFERENCES tb_minihome_inventory (user_id, month, item_id),
+  FOREIGN KEY (item_id, slot_key)
+    REFERENCES tb_minihome_item_slot (item_id, slot_key)
+);
+-- 버전 보존·중복 배치 제약은 minihome_versions.sql에서 정의합니다.
+-- db.init_db()가 기존 테이블의 버전 열을 추가한 뒤 같은 트랜잭션에서 적용합니다.

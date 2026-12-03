@@ -16,6 +16,7 @@ from .schemas import DraftBaseline
 DEFAULT_DB_PATH = Path(__file__).resolve().parents[1] / "moodwave.db"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 AUDIO_SCHEMA_PATH = SCHEMA_PATH.with_name("audio_schema.sql")
+MINIHOME_VERSIONS_PATH = SCHEMA_PATH.with_name("minihome_versions.sql")
 
 # 기록 날짜는 한국 날짜로 정합니다. (SQLite CURRENT_TIMESTAMP는 UTC라서 쓰지 않음)
 # zoneinfo 대신 고정 +9시간을 써서 Windows에 tzdata가 없어도 동작합니다.
@@ -48,6 +49,7 @@ def init_db() -> None:
             add_taste_side_column(con)
             add_login_columns(con)
             init_audio_catalog(con)
+            add_minihome_versions(con)
         add_custom_song_source(con)
     finally:
         con.close()
@@ -78,6 +80,51 @@ def add_custom_song_source(con: sqlite3.Connection) -> None:
                 raise sqlite3.IntegrityError("곡 테이블 갱신 후 외래키를 검증하지 못했습니다.")
     finally:
         con.execute("PRAGMA foreign_keys = ON")
+
+
+def add_minihome_versions(con: sqlite3.Connection) -> None:
+    """기존 월별 방을 보존하면서 정수·배치 제약과 변경 불가능한 표시 버전을 추가합니다."""
+    for table, column in (
+        ("tb_minihome_room", "scene_version"),
+        ("tb_minihome_placement", "item_version"),
+    ):
+        columns = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+        if column not in columns:
+            con.execute(
+                f"ALTER TABLE {table} ADD COLUMN {column} INTEGER NOT NULL DEFAULT 1 "
+                f"CHECK (typeof({column}) = 'integer' AND {column} >= 1)"
+            )
+
+    # 잘못된 기존 값을 반올림하거나 중복 배치를 삭제하지 않고 전체 변경을 취소합니다.
+    for table, column in (
+        ("tb_minihome_room", "layout_version"),
+        ("tb_minihome_month_item", "reward_order"),
+    ):
+        invalid = con.execute(
+            f"SELECT 1 FROM {table} WHERE typeof({column}) != 'integer' OR {column} < 1 LIMIT 1"
+        ).fetchone()
+        if invalid:
+            raise sqlite3.IntegrityError(f"미니홈피 마이그레이션: {table}.{column}의 정수 값을 확인하세요.")
+
+    # executescript는 진행 중인 트랜잭션을 커밋하므로 완성된 SQL 문장별로 실행합니다.
+    # complete_statement로 트리거 내부의 세미콜론도 같은 문장에 유지합니다.
+    statement = ""
+    for line in MINIHOME_VERSIONS_PATH.read_text(encoding="utf-8").splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            con.execute(statement)
+            statement = ""
+    if statement.strip():
+        raise ValueError("미니홈피 버전 스키마에 끝나지 않은 SQL 문장이 있습니다.")
+
+    # 최초 전환 시점의 표시 정보를 1번 버전으로 보존합니다. 이후 재시작은 덮어쓰지 않습니다.
+    con.execute(
+        """INSERT INTO tb_minihome_item_version (item_id, version, name, image_path)
+           SELECT i.item_id, 1, i.name, i.image_path FROM tb_minihome_item i
+           WHERE NOT EXISTS (
+               SELECT 1 FROM tb_minihome_item_version v WHERE v.item_id = i.item_id AND v.version = 1
+           )"""
+    )
 
 
 def add_taste_side_column(con: sqlite3.Connection) -> None:
