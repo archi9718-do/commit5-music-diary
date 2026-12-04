@@ -156,7 +156,7 @@ h1:focus{outline:none}
 .icon.play:hover:not(:disabled){background:#c94462}
 .icon.queue-like{width:36px;height:36px;border-color:transparent;background:transparent;color:#4a3478}
 .icon.liked,.mini-like.liked{color:#b0304e}
-.reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:84px}
+.reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:36px}
 .mini-like{border:0;background:none;padding:4px;display:flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
 .player-spacer,.icon.player-like{flex:0 0 40px;width:40px;height:40px}
 .track-controls .link{min-height:26px;font-size:11px}
@@ -225,7 +225,7 @@ h1:focus{outline:none}
   .page-minihome .banner{display:none} /* 휴대폰에서는 하늘 그림 대신 방을 바로 보여 줌 */
   .minihome-frame{flex:1 1 0;height:auto;min-height:0}
 }
-@media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.player-spacer,.icon.player-like{flex-basis:34px;width:34px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:70px}.icon.queue-like{width:30px}.icon.play{width:34px;height:34px}.heading h1{font-size:21px}}
+@media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.player-spacer,.icon.player-like{flex-basis:34px;width:34px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:36px}.icon.queue-like{width:30px}.icon.play{width:34px;height:34px}.heading h1{font-size:21px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.lp-playing .lp-disc{animation:none}}
 .account-id{font-size:1.25em;letter-spacing:.04em}
 /* 취향 유형 결과 카드 */
