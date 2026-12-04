@@ -8,12 +8,14 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import Path as PathParam
 from pydantic import BaseModel, ConfigDict, Field
 
 from .audio import song_audio_urls
 from .auth import CurrentSession
 from .db import connect, utc_timestamp
 from .emotion_lp import LP_SIZE, read_emotion_lp
+from .owner import require_owner
 from .schemas import SIDES, Emotion, MoodAfter, Song, TasteSide
 
 router = APIRouter(prefix="/api/me", tags=["내 계정"])
@@ -150,6 +152,20 @@ def get_records(
         song["audio_url"] = urls.get(song["song_id"])
     response.headers["Cache-Control"] = "no-store"
     return {"records": records}
+
+
+@router.delete("/records/{record_id}", status_code=204, response_class=Response)
+def delete_record(record_id: Annotated[int, PathParam(gt=0)], session: CurrentSession):
+    """기록 하나를 지웁니다: 글·감정·추천곡과 반응, 이 기록으로 감정 LP에 새긴 곡까지.
+
+    미니홈피 보상은 기록과 따로 남기는 설계라 지우지 않습니다(받은 아이템은 그대로). 다른 계정의 기록은 404입니다.
+    """
+    with closing(connect()) as con, con:
+        require_owner(con, record_id, session.user_id)
+        # 새김 이력은 기록을 지우면 record_id만 비우게 되어 있어(ON DELETE SET NULL) 먼저 직접 지웁니다.
+        con.execute("DELETE FROM tb_user_lp_engraving WHERE record_id = ?", (record_id,))
+        con.execute("DELETE FROM tb_record WHERE record_id = ?", (record_id,))
+    return Response(status_code=204)
 
 
 @router.get("/lps", response_model=EmotionLP)

@@ -19,7 +19,7 @@ const PAGES={
   recommend:["오늘의 추천 음악","음악 감상"], player:["음악 감상","음악 감상"], replay:["음악 감상","LP 기록"], react:["곡에 반응 남기기","음악 감상"], complete:["감상 완료","음악 감상"],
   engrave:["LP 새김 확인","LP 기록"], engraved:["LP 새김 완료","LP 기록"], today:["오늘의 LP판","LP 기록"], history:["날짜별 기록","LP 기록"],
   me:["마이페이지","나의 기록"], "monthly-mood":["월간 감정 분석","나의 기록"], "monthly-music":["월간 음악 취향","나의 기록"], daytype:["Day Type","나의 기록"],
-  heard:["이렇게 들었어요","감정 확인"], survey:["평가 설문","나의 기록"],
+  heard:["이렇게 들었어요","감정 확인"], survey:["평가 설문","나의 기록"], withdraw:["회원 탈퇴","나의 기록"],
   "taste-welcome":["취향 조사","감정 확인"], "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
@@ -170,6 +170,7 @@ function Auth({mode,onSignedIn,onSwitch}){
   const signup=mode==="signup";
   const [loginId,setLoginId]=useState(""),[password,setPassword]=useState(""),[confirm,setConfirm]=useState(""),[busy,setBusy]=useState(false);
   const [error,setError]=useState(()=>location.hash.includes("expired")?"로그인이 끝났어요. 다시 로그인해 주세요.":"");
+  const withdrawn=location.hash.includes("withdrawn");
   async function submit(e){
     e.preventDefault();
     const id=loginId.trim();
@@ -181,6 +182,7 @@ function Auth({mode,onSignedIn,onSwitch}){
     catch(err){setError(err.status===422?"아이디는 영문 소문자와 숫자 4~20자, 비밀번호는 8~64자예요.":connectionMessage(err));setBusy(false);}
   }
   return <><Heading title={signup?"회원가입":"로그인"} desc={signup?"진행자가 알려 준 평가용 아이디(eval01 등)와 내가 정한 비밀번호로 가입해요.":"가입한 아이디와 비밀번호를 입력해요."}/>
+    {withdrawn&&<Notice>회원 탈퇴를 마쳤어요. 그동안 MoodWave를 써 주셔서 고마워요.</Notice>}
     <form className="surface auth-form" onSubmit={submit} noValidate>
       <label className="field">아이디<input name="login_id" value={loginId} onChange={e=>setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="login-id-hint" required/></label>
       <p className="small" id="login-id-hint">영문 소문자와 숫자 4~20자</p>
@@ -191,6 +193,29 @@ function Auth({mode,onSignedIn,onSwitch}){
     </form>
     <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
     <Notice>비밀번호는 원문으로 저장하지 않아요. 여러 사람이 쓰는 기기라 새로고침하면 다시 로그인해야 해요.</Notice></>;
+}
+// 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
+function Withdraw({onDone,onCancel}){
+  const [password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function submit(e){
+    e.preventDefault();
+    if(!password){setError("비밀번호를 입력해 주세요.");return;}
+    if(!window.confirm("정말 탈퇴할까요? 지운 기록은 되돌릴 수 없어요."))return;
+    setBusy(true);setError("");
+    try{await request("/auth/withdraw","POST",{password});onDone();}
+    catch(err){
+      setError(err.status===403?"비밀번호가 맞지 않아요.":err.status===429?"비밀번호를 여러 번 틀려 잠시 막혔어요. 5분 뒤 다시 시도해 주세요.":connectionMessage(err));
+      setBusy(false);
+    }
+  }
+  return <><Heading title="회원 탈퇴" desc="탈퇴하면 계정과 저장한 모든 내용이 바로 지워지고 되돌릴 수 없어요."/>
+    <div className="surface"><h2>함께 지워지는 것</h2><p>날짜별 감정 기록과 글, 추천곡과 반응, 감정 LP에 새긴 곡, 음악 취향 유형, 미니홈피 아이템과 방, 평가 설문</p><p className="small">같은 아이디로 다시 가입하면 빈 계정으로 시작해요.</p></div>
+    <form className="surface auth-form" onSubmit={submit} noValidate>
+      <label className="field">비밀번호 확인<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/></label>
+      {error&&<p className="notice warn" role="alert">{error}</p>}
+      <button className="btn primary" type="submit" disabled={busy}>{busy?"탈퇴하는 중":"탈퇴하기"}</button>
+    </form>
+    <div className="actions"><button className="link" type="button" disabled={busy} onClick={onCancel}>돌아가기</button></div></>;
 }
 function Survey({hasTaste,onFlash}){
   const [answers,setAnswers]=useState({}),[submittedAt,setSubmittedAt]=useState(null),[status,setStatus]=useState("loading"),[error,setError]=useState("");
@@ -289,6 +314,27 @@ export default function App(){
   const preferred=()=>go(entry);
   const startNew=()=>{if(pending.current)return;writePendingLP(null);setDraft(fresh());setResult(emptyResult);setPick(null);go("record");};
   const goToday=(day="")=>{if(pending.current)return;setViewDay(day);go("today");};
+  // 그날 기록 지우기: 서버에서 먼저 지우고(이미 지워졌으면 그대로 진행), 이 탭의 사본과 이어 하던 기록도 정리
+  function deleteRecord(record){
+    if(!window.confirm(`${dateLabel(record.day)} 기록을 지울까요? 글·감정·추천곡과 이 기록으로 LP에 새긴 곡이 함께 지워지고 되돌릴 수 없어요. 미니홈피에서 받은 아이템은 남아요.`))return;
+    return run(async()=>{
+      if(record.recordId){
+        try{await request(`/me/records/${record.recordId}`,"DELETE");}
+        catch(error){if(error.status!==404)throw error;}
+        if(readPendingLP()?.recordId===record.recordId)writePendingLP(null);
+      }
+      // 기다리는 사이 목록이 바뀌었을 수 있으므로 화면 목록과 이 탭의 사본 각각의 최신 값에서 그 날을 뺍니다.
+      const others=list=>list.filter(r=>r?.day!==record.day);
+      setRecords(others);
+      const stored=read(STORE,null);
+      const savedCopy=write(STORE,others(Array.isArray(stored)?stored:records));
+      if(record.recordId?draft.recordId===record.recordId:record.day===today)setDraft(fresh());
+      setFlash(savedCopy?"기록을 지웠어요."
+        :record.recordId?"서버 기록은 지웠지만 이 브라우저의 사본을 지우지 못했어요.":"이 브라우저의 기록을 지우지 못했어요.");
+      setViewDay("");
+      go("history");
+    },setFlash);
+  }
   useEffect(()=>{
     if(page!=="today"||!viewRecord?.recordId)return;
     let active=true;
@@ -759,6 +805,7 @@ export default function App(){
       case "audio-library":return <AudioLibrary/>;
       case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}<Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
+      case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":return <><Heading title="오늘의 기록" desc="오늘의 마음을 한 문장으로 남겨도 좋아요."/><form onSubmit={e=>{e.preventDefault();if(draft.input.trim())analyze(draft.input,"text");}}><div className="surface"><label className="field"><span className="field-title"><Icon name="note" size={18}/>오늘 있었던 일</span><textarea value={draft.input} maxLength={300} rows={6} onChange={e=>patch({input:e.target.value,mode:"text",recordId:null,demo:false})} placeholder="오늘은 어떤 기분이었나요?"/></label><div className="field-meta"><span>기록을 완료하면 입력한 글이 서버로 전송돼요.</span><span>{draft.input.length} / 300</span></div></div><div className="actions"><button className="btn primary" disabled={!draft.input.trim()} type="submit">기록 완료</button><Btn variant="secondary" onClick={optionalVoice}><Icon name="mic" size={17}/> 음성으로 기록</Btn><button type="button" className="link" onClick={manual}>감정 직접 선택</button></div></form></>;
       case "consent":return <><Heading title="음성 녹음 동의" desc="녹음을 시작하기 전에 확인해주세요."/><div className="surface consent"><Icon name="shield" size={32}/><h2>원본 음성은 저장하지 않아요</h2><p>녹음은 받아쓰기와 감정 추정을 위해 서버로 한 번 보내요. 서버는 받아쓴 글과 감정 결과를 저장해요. 녹음을 종료하거나 화면에서 나가면 마이크를 닫아요.</p><label className="checkline"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/> 안내를 읽고 마이크 사용에 동의해요.</label></div><div className="actions"><Btn disabled={!agreed} onClick={()=>go("voice")}>녹음 화면으로</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 기록하기</Btn></div></>;
@@ -778,9 +825,9 @@ export default function App(){
       case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{if(!draft.demo)rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
       case "engrave":return <><Heading title="LP 새김 확인" desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<Notice>서버에 기록을 저장하고 내역에서 날짜별로 볼 수 있어요.</Notice><div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"engraved")}>LP판에 새기기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><button className="link" onClick={back}>돌아가기</button></div></>;
       case "engraved":return <><Heading title="LP 새김 완료" desc={`${Object.values(viewRecord?.tracks??{}).filter(t=>t.engraved).length}곡을 LP판에 담았어요.`}/>{rewardCard}<LP done/><div className="surface mini-list">{(viewRecord?.trackIds??[]).filter(id=>viewRecord?.tracks[id]?.engraved).map(id=><p key={id}><Icon name="check" size={16}/>{savedTrack(viewRecord,id)?.title}</p>)}</div><div className="actions"><Btn onClick={()=>goToday(viewDay||today)}>LP판 보기</Btn></div></>;
-      case "today":return <><Heading title={viewDay&&viewDay!==today?"그날의 LP판":"오늘의 LP판"} desc={`${(viewDay||today).slice(0,4)}년 ${dateLabel(viewDay||today)}`}/>{rewardCard}{viewRecord?<><div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={viewRecord.mood}/><p>{viewRecord.input||"감정만 기록했어요."}</p></div></div>{viewRecord.response&&<p className="daily-response">감상 후 기분 · <strong>{viewRecord.response}</strong></p>}</div><h2 className="section-title">{viewDay&&viewDay!==today?"그날의 추천 음악":"오늘의 추천 음악"}</h2><SavedTracks record={viewRecord} onPlay={(tracks,i)=>replayTracks(tracks,i,viewRecord.day)}/></>:<div className="empty"><SpotArt name="empty-crate"/><strong>아직 저장한 기록이 없어요.</strong><p>기록을 마치면 여기에 LP판이 쌓여요.</p></div>}<div className="actions"><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 보기</Btn>{!viewRecord&&<Btn onClick={startNew}>오늘을 기록하기</Btn>}</div></>;
+      case "today":return <><Heading title={viewDay&&viewDay!==today?"그날의 LP판":"오늘의 LP판"} desc={`${(viewDay||today).slice(0,4)}년 ${dateLabel(viewDay||today)}`}/>{rewardCard}{viewRecord?<><div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={viewRecord.mood}/><p>{viewRecord.input||"감정만 기록했어요."}</p></div></div>{viewRecord.response&&<p className="daily-response">감상 후 기분 · <strong>{viewRecord.response}</strong></p>}</div><h2 className="section-title">{viewDay&&viewDay!==today?"그날의 추천 음악":"오늘의 추천 음악"}</h2><SavedTracks record={viewRecord} onPlay={(tracks,i)=>replayTracks(tracks,i,viewRecord.day)}/></>:<div className="empty"><SpotArt name="empty-crate"/><strong>아직 저장한 기록이 없어요.</strong><p>기록을 마치면 여기에 LP판이 쌓여요.</p></div>}<div className="actions"><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 보기</Btn>{!viewRecord&&<Btn onClick={startNew}>오늘을 기록하기</Btn>}{viewRecord&&<button className="link danger" disabled={busy} onClick={()=>deleteRecord(viewRecord)}>이 기록 삭제</button>}</div></>;
       case "history":return <><Heading title="날짜별 기록" desc="기억하고 싶은 날의 감정과 음악을 다시 만나요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="cards">{thisMonth.map(r=><button key={r.day} className="history-row" onClick={()=>goToday(r.day)}><LP small/><span><span className="history-top"><strong>{dateLabel(r.day)}</strong><Mood id={r.mood}/></span><small>{savedTrack(r,(r.trackIds??[]).find(id=>r.tracks[id]?.engraved)??r.trackIds?.[0])?.title??"감정 기록"}</small></span><Icon name="next"/></button>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 저장한 기록이 없어요.</p></div>}<div className="actions"><Btn onClick={startNew}>오늘을 기록하기</Btn></div></>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
+      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;

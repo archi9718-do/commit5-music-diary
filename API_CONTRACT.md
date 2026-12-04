@@ -72,9 +72,11 @@
 | POST | `/api/auth/signup` | `{"login_id":"eval01","password":"<비밀번호>"}` | **201** `{"token":"<token>","login_id":"eval01"}` |
 | POST | `/api/auth/login` | 가입과 같은 형식 | **200** 가입과 같은 응답 |
 | POST | `/api/auth/logout` | 없음 | **204** (본문 없음) |
+| POST | `/api/auth/withdraw` | `{"password":"..."}` | **204** 회원 탈퇴(계정·모든 기록·LP·미니홈피·설문·세션 삭제). 비밀번호가 틀리면 **403**, 로그인처럼 5번 틀리면 **429** |
 | GET | `/api/me` | 없음 | **200** `{"login_id":"eval01","taste_offered":false}` |
 | POST | `/api/me/taste-offer` | 없음 | **200** `{"claimed":true}` (이 계정의 처음 요청만 `true`) |
 | GET | `/api/me/records` | 선택 쿼리 `month=YYYY-MM` | **200** `{"records":[...]}` |
+| DELETE | `/api/me/records/{record_id}` | 없음 | **204** 기록 삭제(글·감정·추천곡·반응·이 기록으로 LP에 새긴 곡). 미니홈피 보상은 남김. 다른 계정 기록은 **404** |
 | GET | `/api/me/lps` | 필수 쿼리 `emotion=좋음` | **200** 감정별 현재 LP |
 | GET | `/api/me/taste` | 없음 | **200** 취향 결과 또는 `null` |
 | PUT | `/api/me/taste` | `{"answers":[...]}` | **200** 저장한 취향 결과 |
