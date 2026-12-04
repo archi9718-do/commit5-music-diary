@@ -782,7 +782,7 @@ h1 > span {
   translate: calc(3% * var(--item-light-side)) 3%;
 }
 
-.placed-item[data-surface="floor"][data-flat-artwork]::before {
+.placed-item[data-surface="floor"]:is([data-flat-artwork], [data-floor-covering])::before {
   content: none;
 }
 
@@ -800,7 +800,8 @@ h1 > span {
 }
 
 .placed-item[tabindex]:hover,
-.placed-item[tabindex]:active {
+.placed-item[tabindex]:active,
+.placed-item[tabindex]:focus-within {
   border-color: #6a548995;
   border-style: dashed;
 }
@@ -821,6 +822,11 @@ button:focus-visible,
 select:focus-visible {
   outline: 3px solid rgba(221, 111, 169, 0.4);
   outline-offset: 3px;
+}
+
+/* 편집 중에도 누른(초점이 있는) 아이템에만 회전·크기·보관 버튼을 보여 줌 */
+.placed-item:not(:focus-within, .is-rotating, .is-resizing) .room-item-controls {
+  visibility: hidden;
 }
 
 .room-item-controls {

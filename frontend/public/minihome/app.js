@@ -117,17 +117,15 @@ const ROOM_ART = {
   winter: "assets/room-winter.png",
 };
 
-// Coordinates of the three wall–floor junctions in each background image (%).
-const ROOM_FLOOR_EDGE = {
-  spring: { leftY: 73, cornerX: 50, cornerY: 42, rightY: 76 },
-  summer: { leftY: 76, cornerX: 50, cornerY: 50, rightY: 81 },
-  autumn: { leftY: 76, cornerX: 47, cornerY: 48, rightY: 80 },
-  winter: { leftY: 71, cornerX: 50, cornerY: 46, rightY: 72 },
-};
+// 벽·바닥 경계와 겹침 순서 계산은 room-surface.js에 있습니다(시험과 같이 씀).
+const { roomSurface, itemLayer } = globalThis.MoodRoomSurface;
 
+// 벽에 납작하게 붙는 장식
 const FLAT_WALL_ITEMS = new Set([
-  "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath",
+  "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath", "string-lights",
 ]);
+// 바닥에 까는 것: 그림자 없이 세워 두는 가구보다 아래에 그림
+const FLOOR_COVERINGS = new Set(["check-rug", "round-rug", "maple-leaves"]);
 const DIRECTIONAL_FURNITURE = new Set([
   "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
 ]);
@@ -414,15 +412,9 @@ function setRoomItemPosition(element, x, y) {
   element.style.setProperty("--item-anchor-x", `${x}cqw`);
   element.style.setProperty("--item-anchor-y", `${y}cqh`);
 
-  const { leftY, cornerX, cornerY, rightY } = ROOM_FLOOR_EDGE[element.dataset.season];
-  const onRight = x >= cornerX;
-  const slope = onRight ? (rightY - cornerY) / (100 - cornerX) : (cornerY - leftY) / cornerX;
-  const floorY = cornerY + (x - cornerX) * slope;
-  const surface = y >= floorY ? "floor" : onRight ? "right-wall" : "left-wall";
+  const { surface, onRight, slope, floorY, distanceFromCorner } = roomSurface(element.dataset.season, x, y);
   const aspectRatio = Number(element.dataset.roomAspectRatio);
   const flatArtwork = element.dataset.flatArtwork === "true";
-  const wallWidth = onRight ? 100 - cornerX : cornerX;
-  const distanceFromCorner = clamp(Math.abs(x - cornerX) / wallWidth, 0, 1);
   element.dataset.surface = surface;
   // Flat decorations follow the wall plane. Upright objects only turn slightly toward it.
   const wallSlope = flatArtwork ? slope : slope * 0.35;
@@ -435,9 +427,8 @@ function setRoomItemPosition(element, x, y) {
   element.style.setProperty("--sprite-facing", onRight && DIRECTIONAL_FURNITURE.has(element.dataset.itemId) ? "-1" : "1");
   element.style.setProperty("--floor-depth", String(0.9 + 0.17 * clamp((y - floorY) / (100 - floorY), 0, 1)));
   // Keep flat floor pieces beneath upright furniture, then draw nearer pieces in front.
-  const flatOnFloor = flatArtwork || element.dataset.itemId.endsWith("-rug");
-  const layer = surface === "floor" ? (flatOnFloor ? 1000 : 2000) : 0;
-  element.style.setProperty("--item-layer", String(layer + Math.round(y * 10)));
+  const flatOnFloor = flatArtwork || element.dataset.floorCovering === "true";
+  element.style.setProperty("--item-layer", String(itemLayer(surface, flatOnFloor, y)));
 }
 
 function clamp(value, min, max) {
@@ -644,7 +635,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     element.dataset.season = season;
     element.dataset.roomAspectRatio = readOnly ? "1.65" : "1.28";
     if (FLAT_WALL_ITEMS.has(item.id)) element.dataset.flatArtwork = "true";
-    if (item.id.endsWith("-rug")) element.dataset.floorCovering = "true";
+    if (FLOOR_COVERINGS.has(item.id)) element.dataset.floorCovering = "true";
     const editable = !readOnly && !placementComplete;
     element.title = editable ? `${item.name} · 끌어서 옮기기` : item.name;
     element.setAttribute("role", editable ? "group" : "img");
@@ -703,7 +694,7 @@ function renderRoom() {
   placementButton.textContent = state.placementComplete ? "배치 편집" : "배치 완료";
   $("#roomPlacementStatus").textContent = state.placementComplete
     ? "아이템 배치를 마쳤어요."
-    : "↻를 둘레로 끌면 회전하고, 대각선 화살표를 끌면 크기가 바뀌어요.";
+    : "아이템을 끌어 옮기세요. 아이템을 누르면 ↻ 회전, ↘ 크기, × 보관함 버튼이 나와요.";
   $("#roomEmptyNote").classList.toggle("is-hidden", state.placedItems.length > 0);
 }
 
@@ -817,6 +808,8 @@ function returnItemToInventory(placementId) {
 function startDragging(event, element, placementId) {
   if (event.button !== 0 || event.target.closest("button, .item-resize-handle")) return;
   event.preventDefault();
+  // 누른 아이템에만 회전·크기·보관 버튼이 보이도록 초점을 줌
+  element.focus({ preventScroll: true });
   element.setPointerCapture(event.pointerId);
   activeDrag = {
     element,
@@ -892,15 +885,13 @@ function placeItemAt(x, y) {
   const item = getItem(selectedItemId);
   state.inventory[selectedItemId] -= 1;
   state.placementComplete = false;
-  state.placedItems.push({
-    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
-    itemId: selectedItemId,
-    x,
-    y,
-  });
+  const placementId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  state.placedItems.push({ id: placementId, itemId: selectedItemId, x, y });
   selectedItemId = null;
   saveState();
   render();
+  // 방금 놓은 아이템에 바로 회전·크기 버튼이 보이게 함
+  document.querySelector(`#roomItems [data-placement-id="${placementId}"]`)?.focus({ preventScroll: true });
   showToast(`${item.name}을(를) 방에 놓았어요. 끌어서 위치를 바꿀 수 있어요.`);
 }
 
