@@ -183,6 +183,7 @@ h1:focus{outline:none}
 .daily-response strong{color:#4a3478}
 .saved-track{padding:8px 10px}
 .saved-track .cover{width:52px;height:52px}
+.saved-body{flex:1;min-width:0}
 
 /* 날짜별 기록 */
 .month-picker{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;margin:0 auto 16px;background:var(--card);border:2px solid var(--line-strong);border-radius:999px;padding:3px 6px}
