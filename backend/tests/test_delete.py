@@ -15,12 +15,13 @@ client = test_login.client
 
 BASE_IDS = [f"deam_{number}" for number in range(100, 110)]
 SONGS = ["deam_200", "deam_201", "deam_202"]
+OTHER_SONGS = ["deam_203", "deam_204", "deam_205"]
 
 
-def saved_record(client, monkeypatch, headers, day):
+def saved_record(client, monkeypatch, headers, day, songs=SONGS):
     """그날 기록을 저장하고 첫 곡을 LP에 새깁니다."""
     monkeypatch.setattr(db, "today_kst", lambda: day)
-    record_id, version = recommend_for_lp(client, monkeypatch, headers, "좋음", SONGS)
+    record_id, version = recommend_for_lp(client, monkeypatch, headers, "좋음", songs)
     assert engrave(client, headers, record_id, version, [1]).status_code == 200
     return record_id
 
@@ -48,8 +49,13 @@ def test_delete_record_removes_it_and_its_engraving_but_keeps_minihome_reward(cl
     other = sign_in(client, "eval02")
     seed_emotion_lp("좋음", BASE_IDS)
     first = saved_record(client, monkeypatch, owner, "2026-12-01")
-    second = saved_record(client, monkeypatch, owner, "2026-12-02")
-    assert emotion_lp(client, owner, "좋음")["songs"][0]["song_id"] == "deam_200"
+    second = saved_record(client, monkeypatch, owner, "2026-12-02", OTHER_SONGS)
+
+    def first_two_slots():
+        return [(song["song_id"], song["source"]) for song in emotion_lp(client, owner, "좋음")["songs"][:2]]
+
+    # 날마다 다른 곡을 새겨 1·2번 자리가 각각 내 곡
+    assert first_two_slots() == [("deam_200", "engraved"), ("deam_203", "engraved")]
     rewards = client.get("/api/me/minihome", headers=owner).json()["rewards"]
 
     url = f"/api/me/records/{second}"
@@ -64,8 +70,8 @@ def test_delete_record_removes_it_and_its_engraving_but_keeps_minihome_reward(cl
     with closing(db.connect()) as con:
         for table in ("tb_record_song", "tb_saved_record", "tb_user_lp_engraving"):
             assert con.execute(f"SELECT count(*) FROM {table} WHERE record_id = ?", (second,)).fetchone()[0] == 0
-    # 지운 기록으로 새긴 곡이 빠지고 첫째 날 새김이 다시 1번 자리
-    assert emotion_lp(client, owner, "좋음")["songs"][0]["song_id"] == "deam_200"
+    # 지운 기록으로 새긴 2번 자리는 기본곡으로 돌아가고, 첫째 날 새김은 그대로
+    assert first_two_slots() == [("deam_200", "engraved"), (BASE_IDS[1], "base")]
     with closing(db.connect()) as con:
         engraved = con.execute("SELECT record_id FROM tb_user_lp_engraving").fetchall()
     assert [row["record_id"] for row in engraved] == [first]
@@ -74,7 +80,7 @@ def test_delete_record_removes_it_and_its_engraving_but_keeps_minihome_reward(cl
     assert rewards  # 저장할 때 보상을 받아 둔 상태에서 비교
 
     # 지운 날에 다시 기록할 수 있음
-    again = saved_record(client, monkeypatch, owner, "2026-12-02")
+    again = saved_record(client, monkeypatch, owner, "2026-12-02", OTHER_SONGS)
     assert again != second
     assert {record["record_id"] for record in history(client, owner)} == {first, again}
 

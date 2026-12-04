@@ -323,10 +323,14 @@ export default function App(){
         catch(error){if(error.status!==404)throw error;}
         if(readPendingLP()?.recordId===record.recordId)writePendingLP(null);
       }
-      const next=records.filter(r=>r.day!==record.day);
-      setRecords(next);
+      // 기다리는 사이 목록이 바뀌었을 수 있으므로 화면 목록과 이 탭의 사본 각각의 최신 값에서 그 날을 뺍니다.
+      const others=list=>list.filter(r=>r?.day!==record.day);
+      setRecords(others);
+      const stored=read(STORE,null);
+      const savedCopy=write(STORE,others(Array.isArray(stored)?stored:records));
       if(record.recordId?draft.recordId===record.recordId:record.day===today)setDraft(fresh());
-      setFlash(write(STORE,next)?"기록을 지웠어요.":"서버 기록은 지웠지만 이 브라우저의 사본을 지우지 못했어요.");
+      setFlash(savedCopy?"기록을 지웠어요."
+        :record.recordId?"서버 기록은 지웠지만 이 브라우저의 사본을 지우지 못했어요.":"이 브라우저의 기록을 지우지 못했어요.");
       setViewDay("");
       go("history");
     },setFlash);
