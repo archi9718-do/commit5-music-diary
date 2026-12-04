@@ -280,7 +280,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .empty-art .art,.status-art .art{object-fit:contain;image-rendering:auto}
 .empty-art:not(:has(img)),.status-art:not(:has(img)){display:none}
 /* 나의 LP · 감정별 LP (픽셀 표지는 확대해도 또렷하게) */
-.emotion-shelf-desc{text-align:center;margin:-4px 0 10px}
 .emotion-shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .emotion-record{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:4px;transition:transform .15s}
 .emotion-record img{display:block;width:100%;height:auto;image-rendering:pixelated}
