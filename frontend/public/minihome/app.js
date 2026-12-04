@@ -117,15 +117,8 @@ const ROOM_ART = {
   winter: "assets/room-winter.png",
 };
 
-// 벽·바닥 경계와 겹침 순서 계산은 room-surface.js에 있습니다(시험과 같이 씀).
-const { roomSurface, itemLayer } = globalThis.MoodRoomSurface;
-
-// 벽에 납작하게 붙는 장식
-const FLAT_WALL_ITEMS = new Set([
-  "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath", "string-lights",
-]);
-// 바닥에 까는 것: 그림자 없이 세워 두는 가구보다 아래에 그림
-const FLOOR_COVERINGS = new Set(["check-rug", "round-rug", "maple-leaves"]);
+// 벽·바닥 계산, 벽/바닥 아이템 구분, 계절 아이템 그림 규칙은 room-surface.js에 있습니다(시험과 같이 씀).
+const { FLAT_WALL_ITEMS, FLOOR_COVERINGS, roomSurface, fitToSurface, spriteSeason, itemLayer } = globalThis.MoodRoomSurface;
 const DIRECTIONAL_FURNITURE = new Set([
   "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
 ]);
@@ -314,7 +307,7 @@ function setRoomTheme(stage, season) {
 }
 
 function itemSpritePath(itemId, season) {
-  return `assets/items/${itemId}-${SEASONS[season] ? season : "spring"}.png`;
+  return `assets/items/${itemId}-${spriteSeason(itemId, SEASONS[season] ? season : "spring")}.png`;
 }
 
 function renderInventory() {
@@ -352,7 +345,10 @@ function renderInventory() {
 
   $("#roomHint").textContent = selectedItemId
     ? `${getItem(selectedItemId).name}을(를) 놓고 싶은 곳을 눌러주세요. 키보드는 방에서 Enter를 누르면 가운데에 놓여요.`
-    : "아이템을 고른 뒤 방을 눌러 배치해 보세요.";
+    : state.placementComplete
+      ? "배치 편집을 누르면 다시 꾸밀 수 있어요."
+      : "아이템을 고른 뒤 방을 눌러 배치해 보세요.";
+  renderPlacementStatus();
   $("#inventoryHelp").textContent = selectedItemId
     ? "방 안을 누르면 선택한 아이템이 배치돼요."
     : totalInventory()
@@ -406,7 +402,9 @@ function enableInventoryDrag(list) {
   }, true);
 }
 
-function setRoomItemPosition(element, x, y) {
+// 아이템을 놓을 수 있는 면(벽 또는 바닥)으로 맞춘 위치에 그리고, 맞춘 위치를 돌려줍니다.
+function setRoomItemPosition(element, rawX, rawY) {
+  const { x, y } = fitToSurface(element.dataset.season, element.dataset.itemId, rawX, rawY);
   element.style.left = `${x}%`;
   element.style.top = `${y}%`;
   element.style.setProperty("--item-anchor-x", `${x}cqw`);
@@ -429,6 +427,7 @@ function setRoomItemPosition(element, x, y) {
   // Keep flat floor pieces beneath upright furniture, then draw nearer pieces in front.
   const flatOnFloor = flatArtwork || element.dataset.floorCovering === "true";
   element.style.setProperty("--item-layer", String(itemLayer(surface, flatOnFloor, y)));
+  return { x, y };
 }
 
 function clamp(value, min, max) {
@@ -687,14 +686,21 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
   });
 }
 
+// 방 바로 아래 안내: 보관함에서 아이템을 고르면 화면이 방으로 올라가므로, 무엇을 골랐고 어디를 누르면 되는지 여기서도 알려 줌
+function renderPlacementStatus() {
+  $("#roomPlacementStatus").textContent = selectedItemId
+    ? `${getItem(selectedItemId).name}을(를) 골랐어요. 방에서 놓을 곳을 눌러주세요.`
+    : state.placementComplete
+      ? "아이템 배치를 마쳤어요."
+      : "아이템을 끌어 옮기세요. 아이템을 누르면 ↻ 회전, ↘ 크기, × 보관함 버튼이 나와요.";
+}
+
 function renderRoom() {
   renderRoomItems($("#roomItems"), state.placedItems, seasonForMonth(state.currentMonth), false, state.placementComplete);
   const placementButton = $("#roomPlacementButton");
   placementButton.disabled = state.placedItems.length === 0;
   placementButton.textContent = state.placementComplete ? "배치 편집" : "배치 완료";
-  $("#roomPlacementStatus").textContent = state.placementComplete
-    ? "아이템 배치를 마쳤어요."
-    : "아이템을 끌어 옮기세요. 아이템을 누르면 ↻ 회전, ↘ 크기, × 보관함 버튼이 나와요.";
+  renderPlacementStatus();
   $("#roomEmptyNote").classList.toggle("is-hidden", state.placedItems.length > 0);
 }
 
@@ -824,9 +830,8 @@ function moveDragging(event) {
   const stage = $("#roomStage").getBoundingClientRect();
   const x = clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96);
   const y = clamp(((event.clientY - stage.top) / stage.height) * 100, 8, 92);
-  setRoomItemPosition(activeDrag.element, x, y);
   activeDrag.moved = true;
-  activeDrag.position = { x, y };
+  activeDrag.position = setRoomItemPosition(activeDrag.element, x, y);
 }
 
 function stopDragging(event) {
@@ -866,9 +871,9 @@ function moveWithKeyboard(event, element, placement) {
   if (!step || event.target !== element) return;
   event.preventDefault();
   const size = event.shiftKey ? 8 : 2;
-  placement.x = clamp(placement.x + step[0] * size, 4, 96);
-  placement.y = clamp(placement.y + step[1] * size, 8, 92);
-  setRoomItemPosition(element, placement.x, placement.y);
+  Object.assign(placement, setRoomItemPosition(
+    element, clamp(placement.x + step[0] * size, 4, 96), clamp(placement.y + step[1] * size, 8, 92),
+  ));
   window.clearTimeout(keyboardSaveTimer);
   keyboardSaveTimer = window.setTimeout(saveState, 400);
 }
@@ -886,7 +891,8 @@ function placeItemAt(x, y) {
   state.inventory[selectedItemId] -= 1;
   state.placementComplete = false;
   const placementId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  state.placedItems.push({ id: placementId, itemId: selectedItemId, x, y });
+  const fitted = fitToSurface(seasonForMonth(state.currentMonth), selectedItemId, x, y);
+  state.placedItems.push({ id: placementId, itemId: selectedItemId, ...fitted });
   selectedItemId = null;
   saveState();
   render();

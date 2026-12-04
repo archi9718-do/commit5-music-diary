@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "../public/minihome/room-surface.js";
+import {readFileSync} from "node:fs";
+import {ITEM_SEASONS as APP_ITEM_SEASONS, itemSpriteSeason} from "../src/minihomeItems.js";
 
-const {ROOM_FLOOR_EDGE, roomSurface, itemLayer} = globalThis.MoodRoomSurface;
+const {ROOM_FLOOR_EDGE, WALL_ITEMS, FLAT_WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, roomSurface, fitToSurface, spriteSeason, itemLayer} = globalThis.MoodRoomSurface;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
 test("사계절 모두 벽과 바닥 경계가 정해져 있다", () => {
@@ -39,4 +41,57 @@ test("겹침 순서: 벽 < 러그 < 가구, 같은 층에서는 앞쪽이 위", 
   const chairBehind = itemLayer("floor", false, 60);
   const chairFront = itemLayer("floor", false, 90);
   assert.ok(wall < rug && rug < chairBehind && chairBehind < chairFront);
+});
+
+test("서 있는 가구는 벽 위치에 놓아도 바닥으로 내려온다", () => {
+  for (const season of SEASONS) {
+    for (const [x, y] of [[10, 20], [50, 10], [90, 30], [20, 60]]) {
+      const fitted = fitToSurface(season, "bookshelf", x, y);
+      assert.equal(fitted.x, x);
+      assert.equal(roomSurface(season, fitted.x, fitted.y).surface, "floor", `${season} ${x},${y}`);
+    }
+    // 이미 바닥이면 그대로
+    assert.deepEqual(fitToSurface(season, "bed", 30, 90), {x: 30, y: 90});
+  }
+});
+
+test("벽 장식은 바닥 위치에 놓아도 벽으로 올라간다", () => {
+  for (const season of SEASONS) {
+    for (const itemId of ["clock", "hanging-plant", "pendant"]) {
+      for (const [x, y] of [[10, 90], [50, 70], [90, 92]]) {
+        const fitted = fitToSurface(season, itemId, x, y);
+        assert.notEqual(roomSurface(season, fitted.x, fitted.y).surface, "floor", `${season} ${itemId} ${x},${y}`);
+        assert.ok(fitted.y >= 8, "방 위쪽 끝을 넘지 않음");
+      }
+    }
+    assert.deepEqual(fitToSurface(season, "picture", 20, 30), {x: 20, y: 30});
+  }
+});
+
+test("한 번 맞춘 위치는 다시 맞춰도 그대로다", () => {
+  for (const season of SEASONS) {
+    for (const itemId of ["sofa", "wreath"]) {
+      const once = fitToSurface(season, itemId, 37, 55);
+      assert.deepEqual(fitToSurface(season, itemId, once.x, once.y), once);
+    }
+  }
+});
+
+test("벽 아이템·바닥 깔개 분류", () => {
+  for (const itemId of FLAT_WALL_ITEMS) assert.ok(WALL_ITEMS.has(itemId), itemId);
+  for (const itemId of FLOOR_COVERINGS) assert.ok(!WALL_ITEMS.has(itemId), itemId);
+  assert.ok(WALL_ITEMS.has("string-lights") && FLOOR_COVERINGS.has("maple-leaves"));
+});
+
+test("계절 아이템은 방 계절과 상관없이 제 계절 그림을 쓴다", () => {
+  assert.equal(spriteSeason("maple-leaves", "summer"), "autumn");
+  assert.equal(spriteSeason("snowman", "spring"), "winter");
+  assert.equal(spriteSeason("sofa", "summer"), "summer");
+  // 앱의 보상 알림(src/minihomeItems.js)과 같은 규칙
+  assert.deepEqual(APP_ITEM_SEASONS, {...ITEM_SEASONS});
+  assert.equal(itemSpriteSeason("pumpkin", "winter"), "autumn");
+  // 정한 계절 그림 파일이 실제로 있음
+  for (const [itemId, season] of Object.entries(ITEM_SEASONS)) {
+    readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${season}.png`, import.meta.url));
+  }
 });

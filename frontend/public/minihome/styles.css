@@ -303,6 +303,9 @@ h1 > span {
   margin: 6px 0 0;
   color: #9c8da5;
   font-size: 10px;
+  /* 좁은 화면에서 '보/세요'처럼 낱말 중간에서 끊기지 않고 두 줄이 고르게 나뉘게 함 */
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .live-badge {
