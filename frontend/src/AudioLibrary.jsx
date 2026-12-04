@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from "react";
-import {apiUrl, request} from "./api.js";
+import {apiUrl, checkSessionAfterAudioError, request} from "./api.js";
 
 export default function AudioLibrary() {
   const [tracks, setTracks] = useState(null);
@@ -42,7 +42,7 @@ export default function AudioLibrary() {
         </label>
         {track && <audio key={track.audio_id} ref={audio} controls preload="metadata"
           aria-label={`${track.title} 재생`} src={apiUrl(track.audio_url)}
-          onError={() => setPlayError(true)} />}
+          onError={() => {setPlayError(true);checkSessionAfterAudioError();}} />}
         {playError && <>
           <p role="alert">이 음원을 불러오지 못했어요.</p>
           <button type="button" className="btn secondary" onClick={() => {

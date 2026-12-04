@@ -1,0 +1,51 @@
+{
+  "_설명": "감정별 LP의 기본곡(대표곡) 10곡씩. 순서가 LP 자리 1~10번입니다. song_id는 팀 음원 목록(tb_audio)의 ID이고, 제목·가수는 곡 정보가 아직 없을 때만 씁니다. 감정 폴더 → 서비스 감정: 기쁨 → 좋음, 평온함 → 무난함, 슬픔 → 가라앉음, 분노·불안 → 예민함",
+  "좋음": [
+    {"song_id": "custom_114", "title": "Dynamite", "artist": "BTS"},
+    {"song_id": "custom_110", "title": "붉은 노을", "artist": "BIGBANG"},
+    {"song_id": "custom_121", "title": "Watermelon Sugar", "artist": "Harry Styles"},
+    {"song_id": "custom_147", "title": "좋은 날", "artist": "아이유"},
+    {"song_id": "custom_128", "title": "Super Shy", "artist": "NewJeans"},
+    {"song_id": "custom_144", "title": "다시 만난 세계", "artist": "소녀시대"},
+    {"song_id": "custom_108", "title": "Dancing Queen", "artist": "ABBA"},
+    {"song_id": "custom_118", "title": "DOC와 춤을", "artist": "DJ DOC"},
+    {"song_id": "custom_119", "title": "Levitating", "artist": "Dua Lipa"},
+    {"song_id": "custom_126", "title": "Good As Hell", "artist": "Lizzo"}
+  ],
+  "무난함": [
+    {"song_id": "custom_100", "title": "별 보러 가자", "artist": "적재"},
+    {"song_id": "custom_096", "title": "수고했어, 오늘도", "artist": "옥상달빛"},
+    {"song_id": "custom_095", "title": "밤편지", "artist": "아이유"},
+    {"song_id": "custom_105", "title": "Summer", "artist": "히사이시 조"},
+    {"song_id": "custom_093", "title": "오래된 노래", "artist": "스탠딩 에그"},
+    {"song_id": "custom_103", "title": "모든 날, 모든 순간", "artist": "폴킴"},
+    {"song_id": "custom_005", "title": "Square", "artist": "백예린"},
+    {"song_id": "custom_065", "title": "선인장", "artist": "남우현, 심규선"},
+    {"song_id": "custom_091", "title": "도망가자", "artist": "선우정아"},
+    {"song_id": "custom_087", "title": "시간아 천천히", "artist": "이진아"}
+  ],
+  "가라앉음": [
+    {"song_id": "custom_058", "title": "눈 떠보니 이별이더라", "artist": "포맨"},
+    {"song_id": "custom_053", "title": "너를 위해", "artist": "임재범"},
+    {"song_id": "custom_054", "title": "주저하는 연인들을 위해", "artist": "잔나비"},
+    {"song_id": "custom_055", "title": "너였다면", "artist": "정승환"},
+    {"song_id": "custom_050", "title": "그런 사람 또 없습니다", "artist": "이승철"},
+    {"song_id": "custom_049", "title": "인연", "artist": "이선희"},
+    {"song_id": "custom_031", "title": "솔직하게 말해서 나", "artist": "김나영"},
+    {"song_id": "custom_011", "title": "헤어지던 밤", "artist": "어쿠루브"},
+    {"song_id": "custom_035", "title": "눈의 꽃", "artist": "박효신"},
+    {"song_id": "custom_029", "title": "서른 즈음에", "artist": "김광석"}
+  ],
+  "예민함": [
+    {"song_id": "custom_156", "title": "TOMBOY", "artist": "(G)I-DLE"},
+    {"song_id": "custom_163", "title": "MIC Drop", "artist": "BTS"},
+    {"song_id": "custom_170", "title": "삐딱하게", "artist": "G-DRAGON"},
+    {"song_id": "custom_181", "title": "good 4 u", "artist": "Olivia Rodrigo"},
+    {"song_id": "custom_193", "title": "삐삐", "artist": "아이유"},
+    {"song_id": "custom_165", "title": "Till I Collapse", "artist": "Eminem"},
+    {"song_id": "custom_195", "title": "BORN HATER", "artist": "에픽하이"},
+    {"song_id": "custom_162", "title": "DDU-DU DDU-DU", "artist": "BLACKPINK"},
+    {"song_id": "custom_160", "title": "뱅뱅뱅", "artist": "BIGBANG"},
+    {"song_id": "custom_158", "title": "Next Level", "artist": "aespa"}
+  ]
+}

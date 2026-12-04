@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS tb_user (
                         CHECK (record_consent_agreed IN (0, 1)),        -- 녹음·기록 동의 0/1
   taste_answers         TEXT    CHECK (taste_answers IS NULL OR json_valid(taste_answers)),
   taste_taken_at        TEXT,
-  taste_offered_at      TEXT                                            -- 취향 검사를 권한 일시, 계정당 한 번 (없으면 NULL)
+  taste_offered_at      TEXT,                                           -- 취향 검사를 권한 일시, 계정당 한 번 (없으면 NULL)
+  pet                   TEXT    NOT NULL DEFAULT 'dog' CHECK (pet IN ('dog', 'cat', 'hamster')) -- 내역 달력 캐릭터
 );
 
 CREATE TABLE IF NOT EXISTS tb_session (

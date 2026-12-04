@@ -8,9 +8,44 @@ const base = evaluation || import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
   : (import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const apiUrl = path => `${base}${path}`;
 
-// 로그인 토큰은 메모리에만 둠 (공용 평가 PC 대비, 로그인 설계 5.2절). 새로고침하면 다시 로그인
+// 로그인 토큰은 이 탭의 sessionStorage에도 둠 (로그인 설계 5.2절): 새로고침해도 로그인이 유지됨. 다른 탭과는 나누지 않음.
+// 브라우저는 닫은 탭을 다시 열거나(Ctrl+Shift+T) 이전 탭을 이어 열 때 sessionStorage도 되살리므로,
+// 페이지를 떠난 시각을 적어 두고 RESUME_LIMIT_MS 안에 다시 열 때(새로고침)만 로그인을 이어 줌(공용 평가 PC 대비).
+// 키 이름은 moodwave.mvp.*가 아니어서, 다른 계정이 로그인할 때 앱 사본을 지우는 claimTab에 지워지지 않음
+export const TOKEN_KEY = "moodwave.session.v1";
+export const LEFT_KEY = "moodwave.session-left.v1";
+export const RESUME_LIMIT_MS = 10 * 60 * 1000;
+const tabStorage = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
 let token = null, onExpired = null;
-export function setSession(next, expired = null) { token = next; onExpired = expired; }
+export function setSession(next, expired = null, storage = tabStorage()) {
+  token = next; onExpired = expired;
+  try {
+    if (next) storage?.setItem(TOKEN_KEY, next);
+    else storage?.removeItem(TOKEN_KEY);
+    storage?.removeItem(LEFT_KEY);
+  } catch { /* 저장소를 못 쓰면 지금처럼 메모리에만: 새로고침하면 다시 로그인 */ }
+}
+// 페이지를 떠날 때(새로고침·탭 닫기·다른 주소로 이동) 시각을 적어 둠
+export function markPageLeft(storage = tabStorage(), now = Date.now()) {
+  if (!token) return;
+  try { storage?.setItem(LEFT_KEY, String(now)); } catch { /* 적지 못하면 다음에 다시 로그인 */ }
+}
+globalThis.addEventListener?.("pagehide", () => markPageLeft());
+// 새로고침 전에 이 탭에서 쓰던 토큰. 떠난 지 오래됐거나 떠난 기록이 없으면 버리고 서버 세션도 끝냄
+export function savedSession(storage = tabStorage(), now = Date.now()) {
+  try {
+    const saved = storage?.getItem(TOKEN_KEY) || null;
+    if (!saved) return null;
+    const left = Number(storage.getItem(LEFT_KEY));
+    if (left > 0 && now >= left && now - left <= RESUME_LIMIT_MS) return saved;
+    storage.removeItem(TOKEN_KEY);
+    storage.removeItem(LEFT_KEY);
+    fetch(apiUrl("/api/auth/logout"), {method: "POST", headers: sessionHeaders(saved), keepalive: true}).catch(() => {});
+    return null;
+  } catch {
+    return null;
+  }
+}
 const PUBLIC_PATHS = ["/auth/login", "/auth/signup"];
 // 평가 링크의 Authorization은 ngrok Basic Auth에 사용합니다.
 const sessionHeaders = value => evaluation ? {"X-MoodWave-Session": value} : {Authorization: `Bearer ${value}`};
@@ -56,6 +91,13 @@ export async function request(path, method = "GET", body) {
   return data;
 }
 
+// 음원 재생이 실패했을 때 로그인이 끝났는지 확인합니다. 음원 주소의 서명은 세션이 끝나면 403이 되는데
+// <audio>는 상태 코드를 알려 주지 않으므로, /me가 401이면 request가 로그인 화면으로 보냅니다.
+export function checkSessionAfterAudioError() {
+  if (!token) return Promise.resolve(false);
+  return request("/me").then(() => true, () => false);
+}
+
 // 서버가 위험 표현 글이라 저장하지 않은 경우 (422 risk_text) → 화면은 109 안내로
 export const isRiskError = error => error?.status === 422 && error.detail?.code === "risk_text";
 
@@ -91,6 +133,21 @@ export function lpTracks(songs, mood) {
     title: song.title || `추천곡 ${song.recommend_order}`,
     artist: song.artist || (song.song_id.startsWith("custom_") ? "등록 음원" : "시연 음원"),
     reason: song.step,
+  }));
+}
+
+// 감정별 LP(GET /me/lps) → 화면 곡 목록. id 규칙은 추천곡과 같아서(server:곡 ID) 등록곡은 음원이 있을 때만 재생하고,
+// 표지 그림은 그 감정의 시연 곡 그림을 돌려 씀
+export function emotionLPTracks(lp, mood) {
+  const previews = recommend(mood);
+  return (lp?.songs ?? []).map((song, i) => ({
+    id: `server:${song.song_id}`,
+    previewId: previews[i % previews.length].id,
+    slot: song.slot,
+    title: song.title || "제목 없는 곡",
+    artist: song.artist || "",
+    audioUrl: song.audio_url ?? null,
+    engraved: song.source === "engraved",
   }));
 }
 

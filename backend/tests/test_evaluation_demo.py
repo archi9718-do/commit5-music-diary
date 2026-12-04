@@ -1,5 +1,6 @@
 from contextlib import closing
 
+from conftest import sign_in
 from fastapi.testclient import TestClient
 
 from app.db import connect, init_db
@@ -40,18 +41,24 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
         assert client.get("/favicon-32.png").content == b"png"
         assert client.get("/server-config.json").status_code == 404
         assert client.get("/openapi.json").status_code == 404
-        assert [track["audio_id"] for track in client.get("/api/audio").json()["tracks"]] == ["custom_001"]
-        assert client.get("/api/audio/custom_002").status_code == 404
-        clip = client.get("/api/audio/custom_001", headers={"Range": "bytes=0-3"})
-        assert clip.status_code == 206 and clip.content == b"appr"
+        assert client.get("/api/audio").status_code == 401
+        assert client.get("/api/audio/custom_001").status_code == 401
         account = client.post("/api/auth/signup", json={"login_id": "external01", "password": "evaluation-test-password"})
         assert account.status_code == 201, account.text
         token = account.json()["token"]
         headers = {"Authorization": "Basic test", "X-MoodWave-Session": token}
-        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01", "taste_offered": False}
+        tracks = client.get("/api/audio", headers=headers).json()["tracks"]
+        assert [track["audio_id"] for track in tracks] == ["custom_001"]
+        # ngrok 기본 인증은 브라우저가 붙이고, 음원 로그인은 주소의 서명으로 확인
+        signed = tracks[0]["audio_url"].replace("custom_001", "custom_002")
+        assert client.get(signed).status_code == 403
+        clip = client.get(tracks[0]["audio_url"], headers={"Range": "bytes=0-3", "Authorization": "Basic test"})
+        assert clip.status_code == 206 and clip.content == b"appr"
+        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01", "taste_offered": False, "pet": "dog"}
         assert client.get("/api/me", headers={"Authorization": "Basic test"}).status_code == 401
         assert client.post("/api/auth/logout", headers=headers).status_code == 204
         assert client.get("/api/me", headers=headers).status_code == 401
 
     local = TestClient(api_app, base_url="http://127.0.0.1", client=("127.0.0.1", 5000))
+    local.headers.update(sign_in(local, "local01"))
     assert len(local.get("/api/audio").json()["tracks"]) == 2

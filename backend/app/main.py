@@ -18,7 +18,7 @@ from .account import read_saved_taste
 from .account import router as account_router
 from .audio import router as audio_router
 from .audio import song_audio_urls
-from .auth import CurrentUser
+from .auth import CurrentSession, CurrentUser
 from .auth import router as auth_router
 from .db import (
     connect,
@@ -30,6 +30,7 @@ from .db import (
     save_today_record,
 )
 from .emotion_lp import apply_engraved_songs
+from .lp_base_songs import register_base_songs
 from .minihome import ensure_catalog, grant_record_reward, register_catalog
 from .minihome import router as minihome_router
 from .owner import (
@@ -136,6 +137,7 @@ async def lifespan(app: FastAPI):
     init_db()
     # 미니홈피 아이템 등록이 실패해도(예: 등록된 이미지를 고침) 서버는 켜지고 보상만 멈춥니다.
     register_catalog()
+    register_base_songs()  # 감정별 LP 기본곡(대표곡). 실패해도 서버는 켜집니다.
     prepare_emotion_model()  # 감정 모델은 서버가 켜질 때 한 번만 불러옵니다.
     prepare_stt_model()  # 받아쓰기 모델도 미리 불러와 첫 녹음이 느리지 않게 합니다.
     prepare_voice_model()  # 목소리 감정은 meta.json이 켜기 판정일 때만 켜집니다.
@@ -162,7 +164,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173", "http://localhost:3000"],
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PATCH", "PUT"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     allow_headers=["Content-Type", "Authorization"],
     expose_headers=["Retry-After"],
 )
@@ -380,15 +382,16 @@ def save_emotion_result(payload: DraftEmotionResult, user_id: CurrentUser):
 
 
 @app.post("/api/recommendations", response_model=RecommendationResponse, tags=["3곡 추천"])
-def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser, request: Request):
+def create_recommendations(payload: RecommendationRequest, session: CurrentSession, request: Request):
     """확정 감정으로 3곡을 추천하고 결과를 DB에 저장합니다."""
+    user_id = session.user_id
     try:
         with closing(connect()) as con, con:
             require_owner(con, payload.record_id, user_id)
             require_draft_version(con, payload.record_id, payload.draft_version)
             candidates = load_recommendation_candidates()
             available_audio = song_audio_urls(
-                con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"), verify_digest=False,
+                con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"), session, verify_digest=False,
             )
             candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in available_audio]
             if len(candidates) < 3:
@@ -420,7 +423,7 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser,
                 )
                 selected_audio_ids = {song.song_id for song in songs if song.song_id in available_audio}
                 # 추천곡만 새로 해시하고, 파일이 바뀌었으면 제외하고 다시 고릅니다.
-                urls.update(song_audio_urls(con, request, selected_audio_ids - urls.keys()))
+                urls.update(song_audio_urls(con, request, selected_audio_ids - urls.keys(), session))
                 changed = selected_audio_ids - urls.keys()
                 if not changed:
                     break
@@ -452,7 +455,9 @@ def create_recommendations(payload: RecommendationRequest, user_id: CurrentUser,
 
 
 @app.get("/api/records/{record_id}/lp", tags=["오늘의 판"], dependencies=[Depends(owned_record)])
-def get_today_lp(record_id: int, request: Request, view: Literal["draft", "saved"] = "draft"):
+def get_today_lp(
+    record_id: int, session: CurrentSession, request: Request, view: Literal["draft", "saved"] = "draft",
+):
     """감상 진행 중에는 초안을, 내역 상세에서는 마지막 저장본을 조회합니다."""
     with closing(connect()) as con:
         if view == "saved":
@@ -474,7 +479,7 @@ def get_today_lp(record_id: int, request: Request, view: Literal["draft", "saved
                 raise HTTPException(status_code=404, detail="해당 기록을 찾을 수 없습니다.")
             record = {**dict(row), "songs": read_lp_songs(con, record_id)}
         songs = record["songs"]
-        urls = song_audio_urls(con, request, (song["song_id"] for song in songs))
+        urls = song_audio_urls(con, request, (song["song_id"] for song in songs), session)
     for song in songs:
         song["audio_url"] = urls.get(song["song_id"])
     lp = {

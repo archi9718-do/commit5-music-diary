@@ -66,7 +66,7 @@ flowchart LR
 | 부감정 검토 | 확률 2위 감정 표시를 검토했으나 맞히는 비율이 무작위 수준이라 보여주지 않음 (#39·#42) | 상현 |
 | 취향 유형 검사 구현 | 12문항 → 결과 카드 → 감정 × 쪽 8개 추천표 (#40, 11/27), 발산 에너지 하락 수정·결과 카드 문구 확정 (#43), 다른 쪽 4개 추천 이유 템플릿 (#50) | 상현 |
 | 추천 이유 기준 | "비슷함" 기준을 DEAM 점수표로 0.125로 다시 정함 (#36), 금지어를 "세요"로 넓힘 (#44) | 상현 |
-| 로그인 | 아이디·비밀번호 계정, 토큰은 화면 메모리에만(계정당 1장·30일), 5번 실패 시 5분 잠금, 로그인하면 기록·취향 복원, 로그인 전 비공개 화면 차단 (설계 #41·#45·#48, 서버 #46, 화면 #53, 12/1) | 상현·건호 |
+| 로그인 | 아이디·비밀번호 계정, 토큰은 화면 메모리와 탭 저장소에만(새로고침하면 유지, 떠난 지 10분 지나면 다시 로그인, 계정당 1장·30일), 5번 실패 시 5분 잠금, 로그인하면 기록·취향 복원, 로그인 전 비공개 화면 차단 (설계 #41·#45·#48, 서버 #46, 화면 #53, 12/1) | 상현·건호 |
 | 월별 기록·감정 LP | 월별 기록 조회, 회원별 감정 LP 10자리와 새김 곡 편입 (#49·#51) | 건호 |
 | 평가 설문 | 앱 안 설문 7문항(마이 → 평가 설문하기), 계정마다 저장 (#52·#53) | 상현 |
 | 가입 직후 취향 조사 | 가입하면 취향 조사 안내, 건너뛰면 감정을 고를 때 계정당 한 번 권유 (#55, 12/2) | 상현 |
@@ -182,8 +182,14 @@ python -m uvicorn app.main:app --reload
 ```powershell
 cd backend
 python -m pytest -q
+python -m pip install ruff==0.17.6   # 버전마다 정렬 규칙이 달라 자동 시험과 같은 버전 사용
 python -m ruff check --select BLE,PLR0402,I .
+cd ..rontend
+npm test
+npm run build
 ```
+
+PR을 올리거나 `main`에 합치면 GitHub Actions(`.github/workflows/ci.yml`)가 위 검사를 Windows에서 자동으로 돌립니다. AI 패키지(torch·transformers·av)는 설치하지 않으므로 모델이 필요한 시험은 건너뜁니다. 결과는 PR 아래 검사 목록과 저장소의 Actions 탭에서 봅니다.
 
 ## 5. API 요약
 
@@ -192,7 +198,7 @@ python -m ruff check --select BLE,PLR0402,I .
 | 구분 | Method · 경로 | 역할 |
 |---|---|---|
 | 로그인 | `POST /api/auth/signup` · `login` · `logout` | 가입·로그인(토큰 발급), 로그아웃 |
-| 내 계정 | `GET /api/me` · `POST /api/me/taste-offer` | 아이디와 취향 검사 권유 여부, 권유 기록(계정당 한 번) |
+| 내 계정 | `GET /api/me` · `POST /api/me/taste-offer` · `PUT /api/me/pet` | 아이디, 취향 검사 권유 여부와 권유 기록(계정당 한 번), 내역 달력 캐릭터 |
 | 내 계정 | `GET /api/me/records?month=YYYY-MM` · `GET /api/me/lps?emotion=` | 저장한 기록 내역, 감정별 LP |
 | 내 계정 | `GET`·`PUT /api/me/taste` · `GET`·`PUT /api/me/survey` | 취향 검사 결과, 평가 설문 |
 | 기록 | `POST /api/records/analyze` · `POST /api/records/voice` | 글·녹음을 분석해 기록과 예측 감정 저장 (위험 표현이면 저장하지 않고 `422 risk_text`) |
@@ -201,7 +207,7 @@ python -m ruff check --select BLE,PLR0402,I .
 | 추천 | `GET /api/records/{id}/lp` · `POST /api/records/{id}/reasons` | 기록과 3곡(초안·저장본), 곡별 추천 이유 |
 | 감상 | `PATCH /api/records/{id}/songs/{order}` · `POST /api/records/{id}/engrave` | 좋아요·건너뛰기·완청, LP에 새기고 저장본 만들기 |
 | 감상 | `GET .../post-listening` · `POST .../flow/end` · `POST .../mood-question` · `PATCH .../mood-after` | 감상 후 기분 질문과 답 |
-| 음원 | `GET /api/audio` · `GET /api/audio/{audio_id}` | 등록 음원 목록, MP3 재생(Range) |
+| 음원 | `GET /api/audio` · `GET /api/audio/{audio_id}` | 등록 음원 목록, MP3 재생(Range). 로그인 필요(재생은 서명 주소) |
 
 ## 6. 핵심 설계
 
@@ -300,7 +306,7 @@ python -m ruff check --select BLE,PLR0402,I .
   git merge main
   ```
 - 커밋 전 `git status`로 `__pycache__`, `.db`, `.ruff_cache`, 데이터, 모델 파일이 없는지 확인합니다. `git add .` 대신 파일 이름을 직접 적습니다.
-- 기존 시험(`backend/tests`)과 Ruff 검사를 통과해야 머지합니다.
+- 기존 시험(`backend/tests`)과 Ruff 검사를 통과해야 머지합니다. PR 아래의 **자동 시험**(백엔드 시험·Ruff, 프론트 시험·빌드)이 초록색인지 확인합니다.
 - API나 결과 양식을 바꿀 때는 코드보다 먼저 `API_CONTRACT.md`를 고치고 팀에 공유합니다.
 
 ## 10. 팀

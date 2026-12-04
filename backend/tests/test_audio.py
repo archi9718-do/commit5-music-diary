@@ -1,9 +1,13 @@
 from contextlib import closing
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from conftest import sign_in
 from fastapi.testclient import TestClient
 
+from app.audio import audio_url
 from app.audio_demo import create_app
+from app.auth import Session
 from app.db import connect, init_db
 from app.import_audio import import_audio
 from app.main import app
@@ -34,6 +38,7 @@ def catalog(monkeypatch, tmp_path):
 
 def test_local_list_and_seek_response(catalog):
     client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 10000))
+    client.headers.update(sign_in(client, "listener01"))
     tracks = client.get("/api/audio").json()["tracks"]
     assert [track["audio_id"] for track in tracks] == ["custom_001", "custom_002"]
     assert set(tracks[0]) == {"audio_id", "title", "artist", "audio_url"}
@@ -48,13 +53,64 @@ def test_local_list_and_seek_response(catalog):
 
 def test_remote_can_only_stream_approved_existing_mp3_files(catalog):
     client = TestClient(app, base_url="http://localhost", client=("192.168.0.10", 10000))
-    assert [track["audio_id"] for track in client.get("/api/audio").json()["tracks"]] == ["custom_002"]
+    headers = sign_in(client, "listener01")
+    tracks = client.get("/api/audio", headers=headers).json()["tracks"]
+    assert [track["audio_id"] for track in tracks] == ["custom_002"]
+    # 원격에서는 승인되지 않은 곡을 맞게 서명된 주소로 요청해도 없는 곡처럼 404
+    query = dict(parse_qs(urlsplit(tracks[0]["audio_url"]).query))
+    with closing(connect()) as con:
+        token_hash = con.execute("SELECT token_hash FROM tb_session").fetchone()[0]
     for track in ("custom_001", "custom_003", "custom_004", "custom_005", "custom_999"):
-        assert client.get(f"/api/audio/{track}").status_code == 404
-    response = client.get("/api/audio/custom_002")
+        url = audio_url(track, Session(int(query["u"][0]), "listener01", token_hash))
+        assert client.get(url).status_code == 404
+    response = client.get(tracks[0]["audio_url"])
     assert response.status_code == 200
     assert response.content == b"demo"
-    assert TestClient(app, client=("127.0.0.1", 10000)).get("/api/audio/custom_001").status_code == 404
+    local_url = audio_url("custom_001", Session(int(query["u"][0]), "listener01", token_hash))
+    assert TestClient(app, client=("127.0.0.1", 10000)).get(local_url).status_code == 404
+
+
+def test_audio_needs_a_signed_in_listener(catalog):
+    """등록 음원은 로그인한 사용자만: 목록은 로그인 필요, 재생은 그 사용자의 살아 있는 세션 서명이 필요."""
+    client = TestClient(app, base_url="http://localhost", client=("127.0.0.1", 10000))
+    assert client.get("/api/audio").status_code == 401
+    assert client.get("/api/audio", headers={"Authorization": "Bearer wrong-token"}).status_code == 401
+    assert client.get("/api/audio/custom_002").status_code == 401
+    assert client.head("/api/audio/custom_002").status_code == 401
+
+    owner = sign_in(client, "listener01")
+    url = client.get("/api/audio", headers=owner).json()["tracks"][1]["audio_url"]
+    path, query = url.split("?")
+    assert path == "/api/audio/custom_002"
+    params = dict(parse_qs(query))
+    assert set(params) == {"u", "sig"}
+    # 헤더 없이 주소만으로 재생(<audio src>와 같은 조건), 탐색용 Range도 됨
+    assert client.get(url).content == b"demo"
+    assert client.get(url, headers={"Range": "bytes=1-2"}).content == b"em"
+    assert client.head(url).status_code == 200
+
+    # 서명을 다른 곡에 옮기거나, 고치거나, 다른 사용자로 바꾸면 거부
+    assert client.get(url.replace("custom_002", "custom_001")).status_code == 403
+    assert client.get(f"{path}?u={params['u'][0]}&sig={'0' * 64}").status_code == 403
+    other = sign_in(client, "listener02")
+    other_id = client.get("/api/audio", headers=other).json()["tracks"][0]["audio_url"].split("u=")[1].split("&")[0]
+    assert other_id != params["u"][0]
+    assert client.get(f"{path}?u={other_id}&sig={params['sig'][0]}").status_code == 403
+    assert client.get(f"{path}?u=abc&sig={params['sig'][0]}").status_code == 422
+
+    # 로그아웃하면 예전 주소는 더 이상 재생되지 않고, 다시 로그인하면 새 주소를 받음
+    assert client.post("/api/auth/logout", headers=owner).status_code == 204
+    assert client.get(url).status_code == 403
+    again = sign_in(client, "listener01")
+    new_url = client.get("/api/audio", headers=again).json()["tracks"][1]["audio_url"]
+    assert new_url != url
+    assert client.get(url).status_code == 403
+    assert client.get(new_url).status_code == 200
+
+    # 세션이 만료돼도 거부
+    with closing(connect()) as con, con:
+        con.execute("UPDATE tb_session SET expires_at = '2000-01-01T00:00:00Z'")
+    assert client.get(new_url).status_code == 403
 
 
 def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
@@ -68,6 +124,9 @@ def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
     (dist / "apple-touch-icon.png").write_bytes(b"png")
     client = TestClient(create_app(dist), base_url="http://localhost", client=("127.0.0.1", 10000))
     assert client.get("/").text == "Audio demo"
+    # 로그인 기능이 없는 공개 시연 서버: 승인 음원은 로그인 없이 서명 없는 주소로 들음
+    assert client.get("/api/audio").json()["tracks"][0]["audio_url"] == "/api/audio/custom_002"
+    assert client.get("/api/audio/custom_002").content == b"demo"
     assert [track["audio_id"] for track in client.get("/api/audio").json()["tracks"]] == ["custom_002"]
     assert client.get("/api/audio/custom_001").status_code == 404
     assert client.get("/api/records/1/lp").status_code == 404

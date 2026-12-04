@@ -62,3 +62,10 @@ def nearest_song_recommendation(monkeypatch):
 def no_real_voice_emotion(monkeypatch):
     """진짜 목소리 인코더를 서버 시작마다 불러오지 않게 꺼 둡니다. 목소리 시험(test_voice.py)은 가짜를 끼워 넣습니다."""
     monkeypatch.setattr(main, "voice_service", None)
+
+
+@pytest.fixture(autouse=True)
+def no_lp_base_songs(monkeypatch):
+    """감정별 LP 시험은 기본곡을 직접 넣으므로 서버 시작 때 대표곡 등록은 꺼 둡니다.
+    대표곡 등록 자체는 test_lp_base_songs.py가 시험합니다."""
+    monkeypatch.setattr(main, "register_base_songs", lambda: True)
