@@ -162,6 +162,38 @@ def emotion_lp(client, headers, emotion):
     return response.json()
 
 
+def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch):
+    owner = sign_in(client, "eval01")
+    other = sign_in(client, "eval02")
+    url = "/api/me/minihome"
+    assert client.get(url).status_code == 401
+
+    def rewards(headers):
+        response = client.get(url, headers=headers)
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()["rewards"]
+
+    songs = ["deam_200", "deam_201", "deam_202"]
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-01")
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", songs)
+    assert rewards(owner) == []
+    assert engrave(client, other, record_id, version, []).status_code == 404
+    assert engrave(client, owner, record_id, version, []).status_code == 200
+    first = rewards(owner)
+    assert len(first) == 1 and first[0]["date"] == "2026-12-01"
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    assert rewards(owner) == first
+    assert rewards(other) == []
+
+    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-02")
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", songs)
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    second = rewards(owner)
+    assert [reward["date"] for reward in second] == ["2026-12-02", "2026-12-01"]
+    assert len({reward["itemId"] for reward in second}) == 2
+
+
 def test_engraving_a_base_song_protects_its_slot_on_the_next_save(client, monkeypatch):
     owner = sign_in(client, "eval01")
     emotion = "좋음"

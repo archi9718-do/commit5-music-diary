@@ -1,0 +1,584 @@
+const STORAGE_KEY = "mood-room-v1";
+const LEGACY_CAT = { id: "cat", name: "낮잠 고양이", category: "데코" };
+
+const ITEMS = [
+  { id: "bed", name: "포근한 침대", category: "가구" },
+  { id: "sofa", name: "말랑 소파", category: "가구" },
+  { id: "plant", name: "초록 화분", category: "식물" },
+  { id: "desk", name: "작은 의자", category: "가구" },
+  { id: "lamp", name: "별빛 조명", category: "조명" },
+  { id: "bookshelf", name: "책장", category: "가구" },
+  { id: "record", name: "레코드 플레이어", category: "음악" },
+  { id: "guitar", name: "나무 기타", category: "음악" },
+  { id: "keyboard", name: "작은 키보드", category: "음악" },
+  { id: "flower", name: "꽃다발", category: "식물" },
+  { id: "clock", name: "마음 시계", category: "데코" },
+  { id: "cushion", name: "동그란 쿠션", category: "가구" },
+  { id: "snowglobe", name: "작은 오르골", category: "데코" },
+  { id: "armchair", name: "체크 안락의자", category: "가구" },
+  { id: "writing-desk", name: "작은 책상", category: "가구" },
+  { id: "tea-table", name: "원형 티 테이블", category: "가구" },
+  { id: "record-shelf", name: "레코드 수납장", category: "가구" },
+  { id: "sideboard", name: "꽃 장식 수납장", category: "가구" },
+  { id: "dresser", name: "서랍장", category: "가구" },
+  { id: "trolley", name: "이동식 선반", category: "가구" },
+  { id: "check-rug", name: "체크 러그", category: "가구" },
+  { id: "round-rug", name: "동그란 러그", category: "가구" },
+  { id: "desktop", name: "레트로 컴퓨터", category: "전자" },
+  { id: "laptop", name: "노트북", category: "전자" },
+  { id: "monitor", name: "모니터", category: "전자" },
+  { id: "computer-keyboard", name: "컴퓨터 키보드", category: "전자" },
+  { id: "mouse", name: "마우스", category: "전자" },
+  { id: "speakers", name: "스피커 세트", category: "전자" },
+  { id: "headphones", name: "헤드폰", category: "전자" },
+  { id: "headphone-stand", name: "헤드폰 거치대", category: "전자" },
+  { id: "microphone", name: "마이크", category: "전자" },
+  { id: "radio", name: "레트로 라디오", category: "전자" },
+  { id: "camera", name: "즉석 카메라", category: "전자" },
+  { id: "handheld", name: "휴대용 게임기", category: "전자" },
+  { id: "television", name: "레트로 텔레비전", category: "전자" },
+  { id: "digital-clock", name: "디지털 시계", category: "전자" },
+  { id: "vinyl", name: "바이닐 음반", category: "음악" },
+  { id: "record-crate", name: "음반 보관함", category: "음악" },
+  { id: "electric-guitar", name: "일렉트릭 기타", category: "음악" },
+  { id: "drums", name: "드럼 세트", category: "음악" },
+  { id: "floor-lamp", name: "플로어 램프", category: "조명" },
+  { id: "pendant", name: "펜던트 조명", category: "조명" },
+  { id: "lantern", name: "손잡이 랜턴", category: "조명" },
+  { id: "string-lights", name: "전구 가랜드", category: "조명" },
+  { id: "candle", name: "별무늬 캔들", category: "조명" },
+  { id: "shell-lamp", name: "조개 조명", category: "조명" },
+  { id: "picture", name: "노을 액자", category: "데코" },
+  { id: "photo-garland", name: "사진 가랜드", category: "데코" },
+  { id: "standing-mirror", name: "스탠드 거울", category: "데코" },
+  { id: "memo-grid", name: "메모 사진 보드", category: "데코" },
+  { id: "ribbon-mirror", name: "리본 거울", category: "데코" },
+  { id: "wreath", name: "꽃 리스", category: "데코" },
+  { id: "hanging-plant", name: "행잉 화분", category: "식물" },
+  { id: "hydrangea", name: "수국 화분", category: "식물" },
+  { id: "tulips", name: "튤립 꽃병", category: "식물" },
+  { id: "sunflowers", name: "해바라기 꽃병", category: "식물" },
+  { id: "maple-vase", name: "단풍 꽃병", category: "식물" },
+  { id: "cotton-vase", name: "목화 꽃병", category: "식물" },
+  { id: "snowman", name: "목도리 눈사람", category: "계절" },
+  { id: "holiday-tree", name: "크리스마스트리", category: "계절" },
+  { id: "cherry-tree", name: "벚꽃나무", category: "계절" },
+  { id: "surf-set", name: "서핑 보드와 야자수", category: "계절" },
+  { id: "beach-chair", name: "파라솔과 비치 의자", category: "계절" },
+  { id: "pinwheel", name: "바람개비 화분", category: "계절" },
+  { id: "maple-leaves", name: "가을 낙엽", category: "계절" },
+  { id: "snow-lantern", name: "눈 덮인 랜턴", category: "계절" },
+];
+
+const SEASONS = {
+  spring: { label: "봄 · 벚꽃", emoji: "🌸" },
+  summer: { label: "여름 · 바다", emoji: "🌊" },
+  autumn: { label: "가을 · 단풍", emoji: "🍂" },
+  winter: { label: "겨울 · 눈 내리는 밤", emoji: "❄️" },
+};
+
+const ROOM_ART = {
+  spring: "assets/room-spring.png",
+  summer: "assets/room-summer.png",
+  autumn: "assets/room-autumn.png",
+  winter: "assets/room-winter.png",
+};
+
+const $ = (selector) => document.querySelector(selector);
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const embedded = window.parent !== window && new URLSearchParams(window.location.search).has("moodwave");
+let roomStorageKey = embedded ? null : STORAGE_KEY;
+let state = roomStorageKey ? loadState() : emptyMonth(todayKey().slice(0, 7));
+let selectedItemId = null;
+let toastTimer;
+let activeDrag = null;
+let recordCountMonth = null;
+
+function todayKey() {
+  return new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+function seasonForMonth(month) {
+  const monthNumber = Number(month.slice(5, 7));
+  if ([3, 4, 5].includes(monthNumber)) return "spring";
+  if ([6, 7, 8].includes(monthNumber)) return "summer";
+  if ([9, 10, 11].includes(monthNumber)) return "autumn";
+  return "winter";
+}
+
+function emptyMonth(month) {
+  return {
+    currentMonth: month,
+    entries: [],
+    inventory: {},
+    placedItems: [],
+    placementComplete: false,
+    archives: [],
+  };
+}
+
+function loadState(currentMonth = todayKey().slice(0, 7)) {
+  try {
+    const saved = localStorage.getItem(roomStorageKey);
+    if (!saved) return emptyMonth(currentMonth);
+
+    const parsed = JSON.parse(saved);
+    if (!parsed || typeof parsed !== "object") return emptyMonth(currentMonth);
+
+    const savedMonth = typeof parsed.currentMonth === "string" ? parsed.currentMonth : currentMonth;
+    const archives = Array.isArray(parsed.archives) ? parsed.archives : [];
+
+    if (savedMonth !== currentMonth) {
+      const previousArchive = {
+        month: savedMonth,
+        entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+        inventory: parsed.inventory && typeof parsed.inventory === "object" ? parsed.inventory : {},
+        placedItems: Array.isArray(parsed.placedItems) ? parsed.placedItems : [],
+        placementComplete: parsed.placementComplete === true,
+      };
+      const next = emptyMonth(currentMonth);
+      next.archives = [previousArchive, ...archives.filter((archive) => archive.month !== savedMonth)];
+      localStorage.setItem(roomStorageKey, JSON.stringify(next));
+      return next;
+    }
+
+    return {
+      ...emptyMonth(currentMonth),
+      entries: Array.isArray(parsed.entries) ? parsed.entries : [],
+      inventory: parsed.inventory && typeof parsed.inventory === "object" ? parsed.inventory : {},
+      placedItems: Array.isArray(parsed.placedItems) ? parsed.placedItems : [],
+      placementComplete: parsed.placementComplete === true,
+      archives,
+    };
+  } catch (error) {
+    console.error("미니홈피 데이터를 불러오지 못했습니다.", error);
+    return emptyMonth(currentMonth);
+  }
+}
+
+function saveState() {
+  if (!roomStorageKey) return;
+  try {
+    localStorage.setItem(roomStorageKey, JSON.stringify(state));
+  } catch (error) {
+    console.error("미니홈피 데이터를 저장하지 못했습니다.", error);
+    showToast("저장 공간이 부족해요. 브라우저 저장 공간을 확인해 주세요.");
+  }
+}
+
+function formatMonth(month) {
+  if (typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    return "알 수 없는 달";
+  }
+  const [year, value] = month.split("-").map(Number);
+  return `${year}년 ${value}월`;
+}
+
+function updateMonthIfNeeded() {
+  const latestMonth = todayKey().slice(0, 7);
+  if (latestMonth === state.currentMonth) return false;
+
+  const archive = {
+    month: state.currentMonth,
+    entries: state.entries,
+    inventory: state.inventory,
+    placedItems: state.placedItems,
+    placementComplete: state.placementComplete,
+  };
+  state = {
+    ...emptyMonth(latestMonth),
+    archives: [archive, ...state.archives.filter((item) => item.month !== archive.month)],
+  };
+  selectedItemId = null;
+  activeDrag = null;
+  saveState();
+  return true;
+}
+
+function getItem(itemId) {
+  return itemId === LEGACY_CAT.id ? LEGACY_CAT : ITEMS.find((item) => item.id === itemId);
+}
+
+function getInventoryCount(itemId) {
+  return Math.max(0, Number(state.inventory[itemId]) || 0);
+}
+
+function totalInventory() {
+  return Object.values(state.inventory).reduce((total, count) => total + Math.max(0, Number(count) || 0), 0);
+}
+
+function showToast(message) {
+  const toast = $("#toast");
+  toast.textContent = message;
+  toast.classList.add("is-visible");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("is-visible"), 3300);
+}
+
+function renderStats() {
+  if (embedded && roomStorageKey && recordCountMonth !== state.currentMonth) {
+    recordCountMonth = state.currentMonth;
+    $("#monthlyRecordCount").textContent = "—";
+    window.parent.postMessage({ type: "moodwave:minihome-record-count-request", month: recordCountMonth }, window.location.origin);
+  }
+  const placed = state.placedItems.length;
+  const totalEntries = state.entries.length;
+  const totalItems = totalInventory();
+  const hasTodayEntry = state.entries.some((entry) => entry.date === todayKey());
+  const uniqueDates = new Set(state.entries.map((entry) => entry.date));
+
+  $("#monthLabel").textContent = formatMonth(state.currentMonth);
+  $("#rewardsCount").textContent = String(totalEntries);
+  $("#itemsCount").textContent = String(totalItems + placed);
+  $("#placedCount").textContent = String(placed);
+  $("#inventoryTotal").textContent = String(totalItems);
+  $("#archiveCount").textContent = String(state.archives.length);
+  $("#streakText").textContent = hasTodayEntry
+    ? "오늘 MoodWave 기록 보상을 받았어요."
+    : uniqueDates.size
+      ? `${uniqueDates.size}일의 MoodWave 기록 보상을 받았어요.`
+      : "MoodWave에서 오늘의 기록을 저장해 보세요.";
+  $("#roomEmptyNote").classList.toggle("is-hidden", placed > 0);
+  const season = seasonForMonth(state.currentMonth);
+  $("#roomSeason").textContent = SEASONS[season].label;
+  setRoomTheme($("#roomStage"), season);
+}
+
+function setRoomTheme(stage, season) {
+  const selectedSeason = SEASONS[season] ? season : "spring";
+  stage.className = `room-stage season-${selectedSeason} has-art`;
+  stage.querySelector(".room-art").src = ROOM_ART[selectedSeason];
+}
+
+function itemSpritePath(itemId, season) {
+  return `assets/items/${itemId}-${SEASONS[season] ? season : "spring"}.png`;
+}
+
+function renderInventory() {
+  const season = seasonForMonth(state.currentMonth);
+  const list = $("#inventoryList");
+  const legacyList = $("#legacyInventoryList");
+  list.replaceChildren();
+  legacyList.replaceChildren();
+  const hasLegacyCat = getInventoryCount(LEGACY_CAT.id) > 0;
+  $("#legacyInventory").hidden = !hasLegacyCat;
+  $("#inventoryCatalogCount").textContent = `전체 ${ITEMS.length}종`;
+
+  const visibleItems = [...ITEMS].sort((first, second) =>
+    Number(getInventoryCount(second.id) > 0) - Number(getInventoryCount(first.id) > 0));
+  if (hasLegacyCat) visibleItems.push(LEGACY_CAT);
+  visibleItems.forEach((item) => {
+    const count = getInventoryCount(item.id);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `inventory-item${selectedItemId === item.id ? " is-selected" : ""}`;
+    button.disabled = count < 1;
+    button.setAttribute("aria-pressed", String(selectedItemId === item.id));
+    button.setAttribute("aria-label", `${item.name}, ${count}개 보유`);
+    button.innerHTML = `
+      <img class="item-sprite inventory-sprite" src="${itemSpritePath(item.id, season)}" alt="" loading="lazy" draggable="false" />
+      <span class="inventory-meta">
+        <span class="inventory-name">${item.name}</span>
+        <span class="inventory-qty">${item.category} · ${count}개</span>
+      </span>
+    `;
+    button.addEventListener("click", (event) => {
+      selectedItemId = selectedItemId === item.id ? null : item.id;
+      renderInventory();
+      if (selectedItemId && event.detail > 0) {
+        $("#roomEditor").scrollIntoView({ block: "start" });
+      }
+    });
+    (item === LEGACY_CAT ? legacyList : list).append(button);
+  });
+
+  $("#roomHint").textContent = selectedItemId
+    ? `${getItem(selectedItemId).name}을(를) 놓고 싶은 곳을 눌러주세요.`
+    : "아이템을 고른 뒤 방을 눌러 배치해 보세요.";
+  $("#inventoryHelp").textContent = selectedItemId
+    ? "방 안을 누르면 선택한 아이템이 배치돼요."
+    : totalInventory()
+      ? "아이템을 선택한 뒤 방 안에 놓아보세요."
+      : "MoodWave에서 받은 아이템이 여기에 모여요.";
+}
+
+function setRoomItemPosition(element, x, y) {
+  element.style.left = `${x}%`;
+  element.style.top = `${y}%`;
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function renderRoomItems(container, placements, season, readOnly, placementComplete) {
+  container.classList.toggle("is-placement-complete", placementComplete);
+  container.replaceChildren();
+  placements.forEach((placement) => {
+    const item = getItem(placement.itemId);
+    if (!item) return;
+
+    const element = document.createElement("div");
+    element.className = "placed-item";
+    element.dataset.placementId = placement.id;
+    const editable = !readOnly && !placementComplete;
+    element.title = editable ? `${item.name} · 끌어서 옮기기` : item.name;
+    element.setAttribute("role", "img");
+    element.setAttribute("aria-label", item.name);
+    const sprite = document.createElement("img");
+    sprite.className = "item-sprite room-item-sprite";
+    sprite.src = itemSpritePath(item.id, season);
+    sprite.alt = "";
+    sprite.draggable = false;
+    element.append(sprite);
+    setRoomItemPosition(element, placement.x, placement.y);
+
+    if (editable) {
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.className = "remove-item";
+      removeButton.textContent = "×";
+      removeButton.setAttribute("aria-label", `${item.name} 보관함으로 돌려놓기`);
+      removeButton.addEventListener("pointerdown", (event) => event.stopPropagation());
+      removeButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        returnItemToInventory(placement.id);
+      });
+      element.append(removeButton);
+
+      element.addEventListener("pointerdown", (event) => startDragging(event, element, placement.id));
+      element.addEventListener("pointermove", moveDragging);
+      element.addEventListener("pointerup", stopDragging);
+      element.addEventListener("pointercancel", stopDragging);
+    }
+
+    container.append(element);
+  });
+}
+
+function renderRoom() {
+  renderRoomItems($("#roomItems"), state.placedItems, seasonForMonth(state.currentMonth), false, state.placementComplete);
+  const placementButton = $("#roomPlacementButton");
+  placementButton.disabled = state.placedItems.length === 0;
+  placementButton.textContent = state.placementComplete ? "배치 편집" : "배치 완료";
+  $("#roomPlacementStatus").textContent = state.placementComplete
+    ? "아이템 배치를 마쳤어요."
+    : "아이템을 끌어 옮기거나 ×로 보관함에 돌려놓을 수 있어요.";
+  $("#roomEmptyNote").classList.toggle("is-hidden", state.placedItems.length > 0);
+}
+
+function renderArchives() {
+  const list = $("#archiveList");
+  list.replaceChildren();
+  const archives = [...state.archives].sort((a, b) => b.month.localeCompare(a.month));
+  $("#archiveEmpty").hidden = archives.length > 0;
+
+  archives.forEach((archive) => {
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = "archive-card";
+    const season = SEASONS[seasonForMonth(archive.month)];
+    const entryCount = Array.isArray(archive.entries) ? archive.entries.length : 0;
+    const itemCount = Array.isArray(archive.placedItems) ? archive.placedItems.length : 0;
+    const thumb = document.createElement("span");
+    thumb.className = "archive-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    thumb.textContent = season.emoji;
+
+    const meta = document.createElement("span");
+    meta.className = "archive-meta";
+    const title = document.createElement("strong");
+    title.textContent = `${formatMonth(archive.month)}의 방`;
+    const summary = document.createElement("span");
+    summary.textContent = `기록 보상 ${entryCount}개 · 방에 둔 아이템 ${itemCount}개`;
+    meta.append(title, summary);
+
+    const arrow = document.createElement("span");
+    arrow.className = "archive-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "›";
+    card.append(thumb, meta, arrow);
+    card.addEventListener("click", () => openArchive(archive));
+    list.append(card);
+  });
+}
+
+function openArchive(archive) {
+  $("#archiveRoomTitle").textContent = `${formatMonth(archive.month)}의 방`;
+  $("#archiveRoomSummary").textContent =
+    `기록 보상 ${archive.entries.length}개 · 방에 둔 아이템 ${archive.placedItems.length}개`;
+  const season = seasonForMonth(archive.month);
+  setRoomTheme($("#archiveStage"), season);
+  renderRoomItems($("#archiveRoomItems"), archive.placedItems, season, true, archive.placementComplete === true);
+  $("#archiveRoomEmptyNote").classList.toggle("is-hidden", archive.placedItems.length > 0);
+  $("#archiveRoomDialog").showModal();
+}
+
+function render() {
+  updateMonthIfNeeded();
+  renderStats();
+  renderInventory();
+  renderRoom();
+  renderArchives();
+}
+
+function returnItemToInventory(placementId) {
+  if (updateMonthIfNeeded()) return render();
+  const placementIndex = state.placedItems.findIndex((item) => item.id === placementId);
+  if (placementIndex < 0) return;
+  const [placement] = state.placedItems.splice(placementIndex, 1);
+  state.inventory[placement.itemId] = getInventoryCount(placement.itemId) + 1;
+  saveState();
+  render();
+  showToast(`${getItem(placement.itemId).name}을(를) 보관함에 돌려놓았어요.`);
+}
+
+function startDragging(event, element, placementId) {
+  if (event.button !== 0 || event.target.closest(".remove-item")) return;
+  event.preventDefault();
+  element.setPointerCapture(event.pointerId);
+  activeDrag = {
+    element,
+    placementId,
+    pointerId: event.pointerId,
+    moved: false,
+  };
+}
+
+function moveDragging(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  const stage = $("#roomStage").getBoundingClientRect();
+  const x = clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96);
+  const y = clamp(((event.clientY - stage.top) / stage.height) * 100, 8, 92);
+  setRoomItemPosition(activeDrag.element, x, y);
+  activeDrag.moved = true;
+  activeDrag.position = { x, y };
+}
+
+function stopDragging(event) {
+  if (!activeDrag || event.pointerId !== activeDrag.pointerId) return;
+  if (updateMonthIfNeeded()) return render();
+  if (activeDrag.moved) {
+    const placement = state.placedItems.find((item) => item.id === activeDrag.placementId);
+    if (placement) Object.assign(placement, activeDrag.position);
+    saveState();
+  }
+  activeDrag = null;
+}
+
+function placeSelectedItem(event) {
+  if (updateMonthIfNeeded()) return render();
+  if (!selectedItemId || event.target.closest(".remove-item")) return;
+  if (getInventoryCount(selectedItemId) < 1) {
+    selectedItemId = null;
+    render();
+    return;
+  }
+
+  const stage = $("#roomStage").getBoundingClientRect();
+  const x = clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96);
+  const y = clamp(((event.clientY - stage.top) / stage.height) * 100, 8, 92);
+  const item = getItem(selectedItemId);
+  state.inventory[selectedItemId] -= 1;
+  state.placementComplete = false;
+  state.placedItems.push({
+    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+    itemId: selectedItemId,
+    x,
+    y,
+  });
+  selectedItemId = null;
+  saveState();
+  render();
+  showToast(`${item.name}을(를) 방에 놓았어요. 끌어서 위치를 바꿀 수 있어요.`);
+}
+
+function syncMonthOnReturn() {
+  if (updateMonthIfNeeded()) render();
+}
+
+function scheduleKstMidnight() {
+  const delay = DAY_MS - ((Date.now() + KST_OFFSET_MS) % DAY_MS);
+  window.setTimeout(() => {
+    if (updateMonthIfNeeded()) render();
+    else renderStats();
+    scheduleKstMidnight();
+  }, delay);
+}
+
+$("#roomStage").addEventListener("click", placeSelectedItem);
+$("#roomPlacementButton").addEventListener("click", () => {
+  if (updateMonthIfNeeded() || state.placedItems.length === 0) {
+    render();
+    return;
+  }
+  state.placementComplete = !state.placementComplete;
+  selectedItemId = null;
+  saveState();
+  render();
+});
+$("#archivesButton").addEventListener("click", () => {
+  if (updateMonthIfNeeded()) render();
+  $("#archivesDialog").showModal();
+});
+document.querySelectorAll("[data-close]").forEach((button) => {
+  button.addEventListener("click", () => $(`#${button.dataset.close}`).close());
+});
+document.querySelectorAll("dialog").forEach((dialog) => {
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncMonthOnReturn();
+});
+window.addEventListener("focus", syncMonthOnReturn);
+window.addEventListener("pageshow", syncMonthOnReturn);
+
+render();
+scheduleKstMidnight();
+
+if (embedded) {
+  $("#recordLink").hidden = false;
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.origin !== window.location.origin) return;
+    if (event.data?.type === "moodwave:minihome-record-count") {
+      if (event.data.month !== state.currentMonth) return;
+      const count = event.data.count;
+      $("#monthlyRecordCount").textContent = Number.isSafeInteger(count) && count >= 0 ? String(count) : "—";
+      return;
+    }
+    if (event.data?.type !== "moodwave:minihome-rewards") return;
+
+    const { user_id, today, rewards } = event.data.payload;
+    roomStorageKey = `${STORAGE_KEY}:account:${user_id}`;
+    state = loadState(today.slice(0, 7));
+    const rooms = new Map([[state.currentMonth, state], ...state.archives.map((room) => [room.month, room])]);
+    for (const room of rooms.values()) {
+      room.entries = [];
+      room.inventory = {};
+    }
+    for (const reward of rewards) {
+      if (!getItem(reward.itemId)) continue;
+      const month = reward.date.slice(0, 7);
+      let room = rooms.get(month);
+      if (!room) {
+        room = { ...emptyMonth(month), month };
+        rooms.set(month, room);
+        state.archives.push(room);
+      }
+      room.entries.push({ date: reward.date });
+      room.inventory[reward.itemId] = 1;
+    }
+    for (const room of rooms.values()) {
+      room.placedItems = room.placedItems.filter((item) => {
+        if (!room.inventory[item.itemId]) return false;
+        room.inventory[item.itemId] -= 1;
+        return true;
+      });
+    }
+    saveState();
+    render();
+  });
+}

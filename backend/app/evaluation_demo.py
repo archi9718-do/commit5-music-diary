@@ -67,6 +67,8 @@ def create_app(frontend_dir: Path | None = None) -> FastAPI:
 
     app.mount("/assets", StaticFiles(directory=assets))
     app.mount("/audio", StaticFiles(directory=audio))
+    if (dist / "minihome").is_dir():
+        app.mount("/minihome", StaticFiles(directory=dist / "minihome", html=True))
     add_frontend_art(app, dist)
     app.mount("/", evaluation_api)
     return app
