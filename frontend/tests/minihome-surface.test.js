@@ -4,7 +4,7 @@ import "../public/minihome/room-surface.js";
 import {readFileSync} from "node:fs";
 import {ITEM_SEASONS as APP_ITEM_SEASONS, itemSpriteSeason} from "../src/minihomeItems.js";
 
-const {ROOM_FLOOR_EDGE, WALL_ITEMS, FLAT_WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, ITEM_SCALES, roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer} = globalThis.MoodRoomSurface;
+const {ROOM_FLOOR_EDGE, WALL_ITEMS, FLAT_WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, ITEM_SCALES, roomSurface, itemSurface, fitToSurface, itemScale, spriteSeason, itemLayer} = globalThis.MoodRoomSurface;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
 test("사계절 모두 벽과 바닥 경계가 정해져 있다", () => {
@@ -106,4 +106,26 @@ test("아이템별 기본 크기: 큰 가구는 크게, 작은 소품은 작게,
   assert.ok(itemScale("bed") > itemScale("desk") && itemScale("desk") > itemScale("mouse"));
   assert.ok(itemScale("clock") < 1, "벽시계가 창문만 하지 않게");
   assert.equal(itemScale("plant"), 1);
+});
+
+test("가구는 아래 끝이 벽과 바닥 경계에 닿을 때까지 벽에 붙일 수 있다", () => {
+  for (const season of SEASONS) {
+    const {floorY} = roomSurface(season, 50, 0);
+    // 가운데에서 아래 끝까지 10%인 소파: 가운데는 경계보다 위(벽 쪽)에 있어도 됨
+    const fitted = fitToSurface(season, "sofa", 50, 5, 10);
+    assert.ok(Math.abs(fitted.y + 10 - (floorY + 1)) < 0.01, `${season} 아래 끝이 경계 바로 아래`);
+    assert.ok(fitted.y < floorY, "가운데는 벽 쪽");
+    // 그래도 면은 바닥
+    assert.equal(itemSurface(season, "sofa", 50), "floor");
+  }
+});
+
+test("벽 장식은 아래 끝이 바닥에 걸치지 않는다", () => {
+  for (const season of SEASONS) {
+    const {floorY} = roomSurface(season, 20, 0);
+    const fitted = fitToSurface(season, "clock", 20, 95, 6);
+    assert.ok(fitted.y + 6 <= floorY - 1 + 0.01, season);
+    assert.equal(itemSurface(season, "clock", 20), "left-wall");
+    assert.equal(itemSurface(season, "clock", 80), "right-wall");
+  }
 });

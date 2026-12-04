@@ -118,7 +118,11 @@ const ROOM_ART = {
 };
 
 // 벽·바닥 계산, 벽/바닥 아이템 구분, 계절 아이템 그림 규칙은 room-surface.js에 있습니다(시험과 같이 씀).
-const { FLAT_WALL_ITEMS, FLOOR_COVERINGS, roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer } = globalThis.MoodRoomSurface;
+const {
+  FLAT_WALL_ITEMS, FLOOR_COVERINGS, roomSurface, itemSurface, fitToSurface, itemScale, spriteSeason, itemLayer,
+} = globalThis.MoodRoomSurface;
+// 그림 아래쪽에 평균 10%쯤 빈칸이 있어, 가운데에서 보이는 아래 끝까지는 아이템 높이 절반의 0.8 정도
+const ITEM_BASE_RATIO = 0.8;
 const DIRECTIONAL_FURNITURE = new Set([
   "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
 ]);
@@ -403,14 +407,22 @@ function enableInventoryDrag(list) {
 }
 
 // 아이템을 놓을 수 있는 면(벽 또는 바닥)으로 맞춘 위치에 그리고, 맞춘 위치를 돌려줍니다.
+// 방 높이 대비 아이템 가운데에서 그림 아래 끝까지의 거리(%). 아직 화면에 없으면 0
+function itemBaseOffset(element) {
+  const roomHeight = element.parentElement?.clientHeight;
+  return roomHeight ? (element.offsetHeight / roomHeight) * 50 * ITEM_BASE_RATIO : 0;
+}
+
 function setRoomItemPosition(element, rawX, rawY) {
-  const { x, y } = fitToSurface(element.dataset.season, element.dataset.itemId, rawX, rawY);
+  const { season, itemId } = element.dataset;
+  const { x, y } = fitToSurface(season, itemId, rawX, rawY, itemBaseOffset(element));
   element.style.left = `${x}%`;
   element.style.top = `${y}%`;
   element.style.setProperty("--item-anchor-x", `${x}cqw`);
   element.style.setProperty("--item-anchor-y", `${y}cqh`);
 
-  const { surface, onRight, slope, floorY, distanceFromCorner } = roomSurface(element.dataset.season, x, y);
+  const { onRight, slope, floorY, distanceFromCorner } = roomSurface(season, x, y);
+  const surface = itemSurface(season, itemId, x);
   const aspectRatio = Number(element.dataset.roomAspectRatio);
   const flatArtwork = element.dataset.flatArtwork === "true";
   element.dataset.surface = surface;
@@ -561,6 +573,8 @@ function createSizeHandle(element, placement, itemName) {
     showSize(size);
     if (size === (placement.size ?? 100)) return;
     placement.size = size;
+    // 작게 줄이면 아래 끝이 벽 쪽으로 올라가므로 위치를 다시 맞춤
+    Object.assign(placement, setRoomItemPosition(element, placement.x, placement.y));
     showToast(`${itemName} · 크기 ${size}%`);
     saveState();
   }
@@ -655,6 +669,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     element.style.setProperty("--item-rotation", `${placement.rotation ?? 0}deg`);
     element.style.setProperty("--item-size", String((placement.size ?? 100) / 100));
     element.style.setProperty("--item-scale", String(itemScale(item.id)));
+    container.append(element); // 크기를 재어 위치를 맞추려면 먼저 방에 넣어야 함
     setRoomItemPosition(element, placement.x, placement.y);
 
     if (editable) {
@@ -682,8 +697,6 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
       element.addEventListener("pointerup", stopDragging);
       element.addEventListener("pointercancel", stopDragging);
     }
-
-    container.append(element);
   });
 }
 
@@ -892,13 +905,15 @@ function placeItemAt(x, y) {
   state.inventory[selectedItemId] -= 1;
   state.placementComplete = false;
   const placementId = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  const fitted = fitToSurface(seasonForMonth(state.currentMonth), selectedItemId, x, y);
-  state.placedItems.push({ id: placementId, itemId: selectedItemId, ...fitted });
+  const placement = { id: placementId, itemId: selectedItemId, x, y };
+  state.placedItems.push(placement);
   selectedItemId = null;
-  saveState();
   render();
-  // 방금 놓은 아이템에 바로 회전·크기 버튼이 보이게 함
-  document.querySelector(`#roomItems [data-placement-id="${placementId}"]`)?.focus({ preventScroll: true });
+  // 그려진 크기에 맞춰 맞춘 위치를 저장하고, 방금 놓은 아이템에 바로 회전·크기 버튼이 보이게 함
+  const element = document.querySelector(`#roomItems [data-placement-id="${placementId}"]`);
+  if (element) Object.assign(placement, setRoomItemPosition(element, x, y));
+  saveState();
+  element?.focus({ preventScroll: true });
   showToast(`${item.name}을(를) 방에 놓았어요. 끌어서 위치를 바꿀 수 있어요.`);
 }
 

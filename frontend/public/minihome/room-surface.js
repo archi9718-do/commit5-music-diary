@@ -68,10 +68,20 @@
     return { surface, onRight, slope, floorY, distanceFromCorner };
   }
 
-  // 아이템이 놓일 수 있는 면으로 위치를 맞춤: 벽 아이템은 경계 위로, 나머지는 경계 아래로
-  function fitToSurface(season, itemId, x, y) {
+  // 아이템이 붙는 면은 위치가 아니라 종류로 정함: 벽 아이템은 왼쪽·오른쪽 벽, 나머지는 바닥
+  function itemSurface(season, itemId, x) {
+    if (!WALL_ITEMS.has(itemId)) return "floor";
+    return x >= ROOM_FLOOR_EDGE[season].cornerX ? "right-wall" : "left-wall";
+  }
+
+  // 아이템이 놓일 수 있는 곳으로 위치(가운데 점)를 맞춤. baseOffset은 가운데에서 그림 아래 끝까지의 거리(%).
+  // - 바닥 아이템: 아래 끝이 벽과 바닥 경계까지 올라갈 수 있음(가구를 벽에 딱 붙일 수 있음)
+  // - 벽 아이템: 아래 끝이 경계 밑으로 내려가지 않음(벽 장식이 바닥에 걸치지 않음)
+  function fitToSurface(season, itemId, x, y, baseOffset = 0) {
     const { floorY } = roomSurface(season, x, y);
-    const fitted = WALL_ITEMS.has(itemId) ? Math.min(y, floorY - SURFACE_GAP) : Math.max(y, floorY + SURFACE_GAP);
+    const fitted = WALL_ITEMS.has(itemId)
+      ? Math.max(8, Math.min(y, floorY - SURFACE_GAP - baseOffset))
+      : Math.max(y, floorY + SURFACE_GAP - baseOffset);
     return { x, y: Math.round(fitted * 100) / 100 };
   }
 
@@ -91,6 +101,6 @@
 
   globalThis.MoodRoomSurface = {
     ROOM_FLOOR_EDGE, FLAT_WALL_ITEMS, WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, ITEM_SCALES,
-    roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer,
+    roomSurface, itemSurface, fitToSurface, itemScale, spriteSeason, itemLayer,
   };
 })();
