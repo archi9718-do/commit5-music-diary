@@ -152,7 +152,7 @@ h1:focus{outline:none}
 .icon.liked,.mini-like.liked{color:#b0304e}
 .reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:84px}
 .mini-like{border:0;background:none;padding:4px;display:flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
-.track-center .player-like{margin:0 auto 4px}
+.player-spacer,.icon.player-like{flex:0 0 40px;width:40px;height:40px}
 .track-controls .link{min-height:26px;font-size:11px}
 
 /* 음악 감상 */
@@ -160,7 +160,7 @@ h1:focus{outline:none}
 .seek{display:flex;flex-direction:column;margin:6px 2px 14px}
 .seek-time{order:-1;align-self:flex-end;font-family:var(--pixel);font-size:12px;color:var(--ink);font-variant-numeric:tabular-nums;margin-bottom:4px}
 .seek input{width:100%;margin:0;accent-color:var(--pink)}
-.player-actions{display:flex;justify-content:center;align-items:center;gap:20px}
+.player-actions{display:flex;justify-content:center;align-items:center;gap:16px}
 .icon.step{width:50px;height:40px;color:#4a3478;border-color:var(--line-strong);box-shadow:inset 0 -3px 0 #ebe0f6}
 .play-main{width:66px;height:66px;border-radius:50%!important;background:#d65a74!important;border:3px solid #9e3550!important;color:#fff!important;box-shadow:inset 0 4px 0 #e98a9f,inset 0 -5px 0 #b8475f}
 .counter{font-family:var(--pixel);text-align:center;color:var(--ink);font-size:13px;margin:10px 0 8px}
@@ -210,7 +210,7 @@ h1:focus{outline:none}
 
 /* 모바일 기준: 480px 이하에서는 휴대폰 틀 없이 화면을 꽉 채움 */
 @media (max-width:480px){.layout{padding:0;background:var(--cream)}.phone{width:100%;min-height:100svh;border:0;border-radius:0;overflow:visible;box-shadow:none}.screen{--pad:18px}.page-start{padding-top:40px}}
-@media (max-width:350px){.screen{--pad:14px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:70px}.icon.queue-like{width:30px}.icon.play{width:34px;height:34px}.heading h1{font-size:21px}}
+@media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.player-spacer,.icon.player-like{flex-basis:34px;width:34px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:70px}.icon.queue-like{width:30px}.icon.play{width:34px;height:34px}.heading h1{font-size:21px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.lp-playing .lp-disc{animation:none}}
 .account-id{font-size:1.25em;letter-spacing:.04em}
 /* 취향 유형 결과 카드 */
