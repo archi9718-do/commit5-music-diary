@@ -4,6 +4,8 @@ import csv
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -53,6 +55,8 @@ def test_load_rows_reads_cp949_and_skips_missing_wav(tmp_path):
 
 
 def test_soft_label_counts_only_four_emotions():
+    # soft_label은 감정 이름 목록을 글 감정 모듈(torch 필요)에서 가져오므로, torch가 없는 CI에서는 건너뜀
+    pytest.importorskip("torch")
     # EMOTIONS 순서: 좋음, 무난함, 가라앉음, 예민함. fear 표는 버리고 4표로 나눔
     assert soft_label(["Sadness", "sadness", "sadness", "neutral", "fear"]) == [0.0, 0.25, 0.75, 0.0]
     assert soft_label(["fear", "disgust", "", "surprise", "fear"]) is None

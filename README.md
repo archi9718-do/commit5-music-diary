@@ -182,8 +182,14 @@ python -m uvicorn app.main:app --reload
 ```powershell
 cd backend
 python -m pytest -q
+python -m pip install ruff==0.17.6   # 버전마다 정렬 규칙이 달라 자동 시험과 같은 버전 사용
 python -m ruff check --select BLE,PLR0402,I .
+cd ..rontend
+npm test
+npm run build
 ```
+
+PR을 올리거나 `main`에 합치면 GitHub Actions(`.github/workflows/ci.yml`)가 위 검사를 Windows에서 자동으로 돌립니다. AI 패키지(torch·transformers·av)는 설치하지 않으므로 모델이 필요한 시험은 건너뜁니다. 결과는 PR 아래 검사 목록과 저장소의 Actions 탭에서 봅니다.
 
 ## 5. API 요약
 
@@ -300,7 +306,7 @@ python -m ruff check --select BLE,PLR0402,I .
   git merge main
   ```
 - 커밋 전 `git status`로 `__pycache__`, `.db`, `.ruff_cache`, 데이터, 모델 파일이 없는지 확인합니다. `git add .` 대신 파일 이름을 직접 적습니다.
-- 기존 시험(`backend/tests`)과 Ruff 검사를 통과해야 머지합니다.
+- 기존 시험(`backend/tests`)과 Ruff 검사를 통과해야 머지합니다. PR 아래의 **자동 시험**(백엔드 시험·Ruff, 프론트 시험·빌드)이 초록색인지 확인합니다.
 - API나 결과 양식을 바꿀 때는 코드보다 먼저 `API_CONTRACT.md`를 고치고 팀에 공유합니다.
 
 ## 10. 팀
