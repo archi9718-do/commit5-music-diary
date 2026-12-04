@@ -94,6 +94,8 @@ let selectedItemId = null;
 let toastTimer;
 let activeDrag = null;
 let recordCountMonth = null;
+// MoodWave 안에서 열면 방 배치를 브라우저가 아니라 계정(서버)에 저장합니다. 서버 값을 받기 전에는 저장하지 않습니다.
+let serverRoomReady = false;
 
 function todayKey() {
   return new Date(Date.now() + KST_OFFSET_MS).toISOString().slice(0, 10);
@@ -158,6 +160,18 @@ function loadState(currentMonth = todayKey().slice(0, 7)) {
 }
 
 function saveState() {
+  if (embedded) {
+    if (!serverRoomReady) return;
+    window.parent.postMessage({
+      type: "moodwave:minihome-save-room",
+      month: state.currentMonth,
+      room: {
+        placements: state.placedItems.map(({ itemId, x, y }) => ({ itemId, x, y })),
+        placementComplete: state.placementComplete,
+      },
+    }, window.location.origin);
+    return;
+  }
   if (!roomStorageKey) return;
   try {
     localStorage.setItem(roomStorageKey, JSON.stringify(state));
@@ -541,6 +555,13 @@ scheduleKstMidnight();
 
 if (embedded) {
   $("#recordLink").hidden = false;
+  // 예전 버전이 이 브라우저에 남긴 계정별 방 배치 사본을 지웁니다(이제 서버에 저장).
+  try {
+    Object.keys(localStorage).filter((key) => key.startsWith(`${STORAGE_KEY}:account:`))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // 저장소를 쓸 수 없는 브라우저에서도 미니홈피는 열립니다.
+  }
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return;
     if (event.data?.type === "moodwave:minihome-record-count") {
@@ -549,27 +570,34 @@ if (embedded) {
       $("#monthlyRecordCount").textContent = Number.isSafeInteger(count) && count >= 0 ? String(count) : "—";
       return;
     }
+    if (event.data?.type === "moodwave:minihome-save-result") {
+      if (!event.data.ok) showToast("방 배치를 저장하지 못했어요. 잠시 뒤 다시 옮겨 주세요.");
+      return;
+    }
     if (event.data?.type !== "moodwave:minihome-rewards") return;
 
-    const { user_id, today, rewards } = event.data.payload;
-    roomStorageKey = `${STORAGE_KEY}:account:${user_id}`;
-    state = loadState(today.slice(0, 7));
-    const rooms = new Map([[state.currentMonth, state], ...state.archives.map((room) => [room.month, room])]);
-    for (const room of rooms.values()) {
-      room.entries = [];
-      room.inventory = {};
-    }
-    for (const reward of rewards) {
-      if (!getItem(reward.itemId)) continue;
-      const month = reward.date.slice(0, 7);
+    const { today, rewards, rooms: savedRooms = [] } = event.data.payload;
+    state = emptyMonth(today.slice(0, 7));
+    const rooms = new Map([[state.currentMonth, state]]);
+    const roomFor = (month) => {
       let room = rooms.get(month);
       if (!room) {
         room = { ...emptyMonth(month), month };
         rooms.set(month, room);
         state.archives.push(room);
       }
+      return room;
+    };
+    for (const reward of rewards) {
+      if (!getItem(reward.itemId)) continue;
+      const room = roomFor(reward.date.slice(0, 7));
       room.entries.push({ date: reward.date });
       room.inventory[reward.itemId] = 1;
+    }
+    for (const saved of savedRooms) {
+      const room = roomFor(saved.month);
+      room.placedItems = saved.placements.map(({ itemId, x, y }) => ({ id: itemId, itemId, x, y }));
+      room.placementComplete = saved.placementComplete === true;
     }
     for (const room of rooms.values()) {
       room.placedItems = room.placedItems.filter((item) => {
@@ -578,7 +606,8 @@ if (embedded) {
         return true;
       });
     }
-    saveState();
+    selectedItemId = null;
+    serverRoomReady = true;
     render();
   });
 }

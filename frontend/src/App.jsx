@@ -24,7 +24,7 @@ const PAGES={
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
 const PUBLIC_PAGES=["start","login","signup","audio-library"]; // 로그인 없이 볼 수 있는 화면
-const TABS=[["record","기록","pencil"],["history","내역","list"],["today","나의 LP","disc"],["me","마이","user"]];
+const TABS=[["record","기록","pencil"],["history","내역","list"],["today","나의 LP","disc"],["minihome","미니홈피","home"],["me","마이","user"]];
 const STORE="moodwave.mvp.records.v1";
 const PREF="moodwave.mvp.entry.v1";
 const MAX_RECORDING_SECONDS=10;
@@ -39,7 +39,7 @@ const emptyResult={kind:"low",candidates:[]};
 const savedTrack=(record,id)=>record?.queue?.find(track=>track.id===id)??getTrack(id);
 
 // 픽셀 아이콘 이미지(public/images/icon-<이름>.webp)가 있으면 그것을, 없으면 아래 선 아이콘을 그림
-const PIXEL_ICONS=new Set(["pencil","list","disc","user","mic","play","pause","rewind","forward","back","next","note","check","shield","arrow"]);
+const PIXEL_ICONS=new Set(["pencil","list","disc","user","mic","play","pause","rewind","forward","back","next","note","check","shield","arrow","home"]);
 function Icon({name,size=19,fill,...props}){
   const file=name==="heart"?(fill&&fill!=="none"?"heart-filled":"heart"):name==="prev"?"next":PIXEL_ICONS.has(name)?name:null;
   const [failed,setFailed]=useState(null); // 실패한 파일만 기억해, 재생↔일시정지처럼 바뀌면 다시 시도
@@ -47,7 +47,7 @@ function Icon({name,size=19,fill,...props}){
   return <LineIcon name={name} size={size} fill={fill} {...props}/>;
 }
 function LineIcon({name,size,fill="none",...props}){
-  const paths={note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
+  const paths={note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,home:<><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>;
 }
 // 픽셀아트 이미지는 public/images/에 넣으면 바로 쓰이고, 파일이 없으면 CSS·SVG로 만든 임시 그림을 보여 줌
@@ -801,7 +801,7 @@ export default function App(){
   }
   const noTabs=["start","login","signup","risk","audio-library"].includes(page);
   const pendingMood=!draft.demo&&!recovery&&["record","history","today"].includes(page)?readPendingLP():null;
-  const active=page==="today"||page==="engrave"||page==="engraved"?"today":page==="history"?"history":PAGES[page]?.[1]==="나의 기록"?"me":"record";
+  const active=page==="today"||page==="engrave"||page==="engraved"?"today":page==="history"?"history":page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
   const banner=bannerFor(page);
   return <div className="layout">
     <div className={`phone${page==="minihome"?" minihome-phone":""}`}>
@@ -810,8 +810,6 @@ export default function App(){
         {banner&&<Banner key={banner} name={banner}/>}
         {pendingMood&&<Btn variant="secondary" onClick={()=>{setRecoveryError("");setRecovery(pendingMood);go("complete");}}>감상 후 기록 이어서 하기</Btn>}
         {screen()}
-        {account&&page==="me"&&
-          <div className="actions"><Btn variant="secondary" onClick={()=>go("minihome")}>미니홈피 열기</Btn></div>}
         {recommendationRecovery?.view===navigation.current&&recommendationRecovery.recordId===draft.recordId&&
           <div className="actions"><Btn variant="secondary" disabled={busy} onClick={resumeRecommendation}>현재 초안의 추천 이어보기</Btn></div>}
       </main>

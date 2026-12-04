@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import {request} from "./api.js";
 
 const roomUrl = `${import.meta.env.BASE_URL}minihome/index.html?moodwave`;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const seasonsByMonth = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
 
 export function MinihomeReward({day, onOpen}) {
@@ -32,6 +33,7 @@ export default function Minihome() {
   const [attempt, setAttempt] = useState(0);
   const [payload, setPayload] = useState(null);
   const [failed, setFailed] = useState(false);
+  const saving = useRef(Promise.resolve());
 
   useEffect(() => {
     let open = true;
@@ -45,28 +47,46 @@ export default function Minihome() {
 
   useEffect(() => {
     let open = true;
-    async function loadRecordCount(event) {
+    const reply = (source, message) => {
+      if (open && source === frame.current?.contentWindow) source.postMessage(message, window.location.origin);
+    };
+    // 방 배치는 계정(서버)에 저장합니다. 빠르게 여러 번 옮겨도 보낸 순서대로 하나씩 저장합니다.
+    function saveRoom(source, month, room) {
+      saving.current = saving.current.then(async () => {
+        let ok = false;
+        try {
+          await request(`/me/minihome/rooms/${month}`, "PUT", room);
+          ok = true;
+        } catch {
+          // 실패 안내는 미니홈피 화면이 띄웁니다.
+        }
+        reply(source, {type: "moodwave:minihome-save-result", month, ok});
+      });
+    }
+    async function onMessage(event) {
       const source = frame.current?.contentWindow;
-      const {type, month} = event.data ?? {};
+      const {type, month, room} = event.data ?? {};
       if (!source || event.source !== source || event.origin !== window.location.origin ||
-          type !== "moodwave:minihome-record-count-request" ||
-          typeof month !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+          typeof month !== "string" || !MONTH.test(month)) return;
+      if (type === "moodwave:minihome-save-room") {
+        if (room && typeof room === "object" && Array.isArray(room.placements)) saveRoom(source, month, room);
+        return;
+      }
+      if (type !== "moodwave:minihome-record-count-request") return;
 
       let count = null;
       try {
         const data = await request(`/me/records?month=${month}`);
         if (Array.isArray(data.records)) count = data.records.length;
       } catch {
-        // A history error should leave the room and item rewards usable.
+        // 기록 수를 못 불러와도 방과 보상은 그대로 씁니다.
       }
-      if (open && source === frame.current?.contentWindow) {
-        source.postMessage({type: "moodwave:minihome-record-count", month, count}, window.location.origin);
-      }
+      reply(source, {type: "moodwave:minihome-record-count", month, count});
     }
-    window.addEventListener("message", loadRecordCount);
+    window.addEventListener("message", onMessage);
     return () => {
       open = false;
-      window.removeEventListener("message", loadRecordCount);
+      window.removeEventListener("message", onMessage);
     };
   }, []);
 

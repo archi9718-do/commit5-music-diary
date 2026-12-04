@@ -285,3 +285,30 @@ CREATE TABLE IF NOT EXISTS tb_minihome_placement (
 );
 -- 버전 보존·중복 배치 제약은 minihome_versions.sql에서 정의합니다.
 -- db.init_db()가 기존 테이블의 버전 열을 추가한 뒤 같은 트랜잭션에서 적용합니다.
+
+-- 미니홈피 방 배치: 화면에서 아이템을 자유롭게 끌어 놓으므로 칸(slot) 대신 x·y 위치(방 크기 대비 %)를 저장합니다.
+-- 사용자·달마다 한 방이며, 놓을 수 있는 아이템은 그 달에 받은 아이템(tb_minihome_inventory)뿐입니다.
+CREATE TABLE IF NOT EXISTS tb_minihome_room_state (
+  user_id            INTEGER NOT NULL REFERENCES tb_user (user_id) ON DELETE CASCADE,
+  month              TEXT NOT NULL CHECK (
+    month GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]'
+    AND date(month || '-01') IS NOT NULL
+  ),
+  placement_complete INTEGER NOT NULL DEFAULT 0 CHECK (placement_complete IN (0, 1)),
+  updated_at         TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id, month)
+);
+
+CREATE TABLE IF NOT EXISTS tb_minihome_room_item (
+  user_id    INTEGER NOT NULL,
+  month      TEXT NOT NULL,
+  item_id    INTEGER NOT NULL,
+  x          REAL NOT NULL CHECK (x BETWEEN 0 AND 100),
+  y          REAL NOT NULL CHECK (y BETWEEN 0 AND 100),
+  sort_order INTEGER NOT NULL CHECK (typeof(sort_order) = 'integer' AND sort_order >= 0), -- 나중에 놓은 아이템이 위에 보임
+  PRIMARY KEY (user_id, month, item_id),
+  FOREIGN KEY (user_id, month)
+    REFERENCES tb_minihome_room_state (user_id, month) ON DELETE CASCADE,
+  FOREIGN KEY (user_id, month, item_id)
+    REFERENCES tb_minihome_inventory (user_id, month, item_id) ON DELETE CASCADE
+);
