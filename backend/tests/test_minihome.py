@@ -71,6 +71,19 @@ def test_minihome_room_is_saved_per_user_for_this_month_only(client, monkeypatch
     assert client.get("/api/me/minihome", headers=other).json()["rooms"] == []
     assert client.put(url, headers=other, json=room).status_code == 409
     assert client.put(url, json=room).status_code == 401
+    for angle in (-1, 360, 45.5, "45"):
+        placement = {**room["placements"][0], "rotation": angle}
+        assert client.put(url, headers=owner, json={**room, "placements": [placement]}).status_code == 422
+    rotated = {**room, "placements": [{**room["placements"][0], "rotation": 135}]}
+    assert client.put(url, headers=owner, json=rotated).json() == {"month": "2026-12", **rotated}
+    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [{"month": "2026-12", **rotated}]
+    for size in (49, 151, 125.5, "120"):
+        placement = {**room["placements"][0], "size": size}
+        assert client.put(url, headers=owner, json={**room, "placements": [placement]}).status_code == 422
+    resized = {**room, "placements": [{**rotated["placements"][0], "size": 130}]}
+    assert client.put(url, headers=owner, json=resized).json() == {"month": "2026-12", **resized}
+    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [{"month": "2026-12", **resized}]
+    assert client.put(url, headers=owner, json=room).json() == saved.json()
     for bad in ([{"itemId": "unknown-item", "x": 1, "y": 1}], [{"itemId": item, "x": 1, "y": 1}] * 2,
                 [{"itemId": item, "x": 101, "y": 1}]):
         assert client.put(url, headers=owner, json={"placements": bad}).status_code == 422

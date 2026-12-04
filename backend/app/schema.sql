@@ -306,6 +306,8 @@ CREATE TABLE IF NOT EXISTS tb_minihome_room_item (
   item_id    INTEGER NOT NULL,
   x          REAL NOT NULL CHECK (x BETWEEN 0 AND 100),
   y          REAL NOT NULL CHECK (y BETWEEN 0 AND 100),
+  rotation   INTEGER NOT NULL DEFAULT 0 CHECK (typeof(rotation) = 'integer' AND rotation BETWEEN 0 AND 359),
+  size       INTEGER NOT NULL DEFAULT 100 CHECK (typeof(size) = 'integer' AND size BETWEEN 50 AND 150),
   sort_order INTEGER NOT NULL CHECK (typeof(sort_order) = 'integer' AND sort_order >= 0), -- 나중에 놓은 아이템이 위에 보임
   PRIMARY KEY (user_id, month, item_id),
   FOREIGN KEY (user_id, month)
