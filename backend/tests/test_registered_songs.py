@@ -8,12 +8,13 @@ from os import utime
 from pathlib import Path
 
 import pytest
+from conftest import draft_version, sign_in
+from fastapi.testclient import TestClient
+
 from app import db, main
 from app.import_audio import import_audio
 from app.import_song_scores import import_song_scores
 from app.recommender import ScoreDataError, load_recommendation_candidates
-from conftest import draft_version, sign_in
-from fastapi.testclient import TestClient
 
 
 def write_classified_audio(tmp_path, *, folder="기쁨"):
