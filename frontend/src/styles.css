@@ -151,7 +151,8 @@ h1:focus{outline:none}
 .icon.queue-like{width:36px;height:36px;border-color:transparent;background:transparent;color:#4a3478}
 .icon.liked,.mini-like.liked{color:#b0304e}
 .reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:84px}
-.mini-like{border:0;background:none;font-size:11.5px;font-weight:700;padding:4px;display:flex;align-items:center;gap:4px;min-height:32px}
+.mini-like{border:0;background:none;padding:4px;display:flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
+.track-center .player-like{margin:0 auto 4px}
 .track-controls .link{min-height:26px;font-size:11px}
 
 /* 음악 감상 */
