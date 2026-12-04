@@ -198,7 +198,7 @@ PR을 올리거나 `main`에 합치면 GitHub Actions(`.github/workflows/ci.yml`
 | 구분 | Method · 경로 | 역할 |
 |---|---|---|
 | 로그인 | `POST /api/auth/signup` · `login` · `logout` | 가입·로그인(토큰 발급), 로그아웃 |
-| 내 계정 | `GET /api/me` · `POST /api/me/taste-offer` | 아이디와 취향 검사 권유 여부, 권유 기록(계정당 한 번) |
+| 내 계정 | `GET /api/me` · `POST /api/me/taste-offer` · `PUT /api/me/pet` | 아이디, 취향 검사 권유 여부와 권유 기록(계정당 한 번), 내역 달력 캐릭터 |
 | 내 계정 | `GET /api/me/records?month=YYYY-MM` · `GET /api/me/lps?emotion=` | 저장한 기록 내역, 감정별 LP |
 | 내 계정 | `GET`·`PUT /api/me/taste` · `GET`·`PUT /api/me/survey` | 취향 검사 결과, 평가 설문 |
 | 기록 | `POST /api/records/analyze` · `POST /api/records/voice` | 글·녹음을 분석해 기록과 예측 감정 저장 (위험 표현이면 저장하지 않고 `422 risk_text`) |

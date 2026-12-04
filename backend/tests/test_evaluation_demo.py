@@ -54,7 +54,7 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
         assert client.get(signed).status_code == 403
         clip = client.get(tracks[0]["audio_url"], headers={"Range": "bytes=0-3", "Authorization": "Basic test"})
         assert clip.status_code == 206 and clip.content == b"appr"
-        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01", "taste_offered": False}
+        assert client.get("/api/me", headers=headers).json() == {"login_id": "external01", "taste_offered": False, "pet": "dog"}
         assert client.get("/api/me", headers={"Authorization": "Basic test"}).status_code == 401
         assert client.post("/api/auth/logout", headers=headers).status_code == 204
         assert client.get("/api/me", headers=headers).status_code == 401

@@ -20,6 +20,7 @@ from .schemas import SIDES, Emotion, MoodAfter, Song, TasteSide
 
 router = APIRouter(prefix="/api/me", tags=["내 계정"])
 TasteAnswer = Literal["가", "나"]
+Pet = Literal["dog", "cat", "hamster"]  # 내역 달력 캐릭터
 TASTE_QUESTIONS_PER_EMOTION = 3
 TASTE_QUESTION_COUNT = len(SIDES) * TASTE_QUESTIONS_PER_EMOTION
 
@@ -27,6 +28,11 @@ TASTE_QUESTION_COUNT = len(SIDES) * TASTE_QUESTIONS_PER_EMOTION
 class TasteUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     answers: list[TasteAnswer] = Field(min_length=TASTE_QUESTION_COUNT, max_length=TASTE_QUESTION_COUNT)
+
+
+class PetUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pet: Pet
 
 
 class TasteResult(TasteUpdate):
@@ -95,9 +101,22 @@ def _taste_result(answers: list[TasteAnswer], taken_at: str) -> TasteResult:
 @router.get("")
 def get_account(session: CurrentSession, response: Response):
     with closing(connect()) as con:
-        row = con.execute("SELECT taste_offered_at FROM tb_user WHERE user_id = ?", (session.user_id,)).fetchone()
+        row = con.execute("SELECT taste_offered_at, pet FROM tb_user WHERE user_id = ?", (session.user_id,)).fetchone()
     response.headers["Cache-Control"] = "no-store"
-    return {"login_id": session.login_id, "taste_offered": row is not None and row["taste_offered_at"] is not None}
+    return {
+        "login_id": session.login_id,
+        "taste_offered": row is not None and row["taste_offered_at"] is not None,
+        "pet": row["pet"] if row is not None else "dog",
+    }
+
+
+@router.put("/pet")
+def save_pet(payload: PetUpdate, session: CurrentSession, response: Response) -> PetUpdate:
+    """내역 달력 캐릭터를 계정에 저장합니다. 다른 기기에서 로그인해도 같은 캐릭터가 보입니다."""
+    with closing(connect()) as con, con:
+        con.execute("UPDATE tb_user SET pet = ? WHERE user_id = ?", (payload.pet, session.user_id))
+    response.headers["Cache-Control"] = "no-store"
+    return payload
 
 
 @router.post("/taste-offer")

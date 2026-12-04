@@ -160,6 +160,12 @@ def add_login_columns(con: sqlite3.Connection) -> None:
         con.execute("ALTER TABLE tb_user ADD COLUMN taste_taken_at TEXT")
     if "taste_offered_at" not in user_columns:
         con.execute("ALTER TABLE tb_user ADD COLUMN taste_offered_at TEXT")
+    if "pet" not in user_columns:
+        # 내역 달력 캐릭터. 기존 회원은 강아지로 시작합니다.
+        con.execute(
+            "ALTER TABLE tb_user ADD COLUMN pet TEXT NOT NULL DEFAULT 'dog' "
+            "CHECK (pet IN ('dog', 'cat', 'hamster'))"
+        )
     record_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_record)")}
     if "saved_at" not in record_columns:
         con.execute("ALTER TABLE tb_record ADD COLUMN saved_at TEXT")
