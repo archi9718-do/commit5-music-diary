@@ -741,7 +741,7 @@ export default function App(){
   const optionalVoice=()=>{patch({mode:"voice"});go(agreed?"voice":"consent");};
 
   const rewardCard=account&&viewRecord?.recordId&&(page==="today"||page==="engraved")
-    ? <MinihomeReward key={viewRecord.day} day={viewRecord.day} onOpen={()=>go("minihome")}/> : null;
+    ? <MinihomeReward key={viewRecord.day} day={viewRecord.day}/> : null;
 
   function screen(){
     if(recovery&&["react","complete","engrave"].includes(page))return <>

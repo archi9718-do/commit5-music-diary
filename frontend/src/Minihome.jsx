@@ -5,7 +5,8 @@ const roomUrl = `${import.meta.env.BASE_URL}minihome/index.html?moodwave`;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const seasonsByMonth = ["winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn", "winter"];
 
-export function MinihomeReward({day, onOpen}) {
+// 그날 받은 미니홈피 아이템 알림(받은 게 없으면 보이지 않음). 미니홈피는 하단 탭에서 엶
+export function MinihomeReward({day}) {
   const [reward, setReward] = useState(null);
 
   useEffect(() => {
@@ -18,13 +19,13 @@ export function MinihomeReward({day, onOpen}) {
   }, [day]);
 
   const shown = reward?.date === day ? reward : null;
+  if (!shown) return null;
   const season = seasonsByMonth[Number(day.slice(5, 7)) - 1];
   return <section className="surface minihome-reward" aria-label="미니홈피 기록 보상">
-    {shown&&<div className="minihome-reward-item" role="status">
+    <div className="minihome-reward-item" role="status">
       <img src={`${import.meta.env.BASE_URL}minihome/assets/items/${shown.itemId}-${season}.png`} width="48" height="48" alt="" />
       <div><strong>{shown.name?`${shown.name} 받았어요`:"받은 미니홈피 아이템"}</strong><p>미니홈피 보관함에서 방에 놓을 수 있어요.</p></div>
-    </div>}
-    <button type="button" className="btn secondary" onClick={onOpen}>미니홈피 열기</button>
+    </div>
   </section>;
 }
 
