@@ -28,6 +28,18 @@ export function MinihomeReward({day, onOpen}) {
   </section>;
 }
 
+// 기록을 저장한 달과 달별 기록 수: [["2026-12", 3], ...]. 못 불러오면 null
+async function recordMonths() {
+  try {
+    const data = await request("/me/minihome/record-months");
+    if (!Array.isArray(data.months)) return null;
+    return data.months.filter(entry => MONTH.test(entry?.month) && Number.isInteger(entry.count))
+      .map(entry => [entry.month, entry.count]);
+  } catch {
+    return null; // 기록 수를 못 불러와도 방과 보상은 그대로 씁니다.
+  }
+}
+
 export default function Minihome() {
   const frame = useRef(null);
   const [attempt, setAttempt] = useState(0);
@@ -67,22 +79,9 @@ export default function Minihome() {
       const source = frame.current?.contentWindow;
       const {type, month, room} = event.data ?? {};
       if (!source || event.source !== source || event.origin !== window.location.origin) return;
+      // 방 기록 목록: 기록을 저장한 달마다 기록 수만 가볍게 받아 옵니다(기록 본문·곡은 받지 않음).
       if (type === "moodwave:minihome-history-request") {
-        let months = null;
-        try {
-          const data = await request("/me/records");
-          if (Array.isArray(data.records)) {
-            const counts = new Map();
-            for (const record of data.records) {
-              const recordMonth = record.record_date?.slice(0, 7);
-              if (MONTH.test(recordMonth)) counts.set(recordMonth, (counts.get(recordMonth) ?? 0) + 1);
-            }
-            months = [...counts];
-          }
-        } catch {
-          // The room keeps its saved layouts available if the history lookup fails.
-        }
-        reply(source, {type: "moodwave:minihome-history", months});
+        reply(source, {type: "moodwave:minihome-history", months: await recordMonths()});
         return;
       }
       if (typeof month !== "string" || !MONTH.test(month)) return;
@@ -92,13 +91,8 @@ export default function Minihome() {
       }
       if (type !== "moodwave:minihome-record-count-request") return;
 
-      let count = null;
-      try {
-        const data = await request(`/me/records?month=${month}`);
-        if (Array.isArray(data.records)) count = data.records.length;
-      } catch {
-        // 기록 수를 못 불러와도 방과 보상은 그대로 씁니다.
-      }
+      const months = await recordMonths();
+      const count = months ? (new Map(months).get(month) ?? 0) : null;
       reply(source, {type: "moodwave:minihome-record-count", month, count});
     }
     window.addEventListener("message", onMessage);

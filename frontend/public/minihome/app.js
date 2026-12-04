@@ -470,10 +470,11 @@ function renderArchives() {
   });
 }
 
+// 방 기록 문구는 "저장한 기록 N개 · 방에 둔 아이템 N개"로 맞춥니다. 기록 수를 모르면(불러오기 실패, 단독 실행) 아이템 수만 씁니다.
 function archiveSummary(archive) {
+  const items = `방에 둔 아이템 ${archive.placedItems.length}개`;
   const count = recordedMonths?.get(archive.month);
-  const records = count === undefined ? `기록 보상 ${archive.entries.length}개` : `저장한 기록 ${count}개`;
-  return `${records} · 방에 둔 아이템 ${archive.placedItems.length}개`;
+  return count === undefined ? items : `저장한 기록 ${count}개 · ${items}`;
 }
 
 function openArchive(archive) {

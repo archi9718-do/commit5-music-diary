@@ -46,6 +46,12 @@ def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch
     assert [reward["date"] for reward in second] == ["2026-12-02", "2026-12-01"]
     assert len({reward["itemId"] for reward in second}) == 2
 
+    # 방 기록 목록: 저장한 기록이 있는 달과 기록 수만, 내 것만 돌려줌
+    months = "/api/me/minihome/record-months"
+    assert client.get(months).status_code == 401
+    assert client.get(months, headers=owner).json() == {"months": [{"month": "2026-12", "count": 2}]}
+    assert client.get(months, headers=other).json() == {"months": []}
+
 
 def test_minihome_room_is_saved_per_user_for_this_month_only(client, monkeypatch):
     owner = sign_in(client, "eval01")
