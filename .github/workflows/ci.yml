@@ -12,10 +12,10 @@ on:
 permissions:
   contents: read
 
-# 같은 PR에 새로 올리면 이전 실행은 멈춥니다.
+# 같은 PR에 새로 올리면 이전 실행은 멈춥니다. main은 머지마다 결과가 남도록 멈추지 않습니다.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
