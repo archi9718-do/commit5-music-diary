@@ -1558,3 +1558,10 @@ h1 {
 .card-heading .eyebrow {
   font-size: 11px;
 }
+
+/* 키보드로 방과 놓인 아이템에 초점이 오면 테두리로 보여 줌 */
+.room-stage:focus-visible,
+.placed-item:focus-visible {
+  outline: 3px solid #b0304e;
+  outline-offset: 2px;
+}

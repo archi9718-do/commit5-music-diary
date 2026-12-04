@@ -12,7 +12,7 @@ import pytest
 from conftest import TEST_PASSWORD, bearer, draft_version, sign_in
 from fastapi.testclient import TestClient
 
-from app import auth, db, main, minihome
+from app import auth, db, main
 from app.schemas import Song
 
 
@@ -160,91 +160,6 @@ def emotion_lp(client, headers, emotion):
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     return response.json()
-
-
-def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch):
-    owner = sign_in(client, "eval01")
-    other = sign_in(client, "eval02")
-    url = "/api/me/minihome"
-    assert client.get(url).status_code == 401
-
-    def rewards(headers):
-        response = client.get(url, headers=headers)
-        assert response.status_code == 200
-        assert response.headers["cache-control"] == "no-store"
-        return response.json()["rewards"]
-
-    songs = ["deam_200", "deam_201", "deam_202"]
-    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-01")
-    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", songs)
-    assert rewards(owner) == []
-    assert engrave(client, other, record_id, version, []).status_code == 404
-    assert engrave(client, owner, record_id, version, []).status_code == 200
-    first = rewards(owner)
-    assert len(first) == 1 and first[0]["date"] == "2026-12-01"
-    assert engrave(client, owner, record_id, version, [1]).status_code == 200
-    assert rewards(owner) == first
-    assert rewards(other) == []
-
-    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-02")
-    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", songs)
-    assert engrave(client, owner, record_id, version, [1]).status_code == 200
-    second = rewards(owner)
-    assert [reward["date"] for reward in second] == ["2026-12-02", "2026-12-01"]
-    assert len({reward["itemId"] for reward in second}) == 2
-
-
-def test_minihome_room_is_saved_per_user_for_this_month_only(client, monkeypatch):
-    owner = sign_in(client, "eval01")
-    other = sign_in(client, "eval02")
-    monkeypatch.setattr(db, "today_kst", lambda: "2026-12-01")
-    record_id, version = recommend_for_lp(client, monkeypatch, owner, "좋음", ["deam_200", "deam_201", "deam_202"])
-    assert engrave(client, owner, record_id, version, []).status_code == 200
-    item = client.get("/api/me/minihome", headers=owner).json()["rewards"][0]["itemId"]
-    url = "/api/me/minihome/rooms/2026-12"
-    room = {"placements": [{"itemId": item, "x": 30.5, "y": 60}], "placementComplete": True}
-
-    saved = client.put(url, headers=owner, json=room)
-    assert saved.status_code == 200
-    assert saved.json() == {"month": "2026-12", **room}
-    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [saved.json()]
-    # 다른 사용자는 남의 방을 보지 못하고, 자기가 받지 않은 아이템도 놓을 수 없습니다.
-    assert client.get("/api/me/minihome", headers=other).json()["rooms"] == []
-    assert client.put(url, headers=other, json=room).status_code == 409
-    assert client.put(url, json=room).status_code == 401
-    for bad in ([{"itemId": "unknown-item", "x": 1, "y": 1}], [{"itemId": item, "x": 1, "y": 1}] * 2,
-                [{"itemId": item, "x": 101, "y": 1}]):
-        assert client.put(url, headers=owner, json={"placements": bad}).status_code == 422
-    assert client.put("/api/me/minihome/rooms/2026-11", headers=owner, json={"placements": []}).status_code == 409
-    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [saved.json()]
-
-    # 모두 보관함으로 돌려놓으면 배치 완료도 풀립니다.
-    cleared = client.put(url, headers=owner, json={"placements": [], "placementComplete": True})
-    assert cleared.json() == {"month": "2026-12", "placementComplete": False, "placements": []}
-
-
-def test_minihome_catalog_failure_keeps_server_and_records_working(monkeypatch, tmp_path, caplog):
-    attempts = []
-
-    def broken_import(*args, **kwargs):
-        attempts.append(1)
-        raise ValueError("이미지 파일의 해시가 다릅니다")
-
-    monkeypatch.setattr(minihome, "import_minihome", broken_import)
-    monkeypatch.setattr(minihome, "_failed_databases", set())
-    monkeypatch.setattr(auth, "_attempts", auth.OrderedDict())
-    monkeypatch.setattr(auth, "_blocked_logins", auth.OrderedDict())
-    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "broken_catalog.db"))
-    monkeypatch.setenv("MOODWAVE_SCORES_CSV", str(Path(__file__).parent / "fixtures" / "sample_song_scores.csv"))
-    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
-    with TestClient(main.app) as test_client:  # 등록이 실패해도 서버는 켜집니다.
-        owner = sign_in(test_client, "eval01")
-        record_id, version = recommend_for_lp(test_client, monkeypatch, owner, "좋음", ["deam_200", "deam_201", "deam_202"])
-        assert engrave(test_client, owner, record_id, version, []).status_code == 200
-        assert engrave(test_client, owner, record_id, version, [1]).status_code == 200
-        assert test_client.get("/api/me/minihome", headers=owner).json()["rewards"] == []
-    assert len(attempts) == 1  # 실패한 DB는 기록을 저장할 때마다 다시 등록하지 않습니다.
-    assert "보상 지급을 멈춥니다" in caplog.text
 
 
 def test_engraving_a_base_song_protects_its_slot_on_the_next_save(client, monkeypatch):

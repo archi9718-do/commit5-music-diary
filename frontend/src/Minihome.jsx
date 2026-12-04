@@ -22,7 +22,7 @@ export function MinihomeReward({day, onOpen}) {
   return <section className="surface minihome-reward" aria-label="미니홈피 기록 보상">
     {shown&&<div className="minihome-reward-item" role="status">
       <img src={`${import.meta.env.BASE_URL}minihome/assets/items/${shown.itemId}-${season}.png`} width="48" height="48" alt="" />
-      <div><strong>받은 미니홈피 아이템</strong><p>보관함에서 확인할 수 있어요.</p></div>
+      <div><strong>{shown.name?`${shown.name} 받았어요`:"받은 미니홈피 아이템"}</strong><p>미니홈피 보관함에서 방에 놓을 수 있어요.</p></div>
     </div>}
     <button type="button" className="btn secondary" onClick={onOpen}>미니홈피 열기</button>
   </section>;

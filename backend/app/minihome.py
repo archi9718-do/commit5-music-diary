@@ -20,11 +20,10 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/me/minihome", tags=["미니홈피"])
 CATALOG = Path(__file__).with_name("minihome_catalog.json")
 PUBLIC = Path(__file__).resolve().parents[2] / "frontend" / "public"
+_CATALOG_ITEMS = json.loads(CATALOG.read_text(encoding="utf-8"))["items"]
 # DB 아이템 번호 → 화면 아이템 이름(예: 66001 → "bed"). 이미지 파일은 이름-계절.png입니다.
-ITEM_KEYS = {
-    item["item_id"]: Path(item["image_path"]).stem.removesuffix("-spring")
-    for item in json.loads(CATALOG.read_text(encoding="utf-8"))["items"]
-}
+ITEM_KEYS = {item["item_id"]: Path(item["image_path"]).stem.removesuffix("-spring") for item in _CATALOG_ITEMS}
+ITEM_NAMES = {item["item_id"]: item["name"] for item in _CATALOG_ITEMS}  # 보상 안내에 쓰는 한글 이름
 ITEM_IDS = {key: item_id for item_id, key in ITEM_KEYS.items()}
 ITEM_PLACEHOLDERS = ", ".join("?" for _ in ITEM_KEYS)
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
@@ -148,10 +147,9 @@ def read_minihome(user_id: CurrentUser, response: Response):
         ).fetchall()
         rooms = _read_rooms(con, user_id)
     return {
-        "user_id": user_id,
         "today": db.today_kst(),
         "rewards": [
-            {"date": row["reward_date"], "itemId": ITEM_KEYS[row["item_id"]]}
+            {"date": row["reward_date"], "itemId": ITEM_KEYS[row["item_id"]], "name": ITEM_NAMES[row["item_id"]]}
             for row in rewards if row["item_id"] in ITEM_KEYS
         ],
         "rooms": rooms,

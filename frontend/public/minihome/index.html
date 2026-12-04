@@ -52,7 +52,8 @@
                 class="room-stage season-spring has-art"
                 id="roomStage"
                 role="application"
-                aria-label="꾸밀 수 있는 나의 방. 아이템을 선택한 후 원하는 위치를 누르세요."
+                tabindex="0"
+                aria-label="꾸밀 수 있는 나의 방. 아이템을 선택한 후 원하는 위치를 누르세요. 키보드는 Enter를 누르면 가운데에 놓이고, 놓인 아이템은 화살표 키로 옮길 수 있어요."
               >
                 <img class="room-art" src="assets/room-spring.png" alt="" draggable="false" />
                 <div class="room-back-wall" aria-hidden="true"></div>
@@ -120,10 +121,6 @@
                 MoodWave에서 받은 아이템이 여기에 모여요.
               </p>
               <div class="inventory-list inventory-catalog" id="inventoryList" role="region" aria-label="전체 아이템" tabindex="0"></div>
-              <div id="legacyInventory" hidden>
-                <p class="inventory-catalog-count">이전 보상 아이템</p>
-                <div class="inventory-list" id="legacyInventoryList"></div>
-              </div>
               <div class="reward-note">
                 <span aria-hidden="true">✧</span>
                 MoodWave에서 하루 첫 기록을 저장하면 아이템 하나를 받아요

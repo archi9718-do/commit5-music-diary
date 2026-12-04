@@ -1,5 +1,4 @@
 const STORAGE_KEY = "mood-room-v1";
-const LEGACY_CAT = { id: "cat", name: "낮잠 고양이", category: "데코" };
 
 const ITEMS = [
   { id: "bed", name: "포근한 침대", category: "가구" },
@@ -212,7 +211,7 @@ function updateMonthIfNeeded() {
 }
 
 function getItem(itemId) {
-  return itemId === LEGACY_CAT.id ? LEGACY_CAT : ITEMS.find((item) => item.id === itemId);
+  return ITEMS.find((item) => item.id === itemId);
 }
 
 function getInventoryCount(itemId) {
@@ -273,16 +272,11 @@ function itemSpritePath(itemId, season) {
 function renderInventory() {
   const season = seasonForMonth(state.currentMonth);
   const list = $("#inventoryList");
-  const legacyList = $("#legacyInventoryList");
   list.replaceChildren();
-  legacyList.replaceChildren();
-  const hasLegacyCat = getInventoryCount(LEGACY_CAT.id) > 0;
-  $("#legacyInventory").hidden = !hasLegacyCat;
   $("#inventoryCatalogCount").textContent = `전체 ${ITEMS.length}종`;
 
   const visibleItems = [...ITEMS].sort((first, second) =>
     Number(getInventoryCount(second.id) > 0) - Number(getInventoryCount(first.id) > 0));
-  if (hasLegacyCat) visibleItems.push(LEGACY_CAT);
   visibleItems.forEach((item) => {
     const count = getInventoryCount(item.id);
     const button = document.createElement("button");
@@ -305,11 +299,11 @@ function renderInventory() {
         $("#roomEditor").scrollIntoView({ block: "start" });
       }
     });
-    (item === LEGACY_CAT ? legacyList : list).append(button);
+    list.append(button);
   });
 
   $("#roomHint").textContent = selectedItemId
-    ? `${getItem(selectedItemId).name}을(를) 놓고 싶은 곳을 눌러주세요.`
+    ? `${getItem(selectedItemId).name}을(를) 놓고 싶은 곳을 눌러주세요. 키보드는 방에서 Enter를 누르면 가운데에 놓여요.`
     : "아이템을 고른 뒤 방을 눌러 배치해 보세요.";
   $("#inventoryHelp").textContent = selectedItemId
     ? "방 안을 누르면 선택한 아이템이 배치돼요."
@@ -339,8 +333,8 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     element.dataset.placementId = placement.id;
     const editable = !readOnly && !placementComplete;
     element.title = editable ? `${item.name} · 끌어서 옮기기` : item.name;
-    element.setAttribute("role", "img");
-    element.setAttribute("aria-label", item.name);
+    element.setAttribute("role", editable ? "group" : "img");
+    element.setAttribute("aria-label", editable ? `${item.name}. 화살표 키로 옮길 수 있어요.` : item.name);
     const sprite = document.createElement("img");
     sprite.className = "item-sprite room-item-sprite";
     sprite.src = itemSpritePath(item.id, season);
@@ -362,6 +356,8 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
       });
       element.append(removeButton);
 
+      element.tabIndex = 0;
+      element.addEventListener("keydown", (event) => moveWithKeyboard(event, element, placement));
       element.addEventListener("pointerdown", (event) => startDragging(event, element, placement.id));
       element.addEventListener("pointermove", moveDragging);
       element.addEventListener("pointerup", stopDragging);
@@ -483,17 +479,47 @@ function stopDragging(event) {
 }
 
 function placeSelectedItem(event) {
+  if (event.target.closest(".remove-item")) return;
+  const stage = $("#roomStage").getBoundingClientRect();
+  placeItemAt(
+    clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96),
+    clamp(((event.clientY - stage.top) / stage.height) * 100, 8, 92),
+  );
+}
+
+// 키보드: 방에 초점을 두고 Enter나 스페이스를 누르면 고른 아이템을 방 가운데에 놓습니다.
+function placeWithKeyboard(event) {
+  if (event.target !== event.currentTarget || !selectedItemId) return;
+  if (event.key !== "Enter" && event.key !== " ") return;
+  event.preventDefault();
+  placeItemAt(50, 65);
+}
+
+const KEY_STEPS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+let keyboardSaveTimer;
+
+// 키보드: 놓인 아이템에 초점을 두고 화살표로 옮깁니다(Shift를 누르면 크게). 다 옮긴 뒤 한 번 저장합니다.
+function moveWithKeyboard(event, element, placement) {
+  const step = KEY_STEPS[event.key];
+  if (!step || event.target !== element) return;
+  event.preventDefault();
+  const size = event.shiftKey ? 8 : 2;
+  placement.x = clamp(placement.x + step[0] * size, 4, 96);
+  placement.y = clamp(placement.y + step[1] * size, 8, 92);
+  setRoomItemPosition(element, placement.x, placement.y);
+  window.clearTimeout(keyboardSaveTimer);
+  keyboardSaveTimer = window.setTimeout(saveState, 400);
+}
+
+function placeItemAt(x, y) {
   if (updateMonthIfNeeded()) return render();
-  if (!selectedItemId || event.target.closest(".remove-item")) return;
+  if (!selectedItemId) return;
   if (getInventoryCount(selectedItemId) < 1) {
     selectedItemId = null;
     render();
     return;
   }
 
-  const stage = $("#roomStage").getBoundingClientRect();
-  const x = clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96);
-  const y = clamp(((event.clientY - stage.top) / stage.height) * 100, 8, 92);
   const item = getItem(selectedItemId);
   state.inventory[selectedItemId] -= 1;
   state.placementComplete = false;
@@ -523,6 +549,7 @@ function scheduleKstMidnight() {
 }
 
 $("#roomStage").addEventListener("click", placeSelectedItem);
+$("#roomStage").addEventListener("keydown", placeWithKeyboard);
 $("#roomPlacementButton").addEventListener("click", () => {
   if (updateMonthIfNeeded() || state.placedItems.length === 0) {
     render();
