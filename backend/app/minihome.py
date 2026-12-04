@@ -29,7 +29,7 @@ ITEM_PLACEHOLDERS = ", ".join("?" for _ in ITEM_KEYS)
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
 # 보상 아이템은 그 달에 아직 받지 않은 전체 아이템 중에서 무작위로 고릅니다. 시험에서는 바꿔 끼웁니다.
 REWARD_RNG = random.Random()
-# 등록에 실패한 DB 경로: 기록을 저장할 때마다 이미지 66종의 해시를 다시 계산하지 않도록 기억합니다.
+# 등록에 실패한 DB 경로: 기록을 저장할 때마다 전체 이미지의 해시를 다시 계산하지 않도록 기억합니다.
 _failed_databases: set[str] = set()
 
 

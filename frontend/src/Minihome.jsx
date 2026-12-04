@@ -66,8 +66,26 @@ export default function Minihome() {
     async function onMessage(event) {
       const source = frame.current?.contentWindow;
       const {type, month, room} = event.data ?? {};
-      if (!source || event.source !== source || event.origin !== window.location.origin ||
-          typeof month !== "string" || !MONTH.test(month)) return;
+      if (!source || event.source !== source || event.origin !== window.location.origin) return;
+      if (type === "moodwave:minihome-history-request") {
+        let months = null;
+        try {
+          const data = await request("/me/records");
+          if (Array.isArray(data.records)) {
+            const counts = new Map();
+            for (const record of data.records) {
+              const recordMonth = record.record_date?.slice(0, 7);
+              if (MONTH.test(recordMonth)) counts.set(recordMonth, (counts.get(recordMonth) ?? 0) + 1);
+            }
+            months = [...counts];
+          }
+        } catch {
+          // The room keeps its saved layouts available if the history lookup fails.
+        }
+        reply(source, {type: "moodwave:minihome-history", months});
+        return;
+      }
+      if (typeof month !== "string" || !MONTH.test(month)) return;
       if (type === "moodwave:minihome-save-room") {
         if (room && typeof room === "object" && Array.isArray(room.placements)) saveRoom(source, month, room);
         return;

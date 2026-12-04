@@ -1,14 +1,28 @@
+@font-face {
+  font-family: "MoodWave Pixel";
+  src: url("assets/fonts/MoodWavePixel-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light;
-  --ink: #48375d;
-  --muted: #8d7f9d;
-  --pink: #f27cab;
-  --pink-dark: #d65e94;
-  --lavender: #eee5f7;
-  --line: #eee7f2;
-  --paper: #fffdfd;
-  --shadow: 0 16px 42px rgba(108, 72, 126, 0.1);
-  font-family: "DM Sans", "Gowun Dodum", sans-serif;
+  scrollbar-width: none;
+  --pixel: "MoodWave Pixel", system-ui, "Malgun Gothic", sans-serif;
+  --ink: #3b2a5c;
+  --muted: #6a5a82;
+  --pink: #c94462;
+  --pink-dark: #8f2a45;
+  --line: #dccbee;
+  --line-strong: #7a5fa6;
+  --cream: #fff6ec;
+  --paper: #fffaf3;
+  --selected: #f1e6fc;
+  font-family: system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+}
+
+:root::-webkit-scrollbar {
+  display: none;
 }
 
 * {
@@ -19,10 +33,7 @@ body {
   min-width: 320px;
   margin: 0;
   color: var(--ink);
-  background:
-    radial-gradient(ellipse at 9% 1%, rgba(251, 221, 236, 0.8), transparent 34rem),
-    radial-gradient(ellipse at 94% 24%, rgba(233, 223, 249, 0.65), transparent 30rem),
-    #fcf8fc;
+  background: var(--cream);
 }
 
 button,
@@ -95,10 +106,16 @@ button {
 
 .month-pill {
   padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--muted);
+  font-family: var(--pixel);
+  font-weight: 700;
 }
 
 .month-pill > span:first-child {
-  color: #e58bb0;
+  color: var(--line-strong);
 }
 
 .button {
@@ -108,27 +125,31 @@ button {
   justify-content: center;
   gap: 9px;
   padding: 0 20px;
-  border: 0;
-  border-radius: 14px;
+  border: 2px solid transparent;
+  border-radius: 8px;
   cursor: pointer;
+  font-family: var(--pixel);
   font-size: 13px;
   font-weight: 700;
+  text-decoration: none;
   transition: transform 160ms ease, box-shadow 160ms ease, background 160ms ease;
 }
 
-.button:hover {
-  transform: translateY(-2px);
+.button:not(:disabled):active {
+  transform: translateY(2px);
 }
 
 .button-soft {
   min-height: 38px;
   padding: 0 13px;
-  cursor: pointer;
+  border-color: var(--line-strong);
+  background: var(--paper);
+  color: #4a3478;
+  box-shadow: inset 0 -3px 0 #ebe0f6, 0 3px 0 #7a5fa622;
 }
 
 .button-soft:hover {
   background: #fff;
-  box-shadow: 0 4px 12px rgba(91, 64, 108, 0.08);
 }
 
 .archive-count {
@@ -207,12 +228,13 @@ h1 > span {
 
 .button-primary {
   color: white;
-  background: linear-gradient(135deg, #f38bb3, #dc6eab);
-  box-shadow: 0 8px 17px rgba(220, 110, 171, 0.25);
+  border-color: var(--pink-dark);
+  background: var(--pink);
+  box-shadow: inset 0 3px 0 #e27890, inset 0 -4px 0 #a8324d, 0 3px 0 #8f2a4533;
 }
 
-.button-primary:hover {
-  box-shadow: 0 11px 22px rgba(220, 110, 171, 0.34);
+.button-primary:not(:disabled):hover {
+  background: #bd3c59;
 }
 
 .record-button {
@@ -239,10 +261,10 @@ h1 > span {
 .stat-card,
 .inventory-card,
 .diary-card {
-  border: 1px solid rgba(237, 227, 241, 0.95);
-  border-radius: 19px;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: var(--shadow);
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 3px 0 #ebe0f6;
 }
 
 .room-column {
@@ -311,9 +333,9 @@ h1 > span {
 
 .room-frame {
   overflow: hidden;
-  border: 1px solid #f1dfed;
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: #fff9fd;
+  background: var(--paper);
 }
 
 .room-stage {
@@ -653,6 +675,33 @@ h1 > span {
   display: block;
   image-rendering: pixelated;
   pointer-events: none;
+  mask-image: var(--item-mask, none);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+.item-sprite[src*="/items/lantern-"] {
+  --item-mask: url("assets/item-masks/lantern.png");
+}
+
+.item-sprite[src*="/items/wreath-"] {
+  --item-mask: url("assets/item-masks/wreath.png");
+}
+
+.item-sprite[src*="/items/picture-"] {
+  --item-mask: url("assets/item-masks/picture.png");
+}
+
+.item-sprite[src*="/items/headphone-stand-"] {
+  --item-mask: url("assets/item-masks/headphone-stand.png");
+}
+
+.item-sprite[src*="/items/hanging-plant-"] {
+  --item-mask: url("assets/item-masks/hanging-plant.png");
+}
+
+.item-sprite[src*="/items/trolley-"] {
+  --item-mask: url("assets/item-masks/trolley.png");
 }
 
 .room-item-sprite {
@@ -865,9 +914,9 @@ select:focus-visible {
   align-items: center;
   gap: 8px;
   padding: 8px;
-  border: 1px solid #f0e8f1;
-  border-radius: 11px;
-  background: #fffdfd;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
   cursor: pointer;
   text-align: left;
   transition: 150ms ease;
@@ -875,9 +924,8 @@ select:focus-visible {
 
 .inventory-item:hover:not(:disabled),
 .inventory-item.is-selected {
-  border-color: #e7a5c3;
-  background: #fff5f9;
-  box-shadow: 0 3px 10px rgba(186, 112, 153, 0.1);
+  border-color: var(--line-strong);
+  background: var(--selected);
 }
 
 .inventory-item:disabled {
@@ -1014,9 +1062,9 @@ select:focus-visible {
   max-height: min(90vh, 780px);
   padding: 0;
   overflow: auto;
-  border: 1px solid #f0e1ef;
-  border-radius: 22px;
-  background: #fffdfd;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: var(--cream);
   box-shadow: 0 25px 90px rgba(65, 44, 80, 0.25);
   color: var(--ink);
 }
@@ -1165,6 +1213,10 @@ select:focus-visible {
   text-align: center;
 }
 
+.archive-empty[hidden] {
+  display: none;
+}
+
 .archive-empty > span:first-child {
   display: grid;
   width: 57px;
@@ -1187,39 +1239,63 @@ select:focus-visible {
 
 .archive-list {
   display: grid;
-  gap: 9px;
+  gap: 10px;
   margin-top: 18px;
+}
+
+.archive-content {
+  padding-inline: clamp(12px, 5vw, 26px);
+}
+
+.archive-modal:modal,
+.archive-room-modal:modal {
+  max-height: min(82vh, 780px);
+  translate: 0 max(-56px, -7vh);
 }
 
 .archive-card {
   display: flex;
   width: 100%;
+  min-height: 84px;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border: 1px solid #eee4ef;
-  border-radius: 13px;
-  background: #fff;
+  gap: clamp(7px, 3vw, 12px);
+  padding: 9px;
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
   cursor: pointer;
   text-align: left;
   transition: 150ms ease;
 }
 
 .archive-card:hover {
-  border-color: #e4a4c3;
-  background: #fff8fb;
-  transform: translateY(-1px);
+  border-color: var(--line-strong);
+  background: var(--selected);
 }
 
 .archive-thumb {
-  display: grid;
-  width: 47px;
-  height: 47px;
+  position: relative;
+  width: clamp(80px, 31vw, 120px);
+  aspect-ratio: 1.65 / 1;
   flex: 0 0 auto;
-  place-items: center;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #ffe7f1, #e6e3fa);
-  font-size: 25px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--selected);
+  pointer-events: none;
+}
+
+.archive-thumb-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  image-rendering: pixelated;
+}
+
+.archive-thumb .placed-item {
+  width: 16%;
+  height: auto;
+  aspect-ratio: 1;
 }
 
 .archive-meta {
@@ -1231,18 +1307,21 @@ select:focus-visible {
 }
 
 .archive-meta strong {
-  color: #664d75;
-  font-family: "Gowun Dodum", sans-serif;
-  font-size: 12px;
+  color: var(--ink);
+  font-family: var(--pixel);
+  font-size: 14px;
+  word-break: keep-all;
 }
 
 .archive-meta span {
-  color: #a292a7;
-  font-size: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 
 .archive-arrow {
-  color: #ca88a9;
+  flex: none;
+  color: var(--line-strong);
   font-size: 19px;
 }
 
@@ -1335,10 +1414,9 @@ select:focus-visible {
 }
 
 .month-pill {
-  min-height: 34px;
+  min-height: 44px;
   gap: 4px;
-  padding: 0 7px;
-  font-size: 11px;
+  padding: 0 10px;
   white-space: nowrap;
 }
 
@@ -1443,7 +1521,11 @@ h1 {
 
 .room-inventory-link {
   display: inline-flex;
-  text-decoration: none;
+}
+
+.room-inventory-link[aria-expanded="true"] {
+  background: var(--selected);
+  box-shadow: inset 0 2px 0 #dccbee;
 }
 
 .room-placement-button {
