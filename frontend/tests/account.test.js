@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {OWNER_KEY, claimTab, clearAppData, readTabData, writeTabData} from "../src/account.js";
-import {historyRecords, logout, request, setSession, tasteFromServer} from "../src/api.js";
+import {TOKEN_KEY, historyRecords, logout, request, savedSession, setSession, tasteFromServer} from "../src/api.js";
 import {surveyBody, visibleQuestions} from "../src/survey.js";
 
 const fakeStorage = (init = {}) => {
@@ -110,6 +110,23 @@ test("로그아웃 전에 보낸 요청의 늦은 응답은 새 세션에 전달
   respond(new Response(JSON.stringify({answers: Array(12).fill("가")})));
   await assert.rejects(pending, {name: "AbortError"});
   setSession(null);
+});
+
+test("토큰은 이 탭 저장소에 두어 새로고침 뒤에 이어 쓰고, 로그아웃하면 지운다", () => {
+  const tab = fakeStorage();
+  assert.equal(savedSession(tab), null);
+  setSession("tok-tab", null, tab);
+  assert.equal(savedSession(tab), "tok-tab");
+  // 다른 계정이 로그인해 앱 사본을 지워도 토큰은 남음(그 계정의 새 토큰이므로)
+  assert.equal(claimTab("eval02", tab, fakeStorage()), true);
+  assert.equal(tab.getItem(TOKEN_KEY), "tok-tab");
+  setSession(null, null, tab);
+  assert.equal(savedSession(tab), null);
+  // 저장소를 못 쓰는 브라우저에서도 로그인은 됨(메모리에만)
+  const broken = {getItem() { throw new Error("blocked"); }, setItem() { throw new Error("blocked"); }, removeItem() { throw new Error("blocked"); }};
+  setSession("tok-mem", null, broken);
+  assert.equal(savedSession(broken), null);
+  setSession(null, null, broken);
 });
 
 test("204와 JSON null은 null로 돌려준다", async t => {

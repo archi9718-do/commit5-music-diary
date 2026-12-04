@@ -31,7 +31,21 @@ test("로그인 전에는 비공개 URL의 첫 렌더링에서 이전 계정의 
       assert.match(html, /<h1[^>]*>로그인<\/h1>/);
       assert.ok(!html.includes(privateText));
     }
-    assert.deepEqual(reads, []);
+    // 새로고침 뒤 로그인을 잇는 토큰 키만 확인하고, 기록 사본은 읽지 않음
+    assert.deepEqual([...new Set(reads)], ["moodwave.session.v1"]);
+
+    // 이 탭에 토큰이 남아 있으면(새로고침) 첫 화면은 확인 중 안내만: 로그인 화면으로 보내지 않고 기록도 보이지 않음
+    cache.set("moodwave.session.v1", "saved-token");
+    reads.length = 0;
+    for (const path of ["today", "history"]) {
+      globalThis.location = {hash: "#/" + path};
+      const html = renderToStaticMarkup(React.createElement(App));
+      assert.ok(html.includes("로그인 상태를 확인하고 있어요."));
+      assert.ok(!html.includes(">로그인</h1>"));
+      assert.ok(!html.includes(privateText));
+      assert.ok(!html.includes("bottom-nav"));
+    }
+    assert.deepEqual([...new Set(reads)], ["moodwave.session.v1"]);
   } finally {
     delete globalThis.localStorage;
     delete globalThis.sessionStorage;

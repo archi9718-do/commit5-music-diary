@@ -8,9 +8,23 @@ const base = evaluation || import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
   : (import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const apiUrl = path => `${base}${path}`;
 
-// 로그인 토큰은 메모리에만 둠 (공용 평가 PC 대비, 로그인 설계 5.2절). 새로고침하면 다시 로그인
+// 로그인 토큰은 이 탭의 sessionStorage에도 둠 (로그인 설계 5.2절): 새로고침해도 로그인이 유지되고,
+// 탭이나 브라우저를 닫으면 사라짐(공용 평가 PC 대비). 다른 탭과는 나누지 않음.
+// 키 이름은 moodwave.mvp.*가 아니어서, 다른 계정이 로그인할 때 앱 사본을 지우는 claimTab에 지워지지 않음
+export const TOKEN_KEY = "moodwave.session.v1";
+const tabStorage = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
 let token = null, onExpired = null;
-export function setSession(next, expired = null) { token = next; onExpired = expired; }
+export function setSession(next, expired = null, storage = tabStorage()) {
+  token = next; onExpired = expired;
+  try {
+    if (next) storage?.setItem(TOKEN_KEY, next);
+    else storage?.removeItem(TOKEN_KEY);
+  } catch { /* 저장소를 못 쓰면 지금처럼 메모리에만: 새로고침하면 다시 로그인 */ }
+}
+// 새로고침 전에 이 탭에서 쓰던 토큰 (없으면 null)
+export function savedSession(storage = tabStorage()) {
+  try { return storage?.getItem(TOKEN_KEY) || null; } catch { return null; }
+}
 const PUBLIC_PATHS = ["/auth/login", "/auth/signup"];
 // 평가 링크의 Authorization은 ngrok Basic Auth에 사용합니다.
 const sessionHeaders = value => evaluation ? {"X-MoodWave-Session": value} : {Authorization: `Bearer ${value}`};
