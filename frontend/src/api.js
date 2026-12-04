@@ -8,10 +8,13 @@ const base = evaluation || import.meta.env?.VITE_AUDIO_DEMO_ONLY === "1"
   : (import.meta.env?.VITE_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const apiUrl = path => `${base}${path}`;
 
-// 로그인 토큰은 이 탭의 sessionStorage에도 둠 (로그인 설계 5.2절): 새로고침해도 로그인이 유지되고,
-// 탭이나 브라우저를 닫으면 사라짐(공용 평가 PC 대비). 다른 탭과는 나누지 않음.
+// 로그인 토큰은 이 탭의 sessionStorage에도 둠 (로그인 설계 5.2절): 새로고침해도 로그인이 유지됨. 다른 탭과는 나누지 않음.
+// 브라우저는 닫은 탭을 다시 열거나(Ctrl+Shift+T) 이전 탭을 이어 열 때 sessionStorage도 되살리므로,
+// 페이지를 떠난 시각을 적어 두고 RESUME_LIMIT_MS 안에 다시 열 때(새로고침)만 로그인을 이어 줌(공용 평가 PC 대비).
 // 키 이름은 moodwave.mvp.*가 아니어서, 다른 계정이 로그인할 때 앱 사본을 지우는 claimTab에 지워지지 않음
 export const TOKEN_KEY = "moodwave.session.v1";
+export const LEFT_KEY = "moodwave.session-left.v1";
+export const RESUME_LIMIT_MS = 10 * 60 * 1000;
 const tabStorage = () => { try { return globalThis.sessionStorage ?? null; } catch { return null; } };
 let token = null, onExpired = null;
 export function setSession(next, expired = null, storage = tabStorage()) {
@@ -19,11 +22,29 @@ export function setSession(next, expired = null, storage = tabStorage()) {
   try {
     if (next) storage?.setItem(TOKEN_KEY, next);
     else storage?.removeItem(TOKEN_KEY);
+    storage?.removeItem(LEFT_KEY);
   } catch { /* 저장소를 못 쓰면 지금처럼 메모리에만: 새로고침하면 다시 로그인 */ }
 }
-// 새로고침 전에 이 탭에서 쓰던 토큰 (없으면 null)
-export function savedSession(storage = tabStorage()) {
-  try { return storage?.getItem(TOKEN_KEY) || null; } catch { return null; }
+// 페이지를 떠날 때(새로고침·탭 닫기·다른 주소로 이동) 시각을 적어 둠
+export function markPageLeft(storage = tabStorage(), now = Date.now()) {
+  if (!token) return;
+  try { storage?.setItem(LEFT_KEY, String(now)); } catch { /* 적지 못하면 다음에 다시 로그인 */ }
+}
+globalThis.addEventListener?.("pagehide", () => markPageLeft());
+// 새로고침 전에 이 탭에서 쓰던 토큰. 떠난 지 오래됐거나 떠난 기록이 없으면 버리고 서버 세션도 끝냄
+export function savedSession(storage = tabStorage(), now = Date.now()) {
+  try {
+    const saved = storage?.getItem(TOKEN_KEY) || null;
+    if (!saved) return null;
+    const left = Number(storage.getItem(LEFT_KEY));
+    if (left > 0 && now >= left && now - left <= RESUME_LIMIT_MS) return saved;
+    storage.removeItem(TOKEN_KEY);
+    storage.removeItem(LEFT_KEY);
+    fetch(apiUrl("/api/auth/logout"), {method: "POST", headers: sessionHeaders(saved), keepalive: true}).catch(() => {});
+    return null;
+  } catch {
+    return null;
+  }
 }
 const PUBLIC_PATHS = ["/auth/login", "/auth/signup"];
 // 평가 링크의 Authorization은 ngrok Basic Auth에 사용합니다.

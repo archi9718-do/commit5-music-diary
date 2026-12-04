@@ -192,7 +192,7 @@ function Auth({mode,onSignedIn,onSwitch}){
       <button className="btn primary" type="submit" disabled={busy}>{busy?(signup?"가입하는 중":"로그인하는 중"):(signup?"가입하기":"로그인")}</button>
     </form>
     <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
-    <Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지되고, 탭을 닫으면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice></>;
+    <Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice></>;
 }
 // 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
 function Withdraw({onDone,onCancel}){

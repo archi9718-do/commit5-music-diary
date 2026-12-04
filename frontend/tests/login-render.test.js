@@ -36,6 +36,7 @@ test("로그인 전에는 비공개 URL의 첫 렌더링에서 이전 계정의 
 
     // 이 탭에 토큰이 남아 있으면(새로고침) 첫 화면은 확인 중 안내만: 로그인 화면으로 보내지 않고 기록도 보이지 않음
     cache.set("moodwave.session.v1", "saved-token");
+    cache.set("moodwave.session-left.v1", String(Date.now() - 1000)); // 1초 전에 떠남 = 새로고침
     reads.length = 0;
     for (const path of ["today", "history"]) {
       globalThis.location = {hash: "#/" + path};
@@ -45,7 +46,7 @@ test("로그인 전에는 비공개 URL의 첫 렌더링에서 이전 계정의 
       assert.ok(!html.includes(privateText));
       assert.ok(!html.includes("bottom-nav"));
     }
-    assert.deepEqual([...new Set(reads)], ["moodwave.session.v1"]);
+    assert.deepEqual([...new Set(reads)], ["moodwave.session.v1", "moodwave.session-left.v1"]);
   } finally {
     delete globalThis.localStorage;
     delete globalThis.sessionStorage;

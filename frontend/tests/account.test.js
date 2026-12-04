@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {OWNER_KEY, claimTab, clearAppData, readTabData, writeTabData} from "../src/account.js";
-import {TOKEN_KEY, historyRecords, logout, request, savedSession, setSession, tasteFromServer} from "../src/api.js";
+import {LEFT_KEY, RESUME_LIMIT_MS, TOKEN_KEY, historyRecords, logout, markPageLeft, request, savedSession, setSession, tasteFromServer} from "../src/api.js";
 import {surveyBody, visibleQuestions} from "../src/survey.js";
 
 const fakeStorage = (init = {}) => {
@@ -116,7 +116,8 @@ test("토큰은 이 탭 저장소에 두어 새로고침 뒤에 이어 쓰고, �
   const tab = fakeStorage();
   assert.equal(savedSession(tab), null);
   setSession("tok-tab", null, tab);
-  assert.equal(savedSession(tab), "tok-tab");
+  markPageLeft(tab, 1000);
+  assert.equal(savedSession(tab, 1000 + 2000), "tok-tab"); // 새로고침(2초 뒤)
   // 다른 계정이 로그인해 앱 사본을 지워도 토큰은 남음(그 계정의 새 토큰이므로)
   assert.equal(claimTab("eval02", tab, fakeStorage()), true);
   assert.equal(tab.getItem(TOKEN_KEY), "tok-tab");
@@ -127,6 +128,34 @@ test("토큰은 이 탭 저장소에 두어 새로고침 뒤에 이어 쓰고, �
   setSession("tok-mem", null, broken);
   assert.equal(savedSession(broken), null);
   setSession(null, null, broken);
+});
+
+test("떠난 지 오래됐거나 떠난 기록이 없으면 토큰을 버리고 서버 세션도 끝낸다", async t => {
+  const seen = [];
+  t.mock.method(globalThis, "fetch", async (url, init) => { seen.push([url, init]); return new Response(null, {status: 204}); });
+  const tab = fakeStorage();
+  setSession("tok-old", null, tab);
+  assert.equal(tab.getItem(LEFT_KEY), null); // 로그인하면 떠난 시각은 비움
+  markPageLeft(tab, 5000);
+  assert.equal(savedSession(tab, 5000 + RESUME_LIMIT_MS), "tok-old"); // 10분째까지는 이어 줌
+  // 닫은 탭을 10분 넘어 다시 열면(브라우저가 탭 저장소를 되살려도) 로그인 화면
+  assert.equal(savedSession(tab, 5000 + RESUME_LIMIT_MS + 1), null);
+  assert.equal(tab.getItem(TOKEN_KEY), null);
+  assert.equal(tab.getItem(LEFT_KEY), null);
+  assert.equal(seen.length, 1);
+  assert.ok(seen[0][0].endsWith("/api/auth/logout"));
+  assert.equal(seen[0][1].headers.Authorization, "Bearer tok-old");
+  assert.equal(seen[0][1].keepalive, true);
+  // 떠난 기록이 없거나 시계가 거꾸로면 이어 주지 않음
+  tab.setItem(TOKEN_KEY, "tok-x");
+  assert.equal(savedSession(tab, 9000), null);
+  tab.setItem(TOKEN_KEY, "tok-y");
+  tab.setItem(LEFT_KEY, "9000");
+  assert.equal(savedSession(tab, 8000), null);
+  // 로그인 전에는 떠난 시각을 적지 않음
+  setSession(null, null, tab);
+  markPageLeft(tab, 10000);
+  assert.equal(tab.getItem(LEFT_KEY), null);
 });
 
 test("204와 JSON null은 null로 돌려준다", async t => {
