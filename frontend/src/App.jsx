@@ -3,6 +3,7 @@ import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
+import {createPetSaver} from "./pet.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
@@ -320,6 +321,12 @@ export default function App(){
   const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[pickedDay,setPickedDay]=useState(""),[demo,setDemo]=useState(false);
   const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const tasteSavePending=useRef(false);
+  const petSaver=useRef(null);
+  petSaver.current??=createPetSaver({
+    save:pet=>request("/me/pet","PUT",{pet}),
+    apply:pet=>setAccount(old=>old&&{...old,pet}),
+    notify:(kind,pet)=>setFlash(kind==="saved"?`캐릭터를 ${PETS.find(p=>p.id===pet).label}로 바꿨어요.`:"캐릭터를 저장하지 못했어요. 잠시 후 다시 시도해 주세요."),
+  });
   const savingTaste=quiz?.serverSaved==="saving";
   const reasonSeq=useRef(0), latestDraft=useRef(null); latestDraft.current=draft; // 늦게 온 이유 응답이 지금 화면 상태와 맞는지 볼 때 씀
   const unsavedCompletions=useRef(new Set());
@@ -801,17 +808,8 @@ export default function App(){
     if(page==="complete"&&draft.mood&&!draft.askMood)go("react",false);
     if(page!=="complete"&&draft.askMood)patch({askMood:false});
   },[page,draft.mood,draft.askMood,agreed,recovery,quiz,replay,lpMood]);
-  // 캐릭터는 계정에 저장해 다른 기기에서도 같게 보임. 저장에 실패하면 원래대로 되돌림(나중에 누른 것만 반영)
-  const petSave=useRef(0);
-  function choosePet(next){
-    if(!account||account.pet===next)return;
-    const previous=account.pet, seq=++petSave.current;
-    setAccount(old=>old&&{...old,pet:next});
-    request("/me/pet","PUT",{pet:next}).then(()=>{if(seq===petSave.current)setFlash(`캐릭터를 ${PETS.find(p=>p.id===next).label}로 바꿨어요.`);},error=>{
-      if(seq!==petSave.current||error?.status===401)return;
-      setAccount(old=>old&&{...old,pet:previous});setFlash("캐릭터를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
-    });
-  }
+  // 캐릭터는 계정에 저장해 다른 기기에서도 같게 보임. 저장 규칙(마지막 누른 것만, 실패하면 저장된 값으로)은 pet.js
+  const choosePet=next=>{if(account)petSaver.current.choose(next,account.pet);};
   const savePref=to=>{setEntry(to);if(write(PREF,to))setFlash("첫 화면 설정을 저장했어요.");else setFlash("설정을 이 브라우저에 저장할 수 없어요.");};
   // 탭이 로그인 요청 하나만 처리하도록 잠그고, 서버 내역과 취향으로 사본을 채웁니다.
   async function signIn(mode,credentials){
@@ -841,6 +839,7 @@ export default function App(){
     const preferredPage=read(PREF,"record")==="history"?"history":"record";
     setRecords(merged);
     setEntry(preferredPage);
+    petSaver.current.reset(petOf(me?.pet));
     setAccount({loginId,tasteOffered:!!me?.taste_offered,pet:petOf(me?.pet)});
     return preferredPage;
   }

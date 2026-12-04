@@ -308,7 +308,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .calendar-panel.empty .pet-art{width:min(180px,52vw)}
 .calendar-panel .btn{width:100%}
 .calendar-summary{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-width:0}
-.calendar-summary p{margin:0;font-size:14px;overflow-wrap:anywhere}
+/* 긴 기록은 요약에서 3줄까지만, 전체 글은 그날의 LP판에서 */
+.calendar-summary p{margin:0;font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .calendar-summary small{color:var(--muted);font-size:13px}
 .pet-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .pet-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--pixel);font-size:13px}
