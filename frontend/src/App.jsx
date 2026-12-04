@@ -933,7 +933,7 @@ export default function App(){
         {recommendationRecovery?.view===navigation.current&&recommendationRecovery.recordId===draft.recordId&&
           <div className="actions"><Btn variant="secondary" disabled={busy} onClick={resumeRecommendation}>현재 초안의 추천 이어보기</Btn></div>}
       </main>
-      {!noTabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(!pending.current)go(id);}}><Icon name={ico}/><span>{label}</span></button>)}</nav>}
+      {!noTabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(pending.current)return;setRewriting(false);go(id);}}><Icon name={ico}/><span>{label}</span></button>)}</nav>}
       {flash&&<div className="toast" role="status">{flash}</div>}
     </div>
   </div>;

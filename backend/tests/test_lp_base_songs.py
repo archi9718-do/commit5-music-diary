@@ -7,9 +7,10 @@ from hashlib import sha256
 import pytest
 import test_login
 from conftest import sign_in
+from fastapi.testclient import TestClient
 from test_login import emotion_lp, engrave, recommend_for_lp
 
-from app import db, recommender
+from app import db, lp_base_songs, main, recommender
 from app.lp_base_songs import (
     CATALOG,
     EMOTIONS,
@@ -102,3 +103,12 @@ def test_base_songs_fill_every_emotion_lp_play_and_yield_to_engraved_songs(clien
     assert [song["song_id"] for song in songs[1:]] == [item["song_id"] for item in catalog["예민함"][1:]]
     other = sign_in(client, "eval02")
     assert emotion_lp(client, other, "예민함")["songs"][0]["song_id"] == "custom_156"  # 다른 회원은 대표곡 그대로
+
+
+def test_server_start_registers_base_songs(monkeypatch, tmp_path):
+    """서버가 켜질 때(lifespan) 대표곡을 등록하는지. 다른 시험은 이 등록을 꺼 두므로 여기서 다시 켭니다."""
+    monkeypatch.setattr(main, "register_base_songs", lp_base_songs.register_base_songs)
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "start.db"))
+    with TestClient(main.app), closing(db.connect()) as con:
+        rows = con.execute("SELECT emotion, count(*) FROM tb_lp_base_song GROUP BY emotion").fetchall()
+    assert {row[0]: row[1] for row in rows} == dict.fromkeys(EMOTIONS, 10)
