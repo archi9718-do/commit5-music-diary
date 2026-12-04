@@ -57,6 +57,10 @@ class Credentials(BaseModel):
     password: SecretStr = Field(min_length=8, max_length=64)
 
 
+class Withdrawal(BaseModel):
+    password: SecretStr = Field(min_length=1, max_length=64)
+
+
 class AuthResult(BaseModel):
     token: str
     login_id: str
@@ -209,6 +213,24 @@ def login(payload: Credentials, response: Response) -> AuthResult:
             token = _new_session(con, user["user_id"])
     response.headers["Cache-Control"] = "no-store"
     return AuthResult(token=token, login_id=payload.login_id)
+
+
+@router.post("/withdraw", status_code=204, response_class=Response)
+def withdraw(payload: Withdrawal, session: CurrentSession):
+    """회원 탈퇴: 비밀번호를 다시 확인한 뒤 계정과 모든 기록·LP·미니홈피·설문·세션을 지웁니다.
+
+    비밀번호가 틀리면 403(세션 만료로 오해하지 않도록 401을 쓰지 않음)이고, 로그인과 같은 횟수 제한을 받습니다.
+    """
+    _update_login_attempts(session.login_id)
+    with closing(connect()) as con:
+        row = con.execute("SELECT password_hash FROM tb_user WHERE user_id = ?", (session.user_id,)).fetchone()
+        verified = _verify_password(payload.password.get_secret_value(), row["password_hash"] if row else None)
+        _update_login_attempts(session.login_id, verified)
+        if not verified:
+            raise HTTPException(status_code=403, detail="비밀번호가 맞지 않아요.")
+        with con:
+            con.execute("DELETE FROM tb_user WHERE user_id = ?", (session.user_id,))  # 나머지 표는 ON DELETE CASCADE
+    return Response(status_code=204)
 
 
 @router.post("/logout", status_code=204, response_class=Response)
