@@ -127,7 +127,6 @@ let state = roomStorageKey ? loadState() : emptyMonth(todayKey().slice(0, 7));
 let selectedItemId = null;
 let toastTimer;
 let activeDrag = null;
-let recordCountMonth = null;
 let recordedMonths = null;
 let historyLoading = false;
 let historyFailed = false;
@@ -268,12 +267,8 @@ function showToast(message) {
 }
 
 function renderStats() {
-  // MoodWave 안에서는 서버 값을 받은 뒤 이번 달 저장한 기록 수를 한 번 물어봅니다.
-  if (embedded && serverRoomReady && recordCountMonth !== state.currentMonth) {
-    recordCountMonth = state.currentMonth;
-    $("#monthlyRecordCount").textContent = "—";
-    window.parent.postMessage({ type: "moodwave:minihome-record-count-request", month: recordCountMonth }, window.location.origin);
-  }
+  // 이번 달 저장한 기록 수는 방 기록용으로 받은 달별 기록 수에서 꺼냅니다(못 받았거나 단독 실행이면 —).
+  $("#monthlyRecordCount").textContent = recordedMonths ? String(recordedMonths.get(state.currentMonth) ?? 0) : "—";
   const placed = state.placedItems.length;
   const totalEntries = state.entries.length;
   const totalItems = totalInventory();
@@ -455,8 +450,9 @@ function renderArchives() {
 
     const meta = document.createElement("span");
     meta.className = "archive-meta";
+    const current = archive.month === state.currentMonth;
     const title = document.createElement("strong");
-    title.textContent = `${formatMonth(archive.month)}의 방`;
+    title.textContent = `${formatMonth(archive.month)}의 방${current ? " · 이번 달" : ""}`;
     const summary = document.createElement("span");
     summary.textContent = archiveSummary(archive);
     meta.append(title, summary);
@@ -466,7 +462,8 @@ function renderArchives() {
     arrow.setAttribute("aria-hidden", "true");
     arrow.textContent = "›";
     card.append(thumb, meta, arrow);
-    card.addEventListener("click", () => openArchive(archive));
+    // 이번 달 방은 지금 꾸미는 방이므로 보기 전용 창 대신 꾸미기 화면으로 돌아갑니다.
+    card.addEventListener("click", () => (current ? returnToRoom() : openArchive(archive)));
     list.append(card);
   });
 }
@@ -474,8 +471,8 @@ function renderArchives() {
 // 방 기록 문구는 "저장한 기록 N개 · 방에 둔 아이템 N개"로 맞춥니다. 기록 수를 모르면(불러오기 실패, 단독 실행) 아이템 수만 씁니다.
 function archiveSummary(archive) {
   const items = `방에 둔 아이템 ${archive.placedItems.length}개`;
-  const count = recordedMonths?.get(archive.month);
-  return count === undefined ? items : `저장한 기록 ${count}개 · ${items}`;
+  if (!recordedMonths) return items;
+  return `저장한 기록 ${recordedMonths.get(archive.month) ?? 0}개 · ${items}`;
 }
 
 function openArchive(archive) {
@@ -486,6 +483,13 @@ function openArchive(archive) {
   renderRoomItems($("#archiveRoomItems"), archive.placedItems, season, true, archive.placementComplete === true);
   $("#archiveRoomEmptyNote").classList.toggle("is-hidden", archive.placedItems.length > 0);
   $("#archiveRoomDialog").showModal();
+}
+
+function returnToRoom() {
+  $("#archivesDialog").close();
+  const stage = $("#roomStage");
+  stage.scrollIntoView({ block: "nearest" });
+  stage.focus({ preventScroll: true });
 }
 
 function loadRoomHistory() {
@@ -675,13 +679,8 @@ if (embedded) {
       historyLoading = false;
       historyFailed = !Array.isArray(event.data.months);
       if (!historyFailed) recordedMonths = new Map(event.data.months);
+      renderStats();
       renderArchives();
-      return;
-    }
-    if (event.data?.type === "moodwave:minihome-record-count") {
-      if (event.data.month !== state.currentMonth) return;
-      const count = event.data.count;
-      $("#monthlyRecordCount").textContent = Number.isSafeInteger(count) && count >= 0 ? String(count) : "—";
       return;
     }
     if (event.data?.type === "moodwave:minihome-save-result") {

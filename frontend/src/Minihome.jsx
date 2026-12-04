@@ -85,16 +85,8 @@ export default function Minihome() {
         reply(source, {type: "moodwave:minihome-history", months: await recordMonths()});
         return;
       }
-      if (typeof month !== "string" || !MONTH.test(month)) return;
-      if (type === "moodwave:minihome-save-room") {
-        if (room && typeof room === "object" && Array.isArray(room.placements)) saveRoom(source, month, room);
-        return;
-      }
-      if (type !== "moodwave:minihome-record-count-request") return;
-
-      const months = await recordMonths();
-      const count = months ? (new Map(months).get(month) ?? 0) : null;
-      reply(source, {type: "moodwave:minihome-record-count", month, count});
+      if (type !== "moodwave:minihome-save-room" || typeof month !== "string" || !MONTH.test(month)) return;
+      if (room && typeof room === "object" && Array.isArray(room.placements)) saveRoom(source, month, room);
     }
     window.addEventListener("message", onMessage);
     return () => {
