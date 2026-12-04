@@ -34,16 +34,16 @@ test("기본 감정마다 중복 없는 시연 곡 세 개를 추천한다",()=>
   }
   assert.notDeepEqual(recommend("good").map(x=>x.id),recommend("low").map(x=>x.id));
 });
-test("좋아요·건너뜀·완청 상태와 감상 완료 조건",()=>{
+test("좋아요·완청 상태와 감상 완료 조건",()=>{
   const a=nextTrackState({}, "like");
   assert.equal(nextTrackState(a,"like").liked,false);
-  const skipped=nextTrackState(a,"skip");
-  assert.deepEqual(skipped,{liked:false,skipped:true,engraved:false});
-  assert.equal(nextTrackState(skipped,"like").skipped,false);
-  const complete=nextTrackState(skipped,"finish");
+  assert.equal(nextTrackState(a,"skip"),a); // 건너뛰기는 더 이상 상태를 바꾸지 않음
+  // 예전 기록에 남은 건너뜀은 좋아요·완청 때 지움
+  const legacy={liked:false,skipped:true,engraved:false};
+  assert.equal(nextTrackState(legacy,"like").skipped,false);
+  const complete=nextTrackState(legacy,"finish");
   assert.deepEqual(complete,{liked:false,skipped:false,engraved:false,completed:true});
-  assert.equal(nextTrackState(complete,"skip").skipped,false);
-  assert.equal(canReview("low",["a","b","c"],{a:complete,b:skipped}),false);
+  assert.equal(canReview("low",["a","b","c"],{a:complete,b:a}),false);
   for(const mood of ["low","tender","good","steady"]){
     assert.equal(canReview(mood,["a","b","c"],{a:complete,b:complete}),mood==="low"||mood==="tender");
   }
