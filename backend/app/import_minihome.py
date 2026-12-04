@@ -193,6 +193,16 @@ def _register_plan(con: sqlite3.Connection, plan: MonthlyPlan) -> None:
             if existing['reward_order'] != item.reward_order:
                 raise ValueError(f"{plan.month}의 아이템 {item.item_id} 지급 순서가 기존 목록과 다릅니다.")
             continue
+        # 같은 달의 다른 아이템이 이미 쓰는 순서면 DB 제약 오류(영어) 대신 안내합니다.
+        taken = con.execute(
+            "SELECT item_id FROM tb_minihome_month_item WHERE month = ? AND reward_order = ?",
+            (plan.month, item.reward_order),
+        ).fetchone()
+        if taken is not None:
+            raise ValueError(
+                f"{plan.month}의 지급 순서 {item.reward_order}번은 이미 아이템 {taken['item_id']}에 쓰이고 있습니다. "
+                "다른 순서를 사용해 주세요."
+            )
         con.execute(
             "INSERT INTO tb_minihome_month_item (month, item_id, reward_order) VALUES (?, ?, ?)",
             (plan.month, item.item_id, item.reward_order),

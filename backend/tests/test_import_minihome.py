@@ -169,8 +169,11 @@ def test_month_only_import_and_conflicting_reward_order(catalog):
     write_catalog(catalog, {'months': [{'month': '2027-02', 'items': [{'item_id': 1001, 'reward_order': 1}]}]})
     assert import_minihome(catalog)['monthly_items'] == 1
     write_catalog(catalog, {'months': [{'month': '2027-02', 'items': [{'item_id': 1002, 'reward_order': 1}]}]})
-    with pytest.raises(sqlite3.IntegrityError):
+    with pytest.raises(ValueError, match="2027-02의 지급 순서 1번은 이미 아이템 1001에 쓰이고 있습니다"):
         register_catalog(catalog)
+    with closing(db.connect()) as con:
+        rows = con.execute("SELECT item_id, reward_order FROM tb_minihome_month_item WHERE month = '2027-02'").fetchall()
+    assert [tuple(row) for row in rows] == [(1001, 1)]
 
 
 @pytest.mark.parametrize('file_state', ['unchanged', 'changed', 'missing'])
