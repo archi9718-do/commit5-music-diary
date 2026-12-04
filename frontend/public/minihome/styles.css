@@ -653,12 +653,17 @@ h1 > span {
   inset: 0;
 }
 
+#roomItems {
+  container-type: size;
+}
+
 .placed-item {
+  --item-side: clamp(44px, 13vw, 60px);
   position: absolute;
   z-index: var(--item-layer, 0);
   display: grid;
-  width: clamp(36px, 5.2vw, 66px);
-  height: clamp(36px, 5.2vw, 66px);
+  width: calc(var(--item-side) * var(--item-size, 1));
+  aspect-ratio: 1;
   grid-template: 100% / 100%;
   place-items: center;
   padding: 0;
@@ -714,35 +719,67 @@ h1 > span {
 .room-item-art {
   position: relative;
   pointer-events: none;
-  --wall-shadow-offset: 1px;
+  --material-depth: 4px;
+  --wall-perspective: 140px;
+  --wall-shadow-offset: -1px;
+  --wall-shadow-spread: -3px;
+}
+
+.room-item-sprite {
+  position: absolute;
+  inset: 0;
+}
+
+.room-item-depth {
+  --layer-depth: calc(-1 * var(--material-depth));
+  filter: brightness(0.57) saturate(0.84);
+}
+
+.placed-item[data-floor-covering] > .room-item-art {
+  --material-depth: 2px;
 }
 
 .placed-item[data-surface="right-wall"] > .room-item-art {
-  --wall-shadow-offset: -1px;
+  --wall-shadow-offset: 1px;
+  --wall-shadow-spread: 3px;
 }
 
 .placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) > .room-item-art {
-  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a55)
-    drop-shadow(var(--wall-shadow-offset) 2px 2px #39234a48);
+  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a50)
+    drop-shadow(var(--wall-shadow-spread) 2px 2px #39234a38);
+}
+
+.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"])[data-flat-artwork] > .room-item-art {
+  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a64)
+    drop-shadow(var(--wall-shadow-offset) 2px 1px #39234a38);
 }
 
 .placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) .room-item-sprite {
-  transform: perspective(150px) skewY(var(--wall-angle)) rotateY(var(--sprite-turn)) scaleX(var(--sprite-facing));
+  transform: perspective(var(--wall-perspective)) skewY(var(--wall-angle)) rotateY(var(--sprite-turn))
+    rotateZ(var(--item-rotation, 0deg)) scaleX(var(--sprite-facing)) scale(var(--wall-depth))
+    translateZ(var(--layer-depth, 0px));
 }
 
 .placed-item[data-surface="floor"]::before {
   position: absolute;
   inset: auto 10% 2%;
   height: 24%;
-  transform: scale(var(--floor-depth));
+  transform: translateX(calc(6% * var(--item-light-side))) scale(var(--floor-depth));
   border-radius: 50%;
-  background: radial-gradient(ellipse, #39234a63 10%, #39234a36 43%, transparent 73%);
+  background: radial-gradient(ellipse at 48% 43%, #39234a72 7%, transparent 54%),
+    radial-gradient(ellipse, #39234a40 15%, #39234a26 48%, transparent 74%);
   pointer-events: none;
   content: "";
 }
 
 .placed-item[data-surface="floor"] .room-item-sprite {
-  transform: perspective(180px) rotateX(5deg) rotateY(var(--sprite-turn)) scale(var(--sprite-facing), 1) scale(var(--floor-depth));
+  transform: perspective(180px) rotateX(8deg) rotateY(var(--sprite-turn))
+    rotateZ(var(--item-rotation, 0deg)) scale(var(--sprite-facing), 1) scale(var(--floor-depth))
+    translateZ(var(--layer-depth, 0px));
+}
+
+.placed-item[data-surface="floor"]:not([data-flat-artwork], [data-floor-covering]) .room-item-depth {
+  translate: calc(3% * var(--item-light-side)) 3%;
 }
 
 .placed-item[data-surface="floor"][data-flat-artwork]::before {
@@ -754,7 +791,8 @@ h1 > span {
 }
 
 .placed-item[data-surface="floor"][data-flat-artwork] .room-item-sprite {
-  transform: perspective(180px) rotateX(58deg) rotateZ(45deg) scale(var(--floor-depth));
+  transform: perspective(180px) rotateX(58deg) rotateZ(calc(45deg + var(--item-rotation, 0deg)))
+    scale(var(--floor-depth)) translateZ(var(--layer-depth, 0px));
 }
 
 .room-items.is-placement-complete .placed-item {
@@ -767,12 +805,16 @@ h1 > span {
   border-style: dashed;
 }
 
-.placed-item:active {
+.placed-item:active,
+.placed-item:focus-within,
+.placed-item.is-resizing,
+.placed-item.is-rotating {
   z-index: 3001;
   cursor: grabbing;
 }
 
 .placed-item:focus-visible,
+.item-resize-handle:focus-visible,
 .inventory-item:focus-visible,
 .button:focus-visible,
 button:focus-visible,
@@ -781,10 +823,23 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
-.remove-item {
+.room-item-controls {
+  --control-frame: calc(var(--item-side) + 8px);
+  --control-inset: calc(var(--control-frame) / 2 + 16px);
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: calc(50% + clamp(var(--control-inset), var(--item-anchor-y), 100cqh - var(--control-inset)) - var(--item-anchor-y));
+  left: calc(50% + clamp(var(--control-inset), var(--item-anchor-x), 100cqw - var(--control-inset)) - var(--item-anchor-x));
+  width: var(--control-frame);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
+.remove-item,
+.rotate-item {
+  position: absolute;
+  top: -4px;
+  right: -4px;
   display: grid;
   width: 18px;
   height: 18px;
@@ -795,8 +850,72 @@ select:focus-visible {
   background: #d97b9f;
   color: white;
   cursor: pointer;
+  pointer-events: auto;
   font-size: 13px;
   line-height: 1;
+}
+
+.item-resize-handle {
+  position: absolute;
+  inset: auto -4px -4px auto;
+  z-index: 1;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 2px solid var(--line-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font: 700 16px / 1 system-ui, sans-serif;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.item-resize-handle::before {
+  content: "↔";
+  transform: rotate(45deg);
+}
+
+.item-resize-handle::before,
+.rotate-item-symbol {
+  display: grid;
+  width: 1em;
+  height: 1em;
+  place-items: center;
+  justify-self: center;
+  align-self: center;
+  font-family: system-ui, sans-serif;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+}
+
+.item-resize-handle::after {
+  position: absolute;
+  inset: -9px;
+  content: "";
+}
+
+.is-resizing .item-resize-handle,
+.is-rotating .rotate-item {
+  border-color: var(--ink);
+}
+
+.rotate-item {
+  right: auto;
+  left: -4px;
+  border: 2px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-size: 15px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.is-rotating .rotate-item {
+  cursor: grabbing;
 }
 
 .room-footer {
@@ -954,10 +1073,23 @@ select:focus-visible {
 }
 
 .inventory-catalog {
-  max-height: 360px;
+  max-height: min(360px, 50vh);
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 4px;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.inventory-catalog.is-drag-scrolling,
+.inventory-catalog.is-drag-scrolling .inventory-item {
+  cursor: grabbing;
+}
+
+.inventory-catalog .inventory-item:disabled {
+  pointer-events: none;
 }
 
 .inventory-item {
@@ -1345,9 +1477,12 @@ select:focus-visible {
 }
 
 .archive-thumb .placed-item {
-  width: 16%;
-  height: auto;
-  aspect-ratio: 1;
+  --item-side: 16%;
+}
+
+.archive-thumb .room-item-art {
+  --material-depth: 1px;
+  --wall-perspective: 48px;
 }
 
 .archive-meta {
@@ -1542,19 +1677,16 @@ h1 {
   touch-action: pan-y;
 }
 
-.placed-item {
-  width: clamp(44px, 13vw, 60px);
-  height: clamp(44px, 13vw, 60px);
+.remove-item,
+.rotate-item {
+  width: 26px;
+  height: 26px;
 }
 
-.remove-item {
-  width: 30px;
-  height: 30px;
-}
-
-.remove-item::after {
+.remove-item::after,
+.rotate-item::after {
   position: absolute;
-  inset: -7px;
+  inset: -9px;
   content: "";
 }
 
@@ -1593,21 +1725,9 @@ h1 {
   order: -1;
 }
 
-.inventory-catalog {
-  grid-auto-flow: column;
-  grid-auto-columns: 46%;
-  grid-template: repeat(2, minmax(60px, auto)) / none;
-  max-height: none;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-gutter: auto;
-  scroll-snap-type: x proximity;
-}
-
 .inventory-item {
   min-height: 60px;
   padding: 7px;
-  scroll-snap-align: start;
 }
 
 .inventory-sprite {

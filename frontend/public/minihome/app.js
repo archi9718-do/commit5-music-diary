@@ -131,6 +131,9 @@ const FLAT_WALL_ITEMS = new Set([
 const DIRECTIONAL_FURNITURE = new Set([
   "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
 ]);
+const ITEM_SIZE_MIN = 50;
+const ITEM_SIZE_MAX = 150;
+const ITEM_SIZE_STEP = 10;
 
 const $ = (selector) => document.querySelector(selector);
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
@@ -217,7 +220,7 @@ function saveState() {
       type: "moodwave:minihome-save-room",
       month: state.currentMonth,
       room: {
-        placements: state.placedItems.map(({ itemId, x, y }) => ({ itemId, x, y })),
+        placements: state.placedItems.map(({ itemId, x, y, rotation = 0, size = 100 }) => ({ itemId, x, y, rotation, size })),
         placementComplete: state.placementComplete,
       },
     }, window.location.origin);
@@ -359,9 +362,57 @@ function renderInventory() {
       : "MoodWave에서 받은 아이템이 여기에 모여요.";
 }
 
+function enableInventoryDrag(list) {
+  let drag = null;
+  let suppressClick = false;
+
+  list.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse" || event.button !== 0 || drag) return;
+    suppressClick = false;
+    const contentRight = list.getBoundingClientRect().left + list.clientLeft + list.clientWidth;
+    if (event.clientX >= contentRight || list.scrollHeight <= list.clientHeight) return;
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, scrollTop: list.scrollTop, started: false };
+  });
+
+  list.addEventListener("pointermove", (event) => {
+    if (event.pointerId !== drag?.pointerId) return;
+    const distance = event.clientY - drag.y;
+    if (!drag.started) {
+      if (Math.abs(distance) < 6 || Math.abs(distance) < Math.abs(event.clientX - drag.x)) return;
+      drag.started = true;
+      list.setPointerCapture(event.pointerId);
+      list.classList.add("is-drag-scrolling");
+      suppressClick = true;
+    }
+    event.preventDefault();
+    list.scrollTop = drag.scrollTop - distance;
+  });
+
+  function endDrag(event) {
+    if (event.pointerId !== drag?.pointerId) return;
+    list.classList.remove("is-drag-scrolling");
+    drag = null;
+  }
+
+  list.addEventListener("pointerup", endDrag);
+  list.addEventListener("pointercancel", endDrag);
+  list.addEventListener("lostpointercapture", endDrag);
+  list.addEventListener("pointerleave", (event) => {
+    if (!drag?.started) endDrag(event);
+  });
+  list.addEventListener("click", (event) => {
+    if (!suppressClick || event.detail === 0) return;
+    suppressClick = false;
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+}
+
 function setRoomItemPosition(element, x, y) {
   element.style.left = `${x}%`;
   element.style.top = `${y}%`;
+  element.style.setProperty("--item-anchor-x", `${x}cqw`);
+  element.style.setProperty("--item-anchor-y", `${y}cqh`);
 
   const { leftY, cornerX, cornerY, rightY } = ROOM_FLOOR_EDGE[element.dataset.season];
   const onRight = x >= cornerX;
@@ -369,20 +420,214 @@ function setRoomItemPosition(element, x, y) {
   const floorY = cornerY + (x - cornerX) * slope;
   const surface = y >= floorY ? "floor" : onRight ? "right-wall" : "left-wall";
   const aspectRatio = Number(element.dataset.roomAspectRatio);
+  const flatArtwork = element.dataset.flatArtwork === "true";
+  const wallWidth = onRight ? 100 - cornerX : cornerX;
+  const distanceFromCorner = clamp(Math.abs(x - cornerX) / wallWidth, 0, 1);
   element.dataset.surface = surface;
-  element.style.setProperty("--wall-angle", `${Math.atan(slope / aspectRatio)}rad`);
-  const turn = surface === "floor" ? 8 : 22;
-  element.style.setProperty("--sprite-turn", `${onRight ? turn : -turn}deg`);
+  // Flat decorations follow the wall plane. Upright objects only turn slightly toward it.
+  const wallSlope = flatArtwork ? slope : slope * 0.35;
+  element.style.setProperty("--wall-angle", `${Math.atan(wallSlope / aspectRatio)}rad`);
+  const wallTurn = flatArtwork ? 30 : 11;
+  const turn = surface === "floor" ? (onRight ? 13 : -13) : (onRight ? -wallTurn : wallTurn);
+  element.style.setProperty("--sprite-turn", `${turn}deg`);
+  element.style.setProperty("--item-light-side", onRight ? "1" : "-1");
+  element.style.setProperty("--wall-depth", String(0.88 + 0.14 * distanceFromCorner));
   element.style.setProperty("--sprite-facing", onRight && DIRECTIONAL_FURNITURE.has(element.dataset.itemId) ? "-1" : "1");
   element.style.setProperty("--floor-depth", String(0.9 + 0.17 * clamp((y - floorY) / (100 - floorY), 0, 1)));
   // Keep flat floor pieces beneath upright furniture, then draw nearer pieces in front.
-  const flatOnFloor = element.dataset.flatArtwork || element.dataset.itemId.endsWith("-rug");
+  const flatOnFloor = flatArtwork || element.dataset.itemId.endsWith("-rug");
   const layer = surface === "floor" ? (flatOnFloor ? 1000 : 2000) : 0;
   element.style.setProperty("--item-layer", String(layer + Math.round(y * 10)));
 }
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function createRotateButton(element, controls, placement, itemName) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "rotate-item";
+  button.setAttribute("aria-label", `${itemName} 회전. 둘레를 드래그하거나 화살표 키로 각도를 조절하세요.`);
+  const symbol = document.createElement("span");
+  symbol.className = "rotate-item-symbol";
+  symbol.setAttribute("aria-hidden", "true");
+  symbol.textContent = "↻";
+  button.append(symbol);
+  let drag = null;
+  let suppressClick = false;
+
+  function showAngle(angle) {
+    element.style.setProperty("--item-rotation", `${angle}deg`);
+    button.title = `둘레를 끌어서 회전 · ${angle}°`;
+  }
+
+  function commitAngle(angle) {
+    if (updateMonthIfNeeded()) return render();
+    showAngle(angle);
+    if (angle === (placement.rotation ?? 0)) return;
+    placement.rotation = angle;
+    showToast(`${itemName} · ${angle}°`);
+    saveState();
+  }
+
+  function normalizeAngle(angle) {
+    return ((Math.round(angle) % 360) + 360) % 360;
+  }
+
+  function updateAngle(event) {
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 5) return;
+    drag.moved = true;
+    const dx = event.clientX - drag.centerX;
+    const dy = event.clientY - drag.centerY;
+    if (Math.hypot(dx, dy) < 8) {
+      drag.lastAngle = null;
+      return;
+    }
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+    if (drag.lastAngle !== null) {
+      drag.rotation += (angle - drag.lastAngle + 540) % 360 - 180;
+    }
+    drag.lastAngle = angle;
+    showAngle(normalizeAngle(drag.rotation));
+  }
+
+  button.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || drag) return;
+    event.stopPropagation();
+    suppressClick = false;
+    const rect = controls.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    drag = {
+      pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, centerX, centerY,
+      lastAngle: Math.atan2(event.clientY - centerY, event.clientX - centerX) * 180 / Math.PI,
+      rotation: placement.rotation ?? 0, moved: false,
+    };
+    button.setPointerCapture(event.pointerId);
+    element.classList.add("is-rotating");
+  });
+  button.addEventListener("pointermove", (event) => {
+    if (drag?.pointerId === event.pointerId) updateAngle(event);
+  });
+  button.addEventListener("pointerup", (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+    updateAngle(event);
+    const { moved, rotation } = drag;
+    drag = null;
+    element.classList.remove("is-rotating");
+    suppressClick = moved;
+    if (moved) commitAngle(normalizeAngle(rotation));
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    button.addEventListener(type, (event) => {
+      if (drag?.pointerId !== event.pointerId) return;
+      suppressClick = drag.moved;
+      drag = null;
+      element.classList.remove("is-rotating");
+      showAngle(placement.rotation ?? 0);
+    });
+  }
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    if (suppressClick && event.detail > 0) {
+      suppressClick = false;
+      return;
+    }
+    commitAngle(normalizeAngle((placement.rotation ?? 0) + 45));
+  });
+  button.addEventListener("keydown", (event) => {
+    if (drag) return;
+    const steps = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+    if (!Object.hasOwn(steps, event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    commitAngle(normalizeAngle((placement.rotation ?? 0) + steps[event.key]));
+  });
+
+  showAngle(placement.rotation ?? 0);
+  return button;
+}
+
+function createSizeHandle(element, placement, itemName) {
+  const handle = document.createElement("span");
+  handle.className = "item-resize-handle";
+  handle.tabIndex = 0;
+  handle.setAttribute("role", "slider");
+  handle.setAttribute("aria-label", `${itemName} 크기`);
+  handle.setAttribute("aria-valuemin", String(ITEM_SIZE_MIN));
+  handle.setAttribute("aria-valuemax", String(ITEM_SIZE_MAX));
+  let drag = null;
+
+  function showSize(size) {
+    element.style.setProperty("--item-size", String(size / 100));
+    handle.setAttribute("aria-valuenow", String(size));
+    handle.setAttribute("aria-valuetext", `${size}%`);
+    handle.title = `대각선으로 끌어서 크기 조절 · ${size}%`;
+  }
+
+  function commitSize(size) {
+    if (updateMonthIfNeeded()) return render();
+    showSize(size);
+    if (size === (placement.size ?? 100)) return;
+    placement.size = size;
+    showToast(`${itemName} · 크기 ${size}%`);
+    saveState();
+  }
+
+  function sizeAtPointer(event) {
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    return clamp(Math.round(drag.size * (1 + 2 * (dx + dy) / drag.span)), ITEM_SIZE_MIN, ITEM_SIZE_MAX);
+  }
+
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || drag) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const rect = element.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+      span: rect.width + rect.height, size: placement.size ?? 100,
+    };
+    handle.setPointerCapture(event.pointerId);
+    element.classList.add("is-resizing");
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (drag?.pointerId === event.pointerId) showSize(sizeAtPointer(event));
+  });
+  handle.addEventListener("pointerup", (event) => {
+    if (drag?.pointerId !== event.pointerId) return;
+    const size = sizeAtPointer(event);
+    drag = null;
+    element.classList.remove("is-resizing");
+    commitSize(size);
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    handle.addEventListener(type, (event) => {
+      if (drag?.pointerId !== event.pointerId) return;
+      drag = null;
+      element.classList.remove("is-resizing");
+      showSize(placement.size ?? 100);
+    });
+  }
+  handle.addEventListener("click", (event) => event.stopPropagation());
+  handle.addEventListener("keydown", (event) => {
+    if (drag) return;
+    const size = placement.size ?? 100;
+    const values = {
+      ArrowUp: size + ITEM_SIZE_STEP, ArrowRight: size + ITEM_SIZE_STEP,
+      ArrowDown: size - ITEM_SIZE_STEP, ArrowLeft: size - ITEM_SIZE_STEP,
+      Home: ITEM_SIZE_MIN, End: ITEM_SIZE_MAX,
+    };
+    if (!Object.hasOwn(values, event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    commitSize(clamp(values[event.key], ITEM_SIZE_MIN, ITEM_SIZE_MAX));
+  });
+
+  showSize(placement.size ?? 100);
+  return handle;
 }
 
 function renderRoomItems(container, placements, season, readOnly, placementComplete) {
@@ -399,6 +644,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     element.dataset.season = season;
     element.dataset.roomAspectRatio = readOnly ? "1.65" : "1.28";
     if (FLAT_WALL_ITEMS.has(item.id)) element.dataset.flatArtwork = "true";
+    if (item.id.endsWith("-rug")) element.dataset.floorCovering = "true";
     const editable = !readOnly && !placementComplete;
     element.title = editable ? `${item.name} · 끌어서 옮기기` : item.name;
     element.setAttribute("role", editable ? "group" : "img");
@@ -407,14 +653,24 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     sprite.className = "item-sprite room-item-sprite";
     sprite.src = itemSpritePath(item.id, season);
     sprite.alt = "";
+    sprite.loading = readOnly ? "lazy" : "eager";
     sprite.draggable = false;
+    const depth = sprite.cloneNode(false);
+    depth.classList.add("room-item-depth");
+    depth.setAttribute("aria-hidden", "true");
     const art = document.createElement("span");
     art.className = "room-item-art";
-    art.append(sprite);
+    art.append(depth, sprite);
     element.append(art);
+    element.style.setProperty("--item-rotation", `${placement.rotation ?? 0}deg`);
+    element.style.setProperty("--item-size", String((placement.size ?? 100) / 100));
     setRoomItemPosition(element, placement.x, placement.y);
 
     if (editable) {
+      const controls = document.createElement("span");
+      controls.className = "room-item-controls";
+      controls.append(createRotateButton(element, controls, placement, item.name), createSizeHandle(element, placement, item.name));
+
       const removeButton = document.createElement("button");
       removeButton.type = "button";
       removeButton.className = "remove-item";
@@ -425,7 +681,8 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
         event.stopPropagation();
         returnItemToInventory(placement.id);
       });
-      element.append(removeButton);
+      controls.append(removeButton);
+      element.append(controls);
 
       element.tabIndex = 0;
       element.addEventListener("keydown", (event) => moveWithKeyboard(event, element, placement));
@@ -446,7 +703,7 @@ function renderRoom() {
   placementButton.textContent = state.placementComplete ? "배치 편집" : "배치 완료";
   $("#roomPlacementStatus").textContent = state.placementComplete
     ? "아이템 배치를 마쳤어요."
-    : "아이템을 끌어 옮기거나 ×로 보관함에 돌려놓을 수 있어요.";
+    : "↻를 둘레로 끌면 회전하고, 대각선 화살표를 끌면 크기가 바뀌어요.";
   $("#roomEmptyNote").classList.toggle("is-hidden", state.placedItems.length > 0);
 }
 
@@ -558,7 +815,7 @@ function returnItemToInventory(placementId) {
 }
 
 function startDragging(event, element, placementId) {
-  if (event.button !== 0 || event.target.closest(".remove-item")) return;
+  if (event.button !== 0 || event.target.closest("button, .item-resize-handle")) return;
   event.preventDefault();
   element.setPointerCapture(event.pointerId);
   activeDrag = {
@@ -591,7 +848,7 @@ function stopDragging(event) {
 }
 
 function placeSelectedItem(event) {
-  if (event.target.closest(".remove-item")) return;
+  if (event.target.closest("button, .item-resize-handle")) return;
   const stage = $("#roomStage").getBoundingClientRect();
   placeItemAt(
     clamp(((event.clientX - stage.left) / stage.width) * 100, 4, 96),
@@ -661,6 +918,7 @@ function scheduleKstMidnight() {
 }
 
 $("#roomStage").addEventListener("click", placeSelectedItem);
+enableInventoryDrag($("#inventoryList"));
 $("#inventoryToggle").addEventListener("click", (event) => {
   const inventory = $("#inventoryCard");
   const opening = inventory.hidden;
@@ -748,7 +1006,7 @@ if (embedded) {
     }
     for (const saved of savedRooms) {
       const room = roomFor(saved.month);
-      room.placedItems = saved.placements.map(({ itemId, x, y }) => ({ id: itemId, itemId, x, y }));
+      room.placedItems = saved.placements.map(({ itemId, x, y, rotation = 0, size = 100 }) => ({ id: itemId, itemId, x, y, rotation, size }));
       room.placementComplete = saved.placementComplete === true;
     }
     for (const room of rooms.values()) {
