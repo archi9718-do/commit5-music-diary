@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError} from "./api.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
@@ -192,7 +192,7 @@ function Auth({mode,onSignedIn,onSwitch}){
       <button className="btn primary" type="submit" disabled={busy}>{busy?(signup?"가입하는 중":"로그인하는 중"):(signup?"가입하기":"로그인")}</button>
     </form>
     <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
-    <Notice>비밀번호는 원문으로 저장하지 않아요. 여러 사람이 쓰는 기기라 새로고침하면 다시 로그인해야 해요.</Notice></>;
+    <Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice></>;
 }
 // 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
 function Withdraw({onDone,onCancel}){
@@ -258,13 +258,15 @@ function Survey({hasTaste,onFlash}){
 
 export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
-  const [account,setAccount]=useState(null); // {loginId, tasteOffered}. 토큰은 api.js 메모리에만 있음
+  const [account,setAccount]=useState(null); // {loginId, tasteOffered}. 토큰은 api.js(메모리와 이 탭의 sessionStorage)에 있음
+  // 새로고침 전 토큰이 있으면 계정을 다시 불러오는 동안 로그인 화면으로 보내지 않고 기다림
+  const [restoring,setRestoring]=useState(()=>!!savedSession());
   // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
-  const redirect=!account&&!PUBLIC_PAGES.includes(requestedPage)?"login"
+  const redirect=!account&&!restoring&&!PUBLIC_PAGES.includes(requestedPage)?"login"
     :account&&["login","signup"].includes(requestedPage)?"start":null;
   const page=redirect??requestedPage;
   const navigation=useRef({page,revision:0});
-  const [recovery,setRecovery]=useState(null); // 늘 로그아웃 상태로 시작: 이어 하기는 로그인 뒤 "감상 후 기록 이어서 하기"로
+  const [recovery,setRecovery]=useState(null); // 새로고침하면 이어 하기는 기록 화면의 "감상 후 기록 이어서 하기"로
   const [recoveryError,setRecoveryError]=useState("");
   const [recommendationRecovery,setRecommendationRecovery]=useState(null);
   const [entry,setEntry]=useState("record");
@@ -756,22 +758,37 @@ export default function App(){
       const data=await request(`/auth/${mode}`,"POST",credentials);
       if(!data?.token||!data.login_id)throw new Error("서버에서 로그인 세션을 받지 못했어요.");
       setSession(data.token,()=>endSession(true));
-      const [me,history,taste]=await Promise.all([request("/me"),request("/me/records"),request("/me/taste")]);
-      claimTab(data.login_id);
-      const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
-      // 시연 모드 기록(서버 ID 없음)만 이 탭 사본에서 이어 씀
-      const merged=[...server,...(Array.isArray(local)?local:[]).filter(r=>r&&!r.recordId&&typeof r.day==="string"&&!days.has(r.day))];
-      write(STORE,merged);
-      write(TASTE_KEY,tasteFromServer(taste));
-      const preferredPage=read(PREF,"record")==="history"?"history":"record";
-      setRecords(merged);
-      setEntry(preferredPage);
-      setAccount({loginId:data.login_id,tasteOffered:!!me?.taste_offered});
+      const preferredPage=await enterAccount(data.login_id);
       setDraft(fresh());
       go(mode==="signup"?"taste-welcome":preferredPage,false); // 가입 직후에만 취향 조사 안내
     }catch(error){logout();throw error;}
     finally{signingIn.current=false;}
   }
+  // 로그인 직후와 새로고침 뒤: 서버의 계정·내역·취향으로 화면을 채움
+  async function enterAccount(loginId){
+    const [me,history,taste]=await Promise.all([request("/me"),request("/me/records"),request("/me/taste")]);
+    loginId??=me?.login_id;
+    if(!loginId)throw new Error("서버에서 계정 정보를 받지 못했어요.");
+    claimTab(loginId);
+    const server=historyRecords(history), days=new Set(server.map(r=>r.day)), local=read(STORE,[]);
+    // 시연 모드 기록(서버 ID 없음)만 이 탭 사본에서 이어 씀
+    const merged=[...server,...(Array.isArray(local)?local:[]).filter(r=>r&&!r.recordId&&typeof r.day==="string"&&!days.has(r.day))];
+    write(STORE,merged);
+    write(TASTE_KEY,tasteFromServer(taste));
+    const preferredPage=read(PREF,"record")==="history"?"history":"record";
+    setRecords(merged);
+    setEntry(preferredPage);
+    setAccount({loginId,tasteOffered:!!me?.taste_offered});
+    return preferredPage;
+  }
+  // 새로고침: 이 탭에 남은 토큰으로 로그인을 이어 감. 보던 화면(주소)은 그대로 둠.
+  // 세션이 끝났으면(401) 세션 만료 처리로 로그인 화면, 서버에 닿지 못하면 토큰만 비우고 로그인 화면
+  useEffect(()=>{
+    const saved=savedSession();
+    if(!saved)return;
+    setSession(saved,()=>endSession(true));
+    enterAccount().then(()=>setRestoring(false),()=>{setSession(null);setRestoring(false);});
+  },[]);
   // 로그아웃·세션 만료: 서버를 기다리지 않고 토큰·사본을 지운 뒤 새로고침해 화면 상태도 비움
   function endSession(expired=false){
     logout();
@@ -790,6 +807,7 @@ export default function App(){
     ? <MinihomeReward key={viewRecord.day} day={viewRecord.day}/> : null;
 
   function screen(){
+    if(restoring)return <p className="notice" role="status">로그인 상태를 확인하고 있어요.</p>;
     if(recovery&&["react","complete","engrave"].includes(page))return <>
       <Heading title="저장한 감상 후 기분 불러오기"/>
       {recoveryError?<><Notice>{recoveryError}</Notice><div className="actions">
@@ -857,8 +875,8 @@ export default function App(){
       default:return null;
     }
   }
-  const noTabs=["start","login","signup","risk","audio-library"].includes(page);
-  const pendingMood=!draft.demo&&!recovery&&["record","history","today"].includes(page)?readPendingLP():null;
+  const noTabs=restoring||["start","login","signup","risk","audio-library"].includes(page);
+  const pendingMood=!restoring&&!draft.demo&&!recovery&&["record","history","today"].includes(page)?readPendingLP():null;
   const active=page==="today"||page==="engrave"||page==="engraved"||page==="replay"?"today":page==="history"?"history":page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
   const banner=bannerFor(page);
   return <div className="layout">
