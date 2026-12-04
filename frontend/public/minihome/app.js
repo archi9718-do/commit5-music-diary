@@ -67,6 +67,40 @@ const ITEMS = [
   { id: "pinwheel", name: "바람개비 화분", category: "계절" },
   { id: "maple-leaves", name: "가을 낙엽", category: "계절" },
   { id: "snow-lantern", name: "눈 덮인 랜턴", category: "계절" },
+  { id: "heart-pillow", name: "하트 쿠션", category: "가구" },
+  { id: "step-stool", name: "원목 발판", category: "가구" },
+  { id: "rocking-chair", name: "흔들의자", category: "가구" },
+  { id: "gingham-ottoman", name: "체크 오토만", category: "가구" },
+  { id: "mushroom-lamp", name: "버섯 무드등", category: "조명" },
+  { id: "star-nightlight", name: "별 무드등", category: "조명" },
+  { id: "moon-nightlight", name: "초승달 무드등", category: "조명" },
+  { id: "paper-globe-lamp", name: "종이 구슬 조명", category: "조명" },
+  { id: "succulent-pot", name: "다육이 화분", category: "식물" },
+  { id: "cactus-pot", name: "꽃 선인장 화분", category: "식물" },
+  { id: "ivy-stand", name: "아이비 화분 받침", category: "식물" },
+  { id: "daisy-vase", name: "데이지 꽃병", category: "식물" },
+  { id: "teddy-bear", name: "리본 곰 인형", category: "데코" },
+  { id: "teacup-saucer", name: "꽃무늬 찻잔", category: "데코" },
+  { id: "pastel-book-stack", name: "파스텔 책 더미", category: "데코" },
+  { id: "heart-jewelry-box", name: "하트 보석함", category: "데코" },
+  { id: "cassette-player", name: "휴대용 카세트", category: "음악" },
+  { id: "cassette-tape", name: "장미 카세트 테이프", category: "음악" },
+  { id: "jukebox", name: "핑크 주크박스", category: "음악" },
+  { id: "violin", name: "작은 바이올린", category: "음악" },
+  { id: "trumpet", name: "금빛 트럼펫", category: "음악" },
+  { id: "accordion", name: "꽃무늬 아코디언", category: "음악" },
+  { id: "heart-desk-fan", name: "하트 탁상 선풍기", category: "전자" },
+  { id: "rotary-phone", name: "다이얼 전화기", category: "전자" },
+  { id: "film-projector", name: "필름 영사기", category: "전자" },
+  { id: "strawberry-shortcake", name: "딸기 쇼트케이크", category: "데코" },
+  { id: "fern-terrarium", name: "고사리 테라리움", category: "식물" },
+  { id: "sleepy-rabbit", name: "잠자는 토끼 인형", category: "데코" },
+  { id: "umbrella-stand", name: "꽃무늬 우산꽂이", category: "계절" },
+  { id: "pumpkin", name: "동글 호박", category: "계절" },
+  { id: "gift-stack", name: "리본 선물 상자", category: "계절" },
+  { id: "ski-set", name: "파스텔 스키 세트", category: "계절" },
+  { id: "picnic-basket", name: "체크 피크닉 바구니", category: "계절" },
+  { id: "lemonade-cart", name: "체리 레모네이드 카트", category: "계절" },
 ];
 
 const SEASONS = {
@@ -93,7 +127,9 @@ let state = roomStorageKey ? loadState() : emptyMonth(todayKey().slice(0, 7));
 let selectedItemId = null;
 let toastTimer;
 let activeDrag = null;
-let recordCountMonth = null;
+let recordedMonths = null;
+let historyLoading = false;
+let historyFailed = false;
 // MoodWave 안에서 열면 방 배치를 브라우저가 아니라 계정(서버)에 저장합니다. 서버 값을 받기 전에는 저장하지 않습니다.
 let serverRoomReady = false;
 
@@ -231,11 +267,8 @@ function showToast(message) {
 }
 
 function renderStats() {
-  if (embedded && roomStorageKey && recordCountMonth !== state.currentMonth) {
-    recordCountMonth = state.currentMonth;
-    $("#monthlyRecordCount").textContent = "—";
-    window.parent.postMessage({ type: "moodwave:minihome-record-count-request", month: recordCountMonth }, window.location.origin);
-  }
+  // 이번 달 저장한 기록 수는 방 기록용으로 받은 달별 기록 수에서 꺼냅니다(못 받았거나 단독 실행이면 —).
+  $("#monthlyRecordCount").textContent = recordedMonths ? String(recordedMonths.get(state.currentMonth) ?? 0) : "—";
   const placed = state.placedItems.length;
   const totalEntries = state.entries.length;
   const totalItems = totalInventory();
@@ -247,7 +280,6 @@ function renderStats() {
   $("#itemsCount").textContent = String(totalItems + placed);
   $("#placedCount").textContent = String(placed);
   $("#inventoryTotal").textContent = String(totalItems);
-  $("#archiveCount").textContent = String(state.archives.length);
   $("#streakText").textContent = hasTodayEntry
     ? "오늘 MoodWave 기록 보상을 받았어요."
     : uniqueDates.size
@@ -328,7 +360,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     const item = getItem(placement.itemId);
     if (!item) return;
 
-    const element = document.createElement("div");
+    const element = document.createElement("span");
     element.className = "placed-item";
     element.dataset.placementId = placement.id;
     const editable = !readOnly && !placementComplete;
@@ -382,27 +414,47 @@ function renderRoom() {
 function renderArchives() {
   const list = $("#archiveList");
   list.replaceChildren();
-  const archives = [...state.archives].sort((a, b) => b.month.localeCompare(a.month));
-  $("#archiveEmpty").hidden = archives.length > 0;
+  const rooms = new Map();
+  for (const room of [...state.archives, { ...state, month: state.currentMonth }]) {
+    if (room.entries.length || room.placedItems.length) rooms.set(room.month, room);
+  }
+  for (const month of recordedMonths?.keys() ?? []) {
+    if (!rooms.has(month)) rooms.set(month, { ...emptyMonth(month), month });
+  }
+  const archives = [...rooms.values()].sort((a, b) => b.month.localeCompare(a.month));
+  $("#archiveCount").textContent = String(archives.length);
+  $("#archiveEmpty").hidden = archives.length > 0 || historyLoading || historyFailed;
+  const status = $("#archiveStatus");
+  status.hidden = !historyLoading && !historyFailed;
+  status.textContent = historyLoading ? "기록한 달을 불러오는 중이에요."
+    : historyFailed ? "기록한 달을 불러오지 못했어요. 방 기록을 다시 열어 주세요." : "";
 
   archives.forEach((archive) => {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "archive-card";
-    const season = SEASONS[seasonForMonth(archive.month)];
-    const entryCount = Array.isArray(archive.entries) ? archive.entries.length : 0;
-    const itemCount = Array.isArray(archive.placedItems) ? archive.placedItems.length : 0;
+    const season = seasonForMonth(archive.month);
     const thumb = document.createElement("span");
     thumb.className = "archive-thumb";
     thumb.setAttribute("aria-hidden", "true");
-    thumb.textContent = season.emoji;
+    const background = document.createElement("img");
+    background.className = "archive-thumb-art";
+    background.src = ROOM_ART[season];
+    background.alt = "";
+    background.loading = "lazy";
+    background.draggable = false;
+    const items = document.createElement("span");
+    items.className = "room-items";
+    renderRoomItems(items, archive.placedItems, season, true, true);
+    thumb.append(background, items);
 
     const meta = document.createElement("span");
     meta.className = "archive-meta";
+    const current = archive.month === state.currentMonth;
     const title = document.createElement("strong");
-    title.textContent = `${formatMonth(archive.month)}의 방`;
+    title.textContent = `${formatMonth(archive.month)}의 방${current ? " · 이번 달" : ""}`;
     const summary = document.createElement("span");
-    summary.textContent = `기록 보상 ${entryCount}개 · 방에 둔 아이템 ${itemCount}개`;
+    summary.textContent = archiveSummary(archive);
     meta.append(title, summary);
 
     const arrow = document.createElement("span");
@@ -410,20 +462,41 @@ function renderArchives() {
     arrow.setAttribute("aria-hidden", "true");
     arrow.textContent = "›";
     card.append(thumb, meta, arrow);
-    card.addEventListener("click", () => openArchive(archive));
+    // 이번 달 방은 지금 꾸미는 방이므로 보기 전용 창 대신 꾸미기 화면으로 돌아갑니다.
+    card.addEventListener("click", () => (current ? returnToRoom() : openArchive(archive)));
     list.append(card);
   });
 }
 
+// 방 기록 문구는 "저장한 기록 N개 · 방에 둔 아이템 N개"로 맞춥니다. 기록 수를 모르면(불러오기 실패, 단독 실행) 아이템 수만 씁니다.
+function archiveSummary(archive) {
+  const items = `방에 둔 아이템 ${archive.placedItems.length}개`;
+  if (!recordedMonths) return items;
+  return `저장한 기록 ${recordedMonths.get(archive.month) ?? 0}개 · ${items}`;
+}
+
 function openArchive(archive) {
   $("#archiveRoomTitle").textContent = `${formatMonth(archive.month)}의 방`;
-  $("#archiveRoomSummary").textContent =
-    `기록 보상 ${archive.entries.length}개 · 방에 둔 아이템 ${archive.placedItems.length}개`;
+  $("#archiveRoomSummary").textContent = archiveSummary(archive);
   const season = seasonForMonth(archive.month);
   setRoomTheme($("#archiveStage"), season);
   renderRoomItems($("#archiveRoomItems"), archive.placedItems, season, true, archive.placementComplete === true);
   $("#archiveRoomEmptyNote").classList.toggle("is-hidden", archive.placedItems.length > 0);
   $("#archiveRoomDialog").showModal();
+}
+
+function returnToRoom() {
+  $("#archivesDialog").close();
+  const stage = $("#roomStage");
+  stage.scrollIntoView({ block: "nearest" });
+  stage.focus({ preventScroll: true });
+}
+
+function loadRoomHistory() {
+  if (!embedded || !serverRoomReady || historyLoading || recordedMonths) return;
+  historyLoading = true;
+  historyFailed = false;
+  window.parent.postMessage({ type: "moodwave:minihome-history-request" }, window.location.origin);
 }
 
 function render() {
@@ -549,6 +622,13 @@ function scheduleKstMidnight() {
 }
 
 $("#roomStage").addEventListener("click", placeSelectedItem);
+$("#inventoryToggle").addEventListener("click", (event) => {
+  const inventory = $("#inventoryCard");
+  const opening = inventory.hidden;
+  inventory.hidden = !opening;
+  event.currentTarget.setAttribute("aria-expanded", String(opening));
+  if (opening) inventory.scrollIntoView({ block: "nearest" });
+});
 $("#roomStage").addEventListener("keydown", placeWithKeyboard);
 $("#roomPlacementButton").addEventListener("click", () => {
   if (updateMonthIfNeeded() || state.placedItems.length === 0) {
@@ -562,6 +642,8 @@ $("#roomPlacementButton").addEventListener("click", () => {
 });
 $("#archivesButton").addEventListener("click", () => {
   if (updateMonthIfNeeded()) render();
+  loadRoomHistory();
+  renderArchives();
   $("#archivesDialog").showModal();
 });
 document.querySelectorAll("[data-close]").forEach((button) => {
@@ -593,10 +675,12 @@ if (embedded) {
   }
   window.addEventListener("message", (event) => {
     if (event.source !== window.parent || event.origin !== window.location.origin) return;
-    if (event.data?.type === "moodwave:minihome-record-count") {
-      if (event.data.month !== state.currentMonth) return;
-      const count = event.data.count;
-      $("#monthlyRecordCount").textContent = Number.isSafeInteger(count) && count >= 0 ? String(count) : "—";
+    if (event.data?.type === "moodwave:minihome-history") {
+      historyLoading = false;
+      historyFailed = !Array.isArray(event.data.months);
+      if (!historyFailed) recordedMonths = new Map(event.data.months);
+      renderStats();
+      renderArchives();
       return;
     }
     if (event.data?.type === "moodwave:minihome-save-result") {
@@ -637,6 +721,7 @@ if (embedded) {
     }
     selectedItemId = null;
     serverRoomReady = true;
+    loadRoomHistory();
     render();
   });
 }

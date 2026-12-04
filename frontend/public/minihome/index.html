@@ -21,7 +21,7 @@
         <div class="topbar-right">
           <span class="month-pill"><span aria-hidden="true">✦</span> <span id="monthLabel"></span></span>
           <button class="button button-soft" id="archivesButton" type="button">
-            지난달 방 <span class="archive-count" id="archiveCount">0</span>
+            방 기록 <span class="archive-count" id="archiveCount">0</span>
           </button>
         </div>
       </header>
@@ -73,7 +73,7 @@
               </div>
               <div class="room-footer room-tools">
                 <span class="room-instruction" id="roomPlacementStatus" role="status">아이템을 끌어 옮기거나 ×로 보관함에 돌려놓을 수 있어요.</span>
-                <a class="button button-soft room-inventory-link" href="#inventoryCard">아이템 보관함</a>
+                <button class="button button-soft room-inventory-link" id="inventoryToggle" type="button" aria-expanded="false" aria-controls="inventoryCard">아이템 보관함</button>
                 <button class="button button-primary room-placement-button" id="roomPlacementButton" type="button" disabled>배치 완료</button>
               </div>
             </div>
@@ -112,7 +112,7 @@
               </div>
             </section>
 
-            <section class="inventory-card" id="inventoryCard">
+            <section class="inventory-card" id="inventoryCard" hidden>
               <div class="card-heading inventory-heading">
                 <h2>아이템 보관함 <span id="inventoryTotal" class="heading-count">0</span></h2>
                 <span class="inventory-catalog-count" id="inventoryCatalogCount"></span>
@@ -139,13 +139,13 @@
     <dialog class="modal archive-modal" id="archivesDialog">
       <div class="modal-content archive-content">
         <button class="modal-close" type="button" data-close="archivesDialog" aria-label="닫기">×</button>
-        <p class="eyebrow">A LITTLE TIME CAPSULE</p>
-        <h2>지난달의 방</h2>
-        <p class="modal-copy">한 달 동안 꾸민 방은 이곳에 소중히 보관돼요.</p>
+        <h2>방 기록</h2>
+        <p class="modal-copy">기록을 남긴 달의 방을 다시 볼 수 있어요.</p>
+        <p class="modal-copy" id="archiveStatus" role="status" hidden></p>
         <div class="archive-empty" id="archiveEmpty">
           <span aria-hidden="true">🗝️</span>
-          <strong>아직 보관된 방이 없어요</strong>
-          <span>이번 달이 끝나면 지금의 방이 자동으로 찾아올게요.</span>
+          <strong>아직 기록을 남긴 달이 없어요</strong>
+          <span>MoodWave에서 기록을 저장하면 이곳에 표시돼요.</span>
         </div>
         <div class="archive-list" id="archiveList"></div>
       </div>
@@ -155,7 +155,7 @@
       <div class="modal-content archive-room-content">
         <button class="modal-close" type="button" data-close="archiveRoomDialog" aria-label="닫기">×</button>
         <p class="eyebrow">A ROOM FROM THE PAST</p>
-        <h2 id="archiveRoomTitle">지난달의 방</h2>
+        <h2 id="archiveRoomTitle">그달의 방</h2>
         <p class="readonly-label"><span aria-hidden="true">♧</span> 추억 보관함 · 보기 전용</p>
         <div class="room-frame archive-frame">
           <div class="room-stage season-spring has-art" id="archiveStage" aria-label="보관된 미니홈피, 보기 전용">

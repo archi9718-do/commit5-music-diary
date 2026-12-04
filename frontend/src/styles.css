@@ -23,7 +23,10 @@ h1:focus{outline:none}
 /* 휴대폰 틀: 모바일에서는 화면을 꽉 채우고, 넓은 화면에서는 가운데에 휴대폰 모양으로 보여 줌 */
 .layout{--bg:linear-gradient(160deg,#efe3fb,#fbe4ec 55%,#fdeee4);min-height:100vh;min-height:100svh;background:var(--bg);display:flex;align-items:flex-start;justify-content:center;padding:28px 20px}
 .phone{width:min(100%,430px);min-height:min(860px,calc(100svh - 56px));display:flex;flex-direction:column;background:var(--cream);position:relative;border:3px solid #b9a1d9;border-radius:24px;box-shadow:0 0 0 6px #f6eefc,0 24px 60px #5a3e8a26;overflow:clip}
-.screen.page-minihome{padding:0}
+.screen.page-minihome{padding:12px 0 0}
+.page-minihome > .heading{margin-inline:var(--pad)}
+html:has(.minihome-phone){scrollbar-width:none}
+html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .minihome-frame{display:block;width:100%;height:calc(100svh - 190px);min-height:420px;border:0}
 .minihome-reward{display:grid;gap:8px}
 .minihome-reward-item{display:flex;align-items:center;gap:10px}
@@ -221,7 +224,6 @@ h1:focus{outline:none}
   /* 위 그림 아래 남은 높이를 방 화면이 채움. clip이라 방 안에서 스크롤해도 바깥 틀(하단 탭)이 밀리지 않음 */
   .phone.minihome-phone{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;min-height:0;border:0;border-radius:0;overflow:clip;box-shadow:none}
   .screen.page-minihome{min-height:0;display:flex;flex-direction:column;overflow:clip}
-  .page-minihome .banner{display:none} /* 휴대폰에서는 하늘 그림 대신 방을 바로 보여 줌 */
   .minihome-frame{flex:1 1 0;height:auto;min-height:0}
 }
 @media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.player-spacer,.icon.player-like{flex-basis:34px;width:34px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:36px}.icon.queue-like{width:30px}.icon.play{width:34px;height:34px}.heading h1{font-size:21px}}

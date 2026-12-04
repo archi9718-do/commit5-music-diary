@@ -29,7 +29,7 @@ ITEM_PLACEHOLDERS = ", ".join("?" for _ in ITEM_KEYS)
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
 # 보상 아이템은 그 달에 아직 받지 않은 전체 아이템 중에서 무작위로 고릅니다. 시험에서는 바꿔 끼웁니다.
 REWARD_RNG = random.Random()
-# 등록에 실패한 DB 경로: 기록을 저장할 때마다 이미지 66종의 해시를 다시 계산하지 않도록 기억합니다.
+# 등록에 실패한 DB 경로: 기록을 저장할 때마다 전체 이미지의 해시를 다시 계산하지 않도록 기억합니다.
 _failed_databases: set[str] = set()
 
 
@@ -154,6 +154,21 @@ def read_minihome(user_id: CurrentUser, response: Response):
         ],
         "rooms": rooms,
     }
+
+
+@router.get("/record-months")
+def read_record_months(user_id: CurrentUser, response: Response):
+    """기록을 저장한 달과 달마다 저장한 기록 수(방 기록 목록용). 기록 본문은 보내지 않습니다."""
+    response.headers["Cache-Control"] = "no-store"
+    with closing(db.connect()) as con:
+        rows = con.execute(
+            """SELECT substr(r.record_date, 1, 7) AS month, count(*) AS count
+               FROM tb_record AS r JOIN tb_saved_record AS s ON s.record_id = r.record_id
+               WHERE r.user_id = ? AND r.saved_at IS NOT NULL
+               GROUP BY month ORDER BY month DESC""",
+            (user_id,),
+        ).fetchall()
+    return {"months": [{"month": row["month"], "count": row["count"]} for row in rows]}
 
 
 @router.put("/rooms/{month}")

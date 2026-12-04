@@ -77,7 +77,7 @@ function LP({small=false,playing=false,done=false}) {
 function Cover({track}){const id=track?.previewId??track?.id;return <span className={`cover ${track?.theme??""}`} aria-hidden="true"><Art key={id} src={`${IMG}cover-${id}.webp`}><span/></Art></span>;}
 const BANNER_BY_PAGE={login:"record",signup:"record",player:"player",replay:"player",today:"today",engrave:"today",engraved:"today",history:"history"};
 const BANNER_BY_GROUP={"감정 기록":"record","감정 확인":"record","음악 감상":"recommend","LP 기록":"today","나의 기록":"history","예외 및 안내":"recommend"};
-const bannerFor=page=>page==="start"?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
+const bannerFor=page=>page==="start"||page==="minihome"?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
 function Banner({name}){return <div className={`banner banner-${name}`} aria-hidden="true"><Art src={`${IMG}banner-${name}.webp`}/></div>;}
 function Btn({children,variant="primary",className="",...props}){return <button type="button" className={`btn ${variant} ${className}`} {...props}>{children}</button>;}
 function MoodIcon({id,size=22}){const m=moodInfo(id),[failed,setFailed]=useState(false);return failed?m.symbol:<img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;}
@@ -755,7 +755,7 @@ export default function App(){
     // 감정을 고르는 순간 이유 요청이 나가므로, 고르는 버튼 위에서 보여 줌 (건호 리뷰 #27)
     const claudeNotice=!draft.demo&&<Notice>감정을 고르면 곡마다 이유 한 줄을 Claude API(Anthropic)가 만들어요. 고른 감정, 추천곡의 순서·단계·밝기·에너지, 최근 7일의 날짜별 감정만 보내고 일기 글은 보내지 않아요.</Notice>;
     switch(page){
-      case "minihome":return <Minihome/>;
+      case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
       case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}<Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
