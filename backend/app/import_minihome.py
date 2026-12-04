@@ -230,7 +230,9 @@ def _register_assets(con: sqlite3.Connection, hashes: dict[str, str]) -> None:
         con.execute("INSERT INTO tb_minihome_asset (image_path, sha256) VALUES (?, ?)", (image, digest))
 
 
-def import_minihome(manifest_path: Path, *, assets_dir: Path | None = None) -> dict[str, int]:
+def import_minihome(
+    manifest_path: Path, *, assets_dir: Path | None = None, verify_registered_assets: bool = True,
+) -> dict[str, int]:
     manifest = _read_manifest(manifest_path)
     images = {item.image_path for item in manifest.items}
     images.update(scene.background_image_path for scene in manifest.scenes if scene.background_image_path)
@@ -247,7 +249,7 @@ def import_minihome(manifest_path: Path, *, assets_dir: Path | None = None) -> d
     init_db()
     with closing(connect()) as con, con:
         con.execute("BEGIN IMMEDIATE")
-        if root is not None:
+        if root is not None and verify_registered_assets:
             # 새 버전만 가져올 때도 과거 경로의 파일 변조·누락을 함께 확인합니다.
             registered_images = {row['image_path'] for row in con.execute('SELECT image_path FROM tb_minihome_asset')}
             hashes.update(_image_hashes(root, registered_images - images))

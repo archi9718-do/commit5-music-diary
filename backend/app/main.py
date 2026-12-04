@@ -30,6 +30,8 @@ from .db import (
     save_today_record,
 )
 from .emotion_lp import apply_engraved_songs
+from .minihome import ensure_catalog, grant_record_reward, register_catalog
+from .minihome import router as minihome_router
 from .owner import (
     owned_record,
     require_draft_version,
@@ -132,6 +134,8 @@ def prepare_voice_model() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # 미니홈피 아이템 등록이 실패해도(예: 등록된 이미지를 고침) 서버는 켜지고 보상만 멈춥니다.
+    register_catalog()
     prepare_emotion_model()  # 감정 모델은 서버가 켜질 때 한 번만 불러옵니다.
     prepare_stt_model()  # 받아쓰기 모델도 미리 불러와 첫 녹음이 느리지 않게 합니다.
     prepare_voice_model()  # 목소리 감정은 meta.json이 켜기 판정일 때만 켜집니다.
@@ -151,6 +155,7 @@ app.include_router(audio_router)
 app.include_router(auth_router)
 app.include_router(account_router)
 app.include_router(survey_router)
+app.include_router(minihome_router)
 
 # 로컬 React(Vite/CRA 등) 개발 서버만 허용한 설정입니다.
 app.add_middleware(
@@ -550,6 +555,7 @@ def engrave_liked_songs(payload: EngraveRequest, record_id: int = PathParam(gt=0
     orders = set(payload.recommend_orders)
     con = connect()
     try:
+        reward_ready = ensure_catalog(con)
         with con:
             con.execute("BEGIN IMMEDIATE")
             require_draft_version(con, record_id, payload.draft_version)
@@ -567,6 +573,8 @@ def engrave_liked_songs(payload: EngraveRequest, record_id: int = PathParam(gt=0
             ).fetchall()
             apply_engraved_songs(con, record_id, [row["song_id"] for row in rows if row["is_engraved"]])
             save_record_snapshot(con, record_id)
+            if reward_ready:
+                grant_record_reward(con, record_id)
     finally:
         con.close()
     return [SongFeedback(**dict(row)) for row in rows]

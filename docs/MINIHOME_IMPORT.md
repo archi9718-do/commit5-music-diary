@@ -47,4 +47,9 @@ python -m app.import_minihome tests/fixtures/minihome_manifest.json --assets-dir
 
 입력 전체를 검증한 뒤 DB를 초기화하고, 실제 카탈로그 등록은 `BEGIN IMMEDIATE` 트랜잭션 하나에서 처리한다. 중간 오류가 나면 이번 등록의 품목·버전·슬롯·월별 지급 변경이 함께 롤백된다. DB 스키마 초기화는 별도로 적용될 수 있다.
 
-다음 단계에서 기록 최종 저장과 보상 지급을 연결하고, 방 조회·배치 저장 API에서 해당 방의 슬롯과 저장된 표시 버전을 사용한다.
+## 서비스에서의 사용
+
+- 서버가 켜질 때 `backend/app/minihome_catalog.json`(아이템 66종, 이미지 `frontend/public/minihome/assets/items/<이름>-spring.png`)을 자동으로 등록한다. 등록이 실패하면 서버는 그대로 켜지고 기록 저장도 되며, 보상 지급만 멈추고 서버 기록에 경고를 남긴다. 이미 등록된 이미지를 고치려면 새 파일 이름으로 저장하고 카탈로그의 경로를 바꾼다.
+- 보상: 기록을 최종 저장하면(LP판에 새기기, 기록만 저장하기) 한국 날짜당 한 번, 전체 아이템 중 그 달에 아직 받지 않은 것 하나를 무작위로 지급한다. 지급한 아이템은 보유 표가 참조할 수 있도록 그 달 `tb_minihome_month_item`의 마지막 순서 뒤에 자동으로 추가된다.
+- 따라서 `months`(월별 지급 목록)와 `reward_order`는 현재 보상 선택에 쓰이지 않는다. 이미 보상이 나간 달에 지급 목록을 등록하면 자동으로 추가된 순서와 겹쳐 거부될 수 있다. 월별 지급 계획을 다시 쓰기로 하면 보상 선택 코드(`backend/app/minihome.py`의 `grant_record_reward`)와 함께 바꾼다.
+- 방 배치: 화면에서 아이템을 자유롭게 끌어 놓으므로 슬롯 대신 `tb_minihome_room_state`·`tb_minihome_room_item`에 사용자·달별로 위치(방 크기 대비 %)를 저장한다(`GET /api/me/minihome`, `PUT /api/me/minihome/rooms/{YYYY-MM}`). 이번 달 방만 바꿀 수 있고 그 달에 받은 아이템만 놓을 수 있다. 슬롯 방식 표(`tb_minihome_room`, `tb_minihome_placement`)는 현재 쓰지 않는다.

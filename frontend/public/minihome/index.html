@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="MoodWave 기록 보상으로 받은 아이템으로 미니홈피를 꾸며보세요."
+    />
+    <title>마음의 방 | 미니홈피</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="마음의 방 홈">
+          <span class="brand-mark" aria-hidden="true">✿</span>
+          <span>마음의 방</span>
+        </a>
+        <div class="topbar-right">
+          <span class="month-pill"><span aria-hidden="true">✦</span> <span id="monthLabel"></span></span>
+          <button class="button button-soft" id="archivesButton" type="button">
+            지난달 방 <span class="archive-count" id="archiveCount">0</span>
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <section class="welcome-row">
+          <div>
+            <h1>나의 미니홈피</h1>
+            <p class="welcome-copy">MoodWave에서 기록을 저장하고 받은 아이템으로 방을 꾸며보세요.</p>
+          </div>
+          <a class="button button-primary record-button" id="recordLink" href="../#/record" target="_top" hidden>MoodWave에서 기록하기</a>
+        </section>
+
+        <section class="dashboard" aria-label="이번 달 미니홈피">
+          <div class="room-column" id="roomEditor">
+            <div class="room-heading">
+              <div>
+                <div class="room-title-line">
+                  <h2>이번 달의 방</h2>
+                </div>
+                <p id="roomHint">아이템을 고른 뒤 방을 눌러 배치해 보세요.</p>
+              </div>
+              <span class="room-season" id="roomSeason"></span>
+            </div>
+
+            <div class="room-frame">
+              <div
+                class="room-stage season-spring has-art"
+                id="roomStage"
+                role="application"
+                tabindex="0"
+                aria-label="꾸밀 수 있는 나의 방. 아이템을 선택한 후 원하는 위치를 누르세요. 키보드는 Enter를 누르면 가운데에 놓이고, 놓인 아이템은 화살표 키로 옮길 수 있어요."
+              >
+                <img class="room-art" src="assets/room-spring.png" alt="" draggable="false" />
+                <div class="room-back-wall" aria-hidden="true"></div>
+                <div class="room-floor" aria-hidden="true"></div>
+                <div class="window window-left" aria-hidden="true"><span></span></div>
+                <div class="window window-right" aria-hidden="true"><span></span></div>
+                <div class="door" aria-hidden="true"><span></span></div>
+                <div class="wall-trim" aria-hidden="true"></div>
+                <div class="room-decor decor-vine" aria-hidden="true">✿　❋　✿</div>
+                <div class="room-items" id="roomItems"></div>
+                <div class="room-caption"><span aria-hidden="true">☀</span> 나의 작은 보금자리</div>
+                <div class="room-empty-note" id="roomEmptyNote">
+                  <span class="empty-sparkle" aria-hidden="true">✦</span>
+                  <strong>아직 방이 비어 있어요</strong>
+                  <span>MoodWave에서 받은 아이템을 이곳에 놓아보세요.</span>
+                </div>
+              </div>
+              <div class="room-footer room-tools">
+                <span class="room-instruction" id="roomPlacementStatus" role="status">아이템을 끌어 옮기거나 ×로 보관함에 돌려놓을 수 있어요.</span>
+                <a class="button button-soft room-inventory-link" href="#inventoryCard">아이템 보관함</a>
+                <button class="button button-primary room-placement-button" id="roomPlacementButton" type="button" disabled>배치 완료</button>
+              </div>
+            </div>
+          </div>
+
+          <aside class="side-column">
+            <section class="stat-card">
+              <div class="card-heading">
+                <div>
+                  <p class="eyebrow">THIS MONTH</p>
+                  <h2>이번 달 활동</h2>
+                </div>
+                <span class="card-icon" aria-hidden="true">☁</span>
+              </div>
+              <div class="stats-grid">
+                <div class="stat">
+                  <span class="stat-number" id="monthlyRecordCount" aria-live="polite">—</span>
+                  <span class="stat-label">저장한 기록</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number" id="rewardsCount">0</span>
+                  <span class="stat-label">기록 보상</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number" id="itemsCount">0</span>
+                  <span class="stat-label">아이템 보유</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number" id="placedCount">0</span>
+                  <span class="stat-label">방에 배치</span>
+                </div>
+              </div>
+              <div class="streak-line">
+                <span class="streak-icon" aria-hidden="true">♡</span>
+                <span id="streakText">MoodWave에서 오늘의 기록을 저장해 보세요.</span>
+              </div>
+            </section>
+
+            <section class="inventory-card" id="inventoryCard">
+              <div class="card-heading inventory-heading">
+                <h2>아이템 보관함 <span id="inventoryTotal" class="heading-count">0</span></h2>
+                <span class="inventory-catalog-count" id="inventoryCatalogCount"></span>
+              </div>
+              <p class="inventory-help" id="inventoryHelp">
+                MoodWave에서 받은 아이템이 여기에 모여요.
+              </p>
+              <div class="inventory-list inventory-catalog" id="inventoryList" role="region" aria-label="전체 아이템" tabindex="0"></div>
+              <div class="reward-note">
+                <span aria-hidden="true">✧</span>
+                MoodWave에서 하루 첫 기록을 저장하면 아이템 하나를 받아요
+              </div>
+            </section>
+
+          </aside>
+        </section>
+
+        <footer class="page-footer">
+          <span id="storageNote">방 꾸밈은 이 기기에 저장됩니다.</span>
+        </footer>
+      </main>
+    </div>
+
+    <dialog class="modal archive-modal" id="archivesDialog">
+      <div class="modal-content archive-content">
+        <button class="modal-close" type="button" data-close="archivesDialog" aria-label="닫기">×</button>
+        <p class="eyebrow">A LITTLE TIME CAPSULE</p>
+        <h2>지난달의 방</h2>
+        <p class="modal-copy">한 달 동안 꾸민 방은 이곳에 소중히 보관돼요.</p>
+        <div class="archive-empty" id="archiveEmpty">
+          <span aria-hidden="true">🗝️</span>
+          <strong>아직 보관된 방이 없어요</strong>
+          <span>이번 달이 끝나면 지금의 방이 자동으로 찾아올게요.</span>
+        </div>
+        <div class="archive-list" id="archiveList"></div>
+      </div>
+    </dialog>
+
+    <dialog class="modal archive-room-modal" id="archiveRoomDialog">
+      <div class="modal-content archive-room-content">
+        <button class="modal-close" type="button" data-close="archiveRoomDialog" aria-label="닫기">×</button>
+        <p class="eyebrow">A ROOM FROM THE PAST</p>
+        <h2 id="archiveRoomTitle">지난달의 방</h2>
+        <p class="readonly-label"><span aria-hidden="true">♧</span> 추억 보관함 · 보기 전용</p>
+        <div class="room-frame archive-frame">
+          <div class="room-stage season-spring has-art" id="archiveStage" aria-label="보관된 미니홈피, 보기 전용">
+            <img class="room-art" src="assets/room-spring.png" alt="" draggable="false" />
+            <div class="room-back-wall" aria-hidden="true"></div>
+            <div class="room-floor" aria-hidden="true"></div>
+            <div class="window window-left" aria-hidden="true"><span></span></div>
+            <div class="window window-right" aria-hidden="true"><span></span></div>
+            <div class="door" aria-hidden="true"><span></span></div>
+            <div class="wall-trim" aria-hidden="true"></div>
+            <div class="room-decor decor-vine" aria-hidden="true">✿　❋　✿</div>
+            <div class="room-items" id="archiveRoomItems"></div>
+            <div class="room-caption"><span aria-hidden="true">☀</span> 그달의 나의 방</div>
+            <div class="room-empty-note" id="archiveRoomEmptyNote">
+              <span class="empty-sparkle" aria-hidden="true">✦</span>
+              <strong>조용하고 포근했던 방</strong>
+              <span>이 달의 기록을 함께 간직했어요.</span>
+            </div>
+          </div>
+          <div class="room-footer"><span id="archiveRoomSummary"></span><span>이 방은 수정할 수 없어요.</span></div>
+        </div>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

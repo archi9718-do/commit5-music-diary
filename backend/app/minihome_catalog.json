@@ -1,0 +1,606 @@
+{
+  "scenes": [
+    {
+      "version": 6601,
+      "slots": {
+        "open_floor": {}
+      }
+    }
+  ],
+  "items": [
+    {
+      "item_id": 66001,
+      "item_type": "가구",
+      "name": "포근한 침대",
+      "image_path": "/minihome/assets/items/bed-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66002,
+      "item_type": "가구",
+      "name": "말랑 소파",
+      "image_path": "/minihome/assets/items/sofa-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66003,
+      "item_type": "식물",
+      "name": "초록 화분",
+      "image_path": "/minihome/assets/items/plant-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66004,
+      "item_type": "가구",
+      "name": "작은 의자",
+      "image_path": "/minihome/assets/items/desk-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66005,
+      "item_type": "조명",
+      "name": "별빛 조명",
+      "image_path": "/minihome/assets/items/lamp-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66006,
+      "item_type": "가구",
+      "name": "책장",
+      "image_path": "/minihome/assets/items/bookshelf-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66007,
+      "item_type": "음악",
+      "name": "레코드 플레이어",
+      "image_path": "/minihome/assets/items/record-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66008,
+      "item_type": "음악",
+      "name": "나무 기타",
+      "image_path": "/minihome/assets/items/guitar-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66009,
+      "item_type": "음악",
+      "name": "작은 키보드",
+      "image_path": "/minihome/assets/items/keyboard-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66010,
+      "item_type": "식물",
+      "name": "꽃다발",
+      "image_path": "/minihome/assets/items/flower-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66011,
+      "item_type": "데코",
+      "name": "마음 시계",
+      "image_path": "/minihome/assets/items/clock-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66012,
+      "item_type": "가구",
+      "name": "동그란 쿠션",
+      "image_path": "/minihome/assets/items/cushion-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66013,
+      "item_type": "데코",
+      "name": "작은 오르골",
+      "image_path": "/minihome/assets/items/snowglobe-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66014,
+      "item_type": "가구",
+      "name": "체크 안락의자",
+      "image_path": "/minihome/assets/items/armchair-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66015,
+      "item_type": "가구",
+      "name": "작은 책상",
+      "image_path": "/minihome/assets/items/writing-desk-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66016,
+      "item_type": "가구",
+      "name": "원형 티 테이블",
+      "image_path": "/minihome/assets/items/tea-table-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66017,
+      "item_type": "가구",
+      "name": "레코드 수납장",
+      "image_path": "/minihome/assets/items/record-shelf-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66018,
+      "item_type": "가구",
+      "name": "꽃 장식 수납장",
+      "image_path": "/minihome/assets/items/sideboard-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66019,
+      "item_type": "가구",
+      "name": "서랍장",
+      "image_path": "/minihome/assets/items/dresser-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66020,
+      "item_type": "가구",
+      "name": "이동식 선반",
+      "image_path": "/minihome/assets/items/trolley-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66021,
+      "item_type": "가구",
+      "name": "체크 러그",
+      "image_path": "/minihome/assets/items/check-rug-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66022,
+      "item_type": "가구",
+      "name": "동그란 러그",
+      "image_path": "/minihome/assets/items/round-rug-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66023,
+      "item_type": "전자",
+      "name": "레트로 컴퓨터",
+      "image_path": "/minihome/assets/items/desktop-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66024,
+      "item_type": "전자",
+      "name": "노트북",
+      "image_path": "/minihome/assets/items/laptop-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66025,
+      "item_type": "전자",
+      "name": "모니터",
+      "image_path": "/minihome/assets/items/monitor-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66026,
+      "item_type": "전자",
+      "name": "컴퓨터 키보드",
+      "image_path": "/minihome/assets/items/computer-keyboard-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66027,
+      "item_type": "전자",
+      "name": "마우스",
+      "image_path": "/minihome/assets/items/mouse-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66028,
+      "item_type": "전자",
+      "name": "스피커 세트",
+      "image_path": "/minihome/assets/items/speakers-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66029,
+      "item_type": "전자",
+      "name": "헤드폰",
+      "image_path": "/minihome/assets/items/headphones-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66030,
+      "item_type": "전자",
+      "name": "헤드폰 거치대",
+      "image_path": "/minihome/assets/items/headphone-stand-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66031,
+      "item_type": "전자",
+      "name": "마이크",
+      "image_path": "/minihome/assets/items/microphone-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66032,
+      "item_type": "전자",
+      "name": "레트로 라디오",
+      "image_path": "/minihome/assets/items/radio-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66033,
+      "item_type": "전자",
+      "name": "즉석 카메라",
+      "image_path": "/minihome/assets/items/camera-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66034,
+      "item_type": "전자",
+      "name": "휴대용 게임기",
+      "image_path": "/minihome/assets/items/handheld-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66035,
+      "item_type": "전자",
+      "name": "레트로 텔레비전",
+      "image_path": "/minihome/assets/items/television-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66036,
+      "item_type": "전자",
+      "name": "디지털 시계",
+      "image_path": "/minihome/assets/items/digital-clock-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66037,
+      "item_type": "음악",
+      "name": "바이닐 음반",
+      "image_path": "/minihome/assets/items/vinyl-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66038,
+      "item_type": "음악",
+      "name": "음반 보관함",
+      "image_path": "/minihome/assets/items/record-crate-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66039,
+      "item_type": "음악",
+      "name": "일렉트릭 기타",
+      "image_path": "/minihome/assets/items/electric-guitar-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66040,
+      "item_type": "음악",
+      "name": "드럼 세트",
+      "image_path": "/minihome/assets/items/drums-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66041,
+      "item_type": "조명",
+      "name": "플로어 램프",
+      "image_path": "/minihome/assets/items/floor-lamp-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66042,
+      "item_type": "조명",
+      "name": "펜던트 조명",
+      "image_path": "/minihome/assets/items/pendant-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66043,
+      "item_type": "조명",
+      "name": "손잡이 랜턴",
+      "image_path": "/minihome/assets/items/lantern-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66044,
+      "item_type": "조명",
+      "name": "전구 가랜드",
+      "image_path": "/minihome/assets/items/string-lights-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66045,
+      "item_type": "조명",
+      "name": "별무늬 캔들",
+      "image_path": "/minihome/assets/items/candle-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66046,
+      "item_type": "조명",
+      "name": "조개 조명",
+      "image_path": "/minihome/assets/items/shell-lamp-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66047,
+      "item_type": "데코",
+      "name": "노을 액자",
+      "image_path": "/minihome/assets/items/picture-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66048,
+      "item_type": "데코",
+      "name": "사진 가랜드",
+      "image_path": "/minihome/assets/items/photo-garland-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66049,
+      "item_type": "데코",
+      "name": "스탠드 거울",
+      "image_path": "/minihome/assets/items/standing-mirror-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66050,
+      "item_type": "데코",
+      "name": "메모 사진 보드",
+      "image_path": "/minihome/assets/items/memo-grid-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66051,
+      "item_type": "데코",
+      "name": "리본 거울",
+      "image_path": "/minihome/assets/items/ribbon-mirror-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66052,
+      "item_type": "데코",
+      "name": "꽃 리스",
+      "image_path": "/minihome/assets/items/wreath-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66053,
+      "item_type": "식물",
+      "name": "행잉 화분",
+      "image_path": "/minihome/assets/items/hanging-plant-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66054,
+      "item_type": "식물",
+      "name": "수국 화분",
+      "image_path": "/minihome/assets/items/hydrangea-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66055,
+      "item_type": "식물",
+      "name": "튤립 꽃병",
+      "image_path": "/minihome/assets/items/tulips-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66056,
+      "item_type": "식물",
+      "name": "해바라기 꽃병",
+      "image_path": "/minihome/assets/items/sunflowers-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66057,
+      "item_type": "식물",
+      "name": "단풍 꽃병",
+      "image_path": "/minihome/assets/items/maple-vase-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66058,
+      "item_type": "식물",
+      "name": "목화 꽃병",
+      "image_path": "/minihome/assets/items/cotton-vase-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66059,
+      "item_type": "계절",
+      "name": "목도리 눈사람",
+      "image_path": "/minihome/assets/items/snowman-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66060,
+      "item_type": "계절",
+      "name": "크리스마스트리",
+      "image_path": "/minihome/assets/items/holiday-tree-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66061,
+      "item_type": "계절",
+      "name": "벚꽃나무",
+      "image_path": "/minihome/assets/items/cherry-tree-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66062,
+      "item_type": "계절",
+      "name": "서핑 보드와 야자수",
+      "image_path": "/minihome/assets/items/surf-set-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66063,
+      "item_type": "계절",
+      "name": "파라솔과 비치 의자",
+      "image_path": "/minihome/assets/items/beach-chair-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66064,
+      "item_type": "계절",
+      "name": "바람개비 화분",
+      "image_path": "/minihome/assets/items/pinwheel-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66065,
+      "item_type": "계절",
+      "name": "가을 낙엽",
+      "image_path": "/minihome/assets/items/maple-leaves-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    },
+    {
+      "item_id": 66066,
+      "item_type": "계절",
+      "name": "눈 덮인 랜턴",
+      "image_path": "/minihome/assets/items/snow-lantern-spring.png",
+      "allowed_slots": [
+        "open_floor"
+      ]
+    }
+  ]
+}
