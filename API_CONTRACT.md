@@ -188,9 +188,9 @@
 {
   "draft_version": 2,
   "songs":[
-    {"song_id":"custom_001","brightness":0.2,"energy":0.3,"step":"맞추기","audio_url":"/api/audio/custom_001"},
-    {"song_id":"custom_002","brightness":0.22,"energy":0.25,"step":"곁에 머물기","audio_url":"/api/audio/custom_002"},
-    {"song_id":"custom_003","brightness":0.28,"energy":0.22,"step":"잔잔하게 마무리","audio_url":"/api/audio/custom_003"}
+    {"song_id":"custom_001","brightness":0.2,"energy":0.3,"step":"맞추기","audio_url":"/api/audio/custom_001?u=7&sig=…"},
+    {"song_id":"custom_002","brightness":0.22,"energy":0.25,"step":"곁에 머물기","audio_url":"/api/audio/custom_002?u=7&sig=…"},
+    {"song_id":"custom_003","brightness":0.28,"energy":0.22,"step":"잔잔하게 마무리","audio_url":"/api/audio/custom_003?u=7&sig=…"}
   ]
 }
 ```
@@ -203,7 +203,7 @@
 - `songs`: **정확히 3개**.
 - `draft_version`: 이번 추천곡에 해당하는 초안 버전입니다. 초안 LP 조회와 새김에 같은 버전을 사용합니다.
 - 추천 응답이나 직후의 LP 조회가 끊기면 화면에서 **현재 초안의 추천 이어보기**를 선택할 수 있습니다. 이때 `GET /api/records/{record_id}/lp`로 현재 초안을 읽고, 완성된 추천 3곡과 해당 버전을 확인해 보여 줍니다.
-- 각 곡은 `song_id`, `brightness` (0~1), `energy` (0~1), `step`, `audio_url` (서버 상대 경로 또는 `null`)을 반환합니다.
+- 각 곡은 `song_id`, `brightness` (0~1), `energy` (0~1), `step`, `audio_url` (로그인 서명이 붙은 서버 상대 경로 또는 `null`)을 반환합니다.
 - 기록 날짜(한국 시간) 기준으로 같은 사용자의 최근 14일과 오늘(같은 기록에서 다시 추천받기 전의 곡) 추천곡을 피합니다. 감정별 흐름을 지키는 새 곡 3개를 구성할 수 없을 때만 이전 추천곡을 필요한 최소 개수만큼 포함합니다.
 - 단계마다 목표에 가장 가까운 5곡 중 하나를 무작위로 고릅니다. 같은 감정이어도 매번 같은 3곡이 나오지 않습니다. 이전 추천곡·다른 감정으로 분류된 곡은 새 곡·같은 감정의 곡이 있으면 고르지 않습니다.
 - 같은 `record_id`로 다시 호출하면 이전 3곡 추천·반응은 **새 결과로 교체**되고 `flow_ended_at`이 초기화됩니다. `mood_asked_at`, `mood_after`는 보존합니다. 같은 날 다른 감정을 시험할 때는 같은 ID로 다시 추천합니다.
@@ -589,7 +589,8 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 #### 3.9.1. 공통 규칙
 
 - 인증이 필요한 경로인 `/api/auth/logout`, `/api/me*`, `/api/records*`, `/api/emotions`, `/api/recommendations`에 `Authorization: Bearer <token>`을 붙입니다.
-- `/health`, `/api/auth/signup`, `/api/auth/login`, `/api/audio*`에는 Bearer 토큰이 필요 없습니다. 음원은 기존 접근 설정을 따릅니다.
+- `/health`, `/api/auth/signup`, `/api/auth/login`에는 Bearer 토큰이 필요 없습니다.
+- 등록 음원 목록 `GET /api/audio`는 Bearer 토큰이 필요합니다. 재생 `GET·HEAD /api/audio/{audio_id}`는 `<audio>`가 헤더를 보낼 수 없어서 토큰 대신 API가 준 `audio_url`의 서명(`u`, `sig`)으로 로그인을 확인합니다. 아래 [등록 음원 추천과 재생](#등록-음원-추천과-재생)을 봅니다.
 - 토큰이 없거나 유효하지 않으면 **401** `{"detail": "로그인이 필요합니다."}`와 `WWW-Authenticate: Bearer`를 반환합니다. 토큰의 유효 기간은 30일입니다. 같은 계정으로 다시 로그인하면 기존 토큰이 무효가 됩니다. 화면에서 세션 만료를 확인하면 상태와 저장소를 비우고 로그인 화면으로 이동합니다.
 - 존재하지 않거나 다른 계정의 `record_id`는 **404**입니다. ID 형식이 잘못되면 **422**입니다.
 - 서버 오류 응답의 `detail`은 문자열 또는 `code`·`message`를 갖는 객체일 수 있습니다. FastAPI 필드 검증 오류의 `detail`은 배열입니다.
@@ -725,6 +726,9 @@ DB v5의 `flow_ended_at`, `mood_asked_at`, `mood_after`를 사용합니다.
 - 기본 추천 범위 `CUSTOM`은 DB에 모델 분류가 저장돼 있고 현재 접속에서 재생할 수 있는 등록곡을 후보로 삼습니다. 추천에 필요한 3곡이 없으면 **503**을 반환합니다. 기존 점수표를 시험할 때는 `DEAM` 또는 `ALL`을 지정합니다.
 - 최근 추천을 피하고 감정별 흐름을 맞추는 범위에서 첫 곡은 확정 감정과 같은 모델 예측을 우선합니다. 이후 각 단계의 밝기·에너지 목표에는 사용자의 취향 방향을 반영합니다.
 - 추천, 감정 LP, 기록 목록, LP 상세의 각 곡에 `audio_url`을 반환합니다. 음원을 찾을 수 없거나 현재 접속에 재생이 허용되지 않으면 `null`입니다. 일기 저장본에는 곡 ID를 담고, 조회할 때 재생 경로를 계산합니다.
+- **등록 음원은 로그인한 사용자만 듣습니다.** `audio_url`은 `/api/audio/{audio_id}?u=<사용자>&sig=<서명>` 형식이고, 서명은 요청한 사용자의 현재 세션으로 곡마다 만듭니다. 재생 요청에 서명이 없으면 **401**, 서명이 틀리거나 다른 곡·다른 사용자의 것이거나 세션이 로그아웃·만료·재로그인·탈퇴로 끝났으면 **403**입니다. 화면은 주소를 직접 만들지 않고 API가 준 `audio_url`을 그대로 씁니다.
+- 서명된 주소는 그 세션이 살아 있는 동안 주소만으로 재생됩니다(브라우저 `<audio>`용). 주소를 남에게 넘기면 그 사이에는 들을 수 있으므로, 공유를 막으려면 로그아웃합니다.
+- 음원 전용 시연 서버(`app.audio_demo`, 포트 8001)는 로그인 기능이 없는 공개 시연용이라, 공개 시연이 승인된 곡(`is_public_demo = 1`)만 로그인 없이 서명 없는 주소로 제공합니다.
 - `backend`에서 `python -m app.import_audio <등록 CSV> --audio-dir <MP3 폴더>`로 음원을 먼저 등록한 뒤 `python -m app.import_song_scores <분류 CSV> --audio-dir <MP3 폴더>`를 실행합니다. 분류 CSV의 필드는 `song_id`, `source_folder`, `emotion`, `valence`, `arousal`, `model`, `audio_sha256`입니다. 등록한 MP3의 해시와 일치하는 결과만 가져옵니다.
 - 곡 ID는 같은 MP3에 유지합니다. 경로만 바뀐 파일은 다시 등록할 수 있고, 다른 MP3에는 새 곡 ID를 사용합니다. 재등록, 최종 추천곡 확인, 재생 요청 때 파일의 SHA-256을 다시 계산합니다. 해시가 다른 곡은 추천에서 제외하고 재생 요청에 **404**를 반환합니다. 음원 목록은 파일 속성이 같으면 해시 캐시를 재사용합니다. 기존 DB에서 분류 이력이 있는 곡은 그 해시를 사용하고, 해시가 없는 기존 곡은 첫 재등록 때 기존 MP3를 확인합니다.
 - 외부에서 추천부터 재생까지 평가하려면 일반 백엔드에 평가용 `MOODWAVE_DB_PATH`를 따로 설정하고, 재생이 승인된 음원 목록과 해당 점수표를 가져옵니다. 외부 요청에서 승인곡만으로 감정·취향별 세 곡을 고를 수 있는지와 세 `audio_url`이 재생되는지 확인합니다. 음원 전용 시연 서버는 목록과 재생을 제공합니다.

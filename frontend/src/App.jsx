@@ -23,7 +23,7 @@ const PAGES={
   "taste-welcome":["취향 조사","감정 확인"], "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
-const PUBLIC_PAGES=["start","login","signup","audio-library"]; // 로그인 없이 볼 수 있는 화면
+const PUBLIC_PAGES=["start","login","signup"]; // 로그인 없이 볼 수 있는 화면 (등록 음원은 상용 곡이라 로그인 필요)
 const TABS=[["record","기록","pencil"],["history","내역","list"],["today","나의 LP","disc"],["minihome","미니홈피","home"],["me","마이","user"]];
 const STORE="moodwave.mvp.records.v1";
 const PREF="moodwave.mvp.entry.v1";
@@ -803,7 +803,7 @@ export default function App(){
     switch(page){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
-      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}<Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
+      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn><Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}</div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
       case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;

@@ -155,9 +155,10 @@ def _new_session(con, user_id: int) -> str:
     return token
 
 
-def current_session(
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
-) -> Session:
+BearerCredentials = Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+
+
+def current_session(credentials: BearerCredentials) -> Session:
     if credentials is not None:
         token_hash = _token_hash(credentials.credentials)
         with closing(connect()) as con:

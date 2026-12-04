@@ -30,6 +30,8 @@ def create_app(frontend_dir: Path = DEFAULT_FRONTEND_DIR) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     # 터널이 루프백에서 연결되더라도 승인된 음원만 제공합니다.
     app.state.approved_audio_only = True
+    # 로그인 기능이 없는 공개 시연용이라 승인 음원은 로그인 없이 들을 수 있습니다(본 서비스는 로그인 필요).
+    app.state.public_audio = True
     app.include_router(router)
 
     @app.get("/")
