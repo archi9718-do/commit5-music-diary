@@ -63,13 +63,11 @@ export function hasCompletedPlayback(played, duration) {
   const tolerance = Math.min(0.75, duration * 0.03);
   return listened > 0 && duration - listened <= tolerance;
 }
+// 곡 평가는 좋아요 여부와 완청만 씁니다. 예전 기록의 건너뜀(skipped)은 좋아요·완청 때 지워 서버 규칙(동시에 켤 수 없음)과 맞춥니다.
 export function nextTrackState(previous={}, action) {
   if (action==="like") return previous.liked
     ? {...previous,liked:false,engraved:false}
     : {...previous,liked:true,skipped:false};
-  if (action==="skip") return previous.completed
-    ? previous
-    : {...previous,liked:false,skipped:true,engraved:false};
   if (action==="finish") return {...previous,completed:true,skipped:false};
   return previous;
 }

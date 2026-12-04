@@ -159,7 +159,6 @@ h1:focus{outline:none}
 .reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:36px}
 .mini-like{border:0;background:none;padding:4px;display:flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
 .player-spacer,.icon.player-like{flex:0 0 40px;width:40px;height:40px}
-.track-controls .link{min-height:26px;font-size:11px}
 
 /* 음악 감상 */
 .track-center{text-align:center}.track-center h2{font-family:var(--pixel);font-size:22px;margin:0;color:var(--ink)}.track-center p{font-size:13px;margin:2px 0 6px;color:var(--muted)}

@@ -97,9 +97,10 @@ function ReviewRows({items,states,onAction}) {
 // 나의 LP·내역의 저장한 곡 목록: 재생 버튼을 누르면 그 곡부터 음악 감상 화면(다시 듣기)으로 감
 function SavedTracks({record,onPlay}){
   const tracks=(record.trackIds??[]).map(id=>[id,savedTrack(record,id)]).filter(([,t])=>t);
-  return <div className="cards">{tracks.map(([id,t],i)=>{const s=record.tracks[id]??{};
+  const playable=tracks.map(([,t])=>t).filter(trackAudioSource); // 다시 듣기 목록에는 재생할 수 있는 곡만
+  return <div className="cards">{tracks.map(([id,t])=>{const s=record.tracks[id]??{};
     return <div className="saved-track" key={id}><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong><small>{[s.completed&&"완청",s.liked&&"좋아요",s.engraved&&"새김"].filter(Boolean).join(" · ")||"반응 없음"}</small></div>
-      {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(tracks.map(([,track])=>track),i)}><Icon name="play" size={17}/></button>}</div>;})}</div>;
+      {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</div>;})}</div>;
 }
 function Player({queue,index,onIndex,onAction,onReview,states={},autoStart=false,onAutoStarted,replay=false,desc}){
   const audio=useRef(null),track=queue[index],trackId=track?.id;
@@ -355,7 +356,6 @@ export default function App(){
     const track=queue.find(song=>song.id===id);
     if(!track)return;
     const previous=reactionStates.current[id]??{};
-    if(action==="skip"&&(previous.completed||previous.skipped))return;
     if(action==="finish"&&previous.completed)return;
     const next=nextTrackState(previous,action);
     if(!draft.demo){
