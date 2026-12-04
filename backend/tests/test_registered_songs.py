@@ -135,7 +135,7 @@ def test_changed_mp3_is_unavailable_after_catalog_migration(monkeypatch, tmp_pat
     replacement = b"a different song file"
     (tmp_path / "custom_001.mp3").write_bytes(replacement)
     assert client.get(url).status_code == 404
-    assert "custom_001" not in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+    assert "custom_001" not in {track["audio_id"] for track in client.get("/api/audio", headers=headers).json()["tracks"]}
     saved_lp = client.get(f"{lp_path}/lp?view=saved", headers=headers).json()
     assert saved_lp["songs"][0]["audio_url"] is None
 
@@ -175,7 +175,7 @@ def test_same_metadata_replacement_is_rejected_outside_the_catalog(monkeypatch, 
     assert first_song["song_id"] == "custom_001"
     url = first_song["audio_url"]
     assert client.get(url, headers={"Range": "bytes=0-3"}).content == b"test"
-    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio", headers=headers).json()["tracks"]}
 
     track_path = tmp_path / "custom_001.mp3"
     original_stat = track_path.stat()
@@ -188,7 +188,7 @@ def test_same_metadata_replacement_is_rejected_outside_the_catalog(monkeypatch, 
         return original_stat if path == track_path else real_stat(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "stat", stat_with_unchanged_file_identity)
-    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio").json()["tracks"]}
+    assert "custom_001" in {track["audio_id"] for track in client.get("/api/audio", headers=headers).json()["tracks"]}
     assert client.get(url, headers={"Range": "bytes=0-3"}).status_code == 404
     assert client.head(url).status_code == 404
     with pytest.raises(ValueError, match="같은 MP3만 등록"):

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {OWNER_KEY, claimTab, clearAppData, readTabData, writeTabData} from "../src/account.js";
-import {LEFT_KEY, RESUME_LIMIT_MS, TOKEN_KEY, historyRecords, logout, markPageLeft, request, savedSession, setSession, tasteFromServer} from "../src/api.js";
+import {LEFT_KEY, RESUME_LIMIT_MS, TOKEN_KEY, checkSessionAfterAudioError, historyRecords, logout, markPageLeft, request, savedSession, setSession, tasteFromServer} from "../src/api.js";
 import {surveyBody, visibleQuestions} from "../src/survey.js";
 
 const fakeStorage = (init = {}) => {
@@ -156,6 +156,23 @@ test("떠난 지 오래됐거나 떠난 기록이 없으면 토큰을 버리고 
   setSession(null, null, tab);
   markPageLeft(tab, 10000);
   assert.equal(tab.getItem(LEFT_KEY), null);
+});
+
+test("음원 재생이 실패하면 로그인 상태를 확인해, 끝났을 때만 로그인 화면으로 보낸다", async t => {
+  let expired = 0;
+  const seen = [];
+  t.mock.method(globalThis, "fetch", async url => { seen.push(url); return ok({login_id: "eval01"})(); });
+  assert.equal(await checkSessionAfterAudioError(), false); // 로그인 전에는 묻지 않음
+  assert.equal(seen.length, 0);
+  setSession("tok-live", () => expired++);
+  assert.equal(await checkSessionAfterAudioError(), true); // 세션이 살아 있으면 파일 문제: 그대로
+  assert.equal(expired, 0);
+  assert.ok(seen[0].endsWith("/api/me"));
+  t.mock.restoreAll();
+  t.mock.method(globalThis, "fetch", ok({detail: "로그인이 필요합니다."}, 401));
+  assert.equal(await checkSessionAfterAudioError(), false);
+  assert.equal(expired, 1); // 세션이 끝났으면 로그인 화면으로
+  setSession(null);
 });
 
 test("204와 JSON null은 null로 돌려준다", async t => {

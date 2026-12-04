@@ -201,7 +201,7 @@ python -m ruff check --select BLE,PLR0402,I .
 | 추천 | `GET /api/records/{id}/lp` · `POST /api/records/{id}/reasons` | 기록과 3곡(초안·저장본), 곡별 추천 이유 |
 | 감상 | `PATCH /api/records/{id}/songs/{order}` · `POST /api/records/{id}/engrave` | 좋아요·건너뛰기·완청, LP에 새기고 저장본 만들기 |
 | 감상 | `GET .../post-listening` · `POST .../flow/end` · `POST .../mood-question` · `PATCH .../mood-after` | 감상 후 기분 질문과 답 |
-| 음원 | `GET /api/audio` · `GET /api/audio/{audio_id}` | 등록 음원 목록, MP3 재생(Range) |
+| 음원 | `GET /api/audio` · `GET /api/audio/{audio_id}` | 등록 음원 목록, MP3 재생(Range). 로그인 필요(재생은 서명 주소) |
 
 ## 6. 핵심 설계
 

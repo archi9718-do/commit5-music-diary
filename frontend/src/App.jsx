@@ -2,7 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
-import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource} from "./api.js";
+import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
@@ -23,7 +23,7 @@ const PAGES={
   "taste-welcome":["취향 조사","감정 확인"], "taste-offer":["취향 유형 검사","감정 확인"], "taste-quiz":["취향 유형 검사","감정 확인"], "taste-result":["나의 취향 유형","감정 확인"],
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
-const PUBLIC_PAGES=["start","login","signup","audio-library"]; // 로그인 없이 볼 수 있는 화면
+const PUBLIC_PAGES=["start","login","signup"]; // 로그인 없이 볼 수 있는 화면 (등록 음원은 상용 곡이라 로그인 필요)
 const TABS=[["record","기록","pencil"],["history","내역","list"],["today","나의 LP","disc"],["minihome","미니홈피","home"],["me","마이","user"]];
 const STORE="moodwave.mvp.records.v1";
 const PREF="moodwave.mvp.entry.v1";
@@ -127,7 +127,7 @@ function Player({queue,index,onIndex,onAction,onReview,states={},autoStart=false
   };
   const clock=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,"0")}`;
   return <><Heading title="음악 감상" desc={desc??(source&&!track.audioUrl?"시연용 합성 음원을 재생해요.":undefined)}/><LP playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
-    {source&&<audio key={`${trackId}:${source}`} ref={audio} src={source} preload="metadata" onPlay={()=>{setPlaying(true);setIssue("");}} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>{setPlaying(false);setIssue("음원을 불러오지 못했어요.");}}/>}
+    {source&&<audio key={`${trackId}:${source}`} ref={audio} src={source} preload="metadata" onPlay={()=>{setPlaying(true);setIssue("");}} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>{setPlaying(false);setIssue("음원을 불러오지 못했어요.");checkSessionAfterAudioError();}}/>}
     <label className="seek"><span className="sr-only">재생 위치</span><input type="range" aria-label="재생 위치" min="0" max={duration} step=".1" disabled={!duration} value={Math.min(time,duration)} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setTime(Number(e.target.value));}}/><span className="seek-time">{clock(time)} / {clock(duration)}</span></label>
     <div className="player-actions">{/* 하트와 같은 너비의 빈칸: 재생 버튼을 가운데에 둠 */}{!replay&&<span className="player-spacer" aria-hidden="true"/>}<button className="icon step" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="rewind"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} disabled={!source} onClick={toggle}><Icon name={playing?"pause":"play"} size={27}/></button><button className="icon step" aria-label={!replay&&index===queue.length-1?"곡에 반응 남기기":"다음 곡"} disabled={replay&&index===queue.length-1} onClick={()=>move(1)}><Icon name="forward"/></button>{!replay&&<>{/* 듣는 중에도 바로 좋아요·좋아요 취소 */}<button className={`icon queue-like player-like ${states[trackId]?.liked?"liked":""}`} aria-label={`${track.title} ${states[trackId]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!states[trackId]?.liked} onClick={()=>onAction(trackId,"like")}><Icon name="heart" size={22} fill={states[trackId]?.liked?"currentColor":"none"}/></button></>}</div>
     <p className="counter">{index+1} / {queue.length}</p>{!source?<Notice kind="warn">현재 이 음원은 재생할 수 없어요.</Notice>:issue&&<Notice kind="warn">{issue}</Notice>}</>;
@@ -821,7 +821,7 @@ export default function App(){
     switch(page){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
-      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}<Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
+      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn><Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}</div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
       case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;

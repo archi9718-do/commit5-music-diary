@@ -147,7 +147,7 @@ def get_records(
             for row in rows
         ]
         songs = [song for record in records for song in record["songs"]]
-        urls = song_audio_urls(con, request, (song["song_id"] for song in songs))
+        urls = song_audio_urls(con, request, (song["song_id"] for song in songs), session)
     for song in songs:
         song["audio_url"] = urls.get(song["song_id"])
     response.headers["Cache-Control"] = "no-store"
@@ -173,7 +173,7 @@ def get_emotion_lp(emotion: Emotion, session: CurrentSession, request: Request, 
     with closing(connect()) as con:
         con.execute("BEGIN")
         lp = read_emotion_lp(con, session.user_id, emotion)
-        urls = song_audio_urls(con, request, (song["song_id"] for song in lp["songs"]))
+        urls = song_audio_urls(con, request, (song["song_id"] for song in lp["songs"]), session)
     for song in lp["songs"]:
         song["audio_url"] = urls.get(song["song_id"])
     response.headers["Cache-Control"] = "no-store"
