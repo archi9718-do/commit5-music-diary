@@ -303,7 +303,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .calendar-day.selected{border-color:var(--line-strong);background:var(--selected)}
 .calendar-day:not(:disabled):hover{background:var(--selected)}
 .calendar-day:disabled{opacity:.4}
-.calendar-panel{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+/* 날짜를 누르면 이 카드가 보이게 내림: 아래 여백은 하단 탭 높이만큼 */
+.calendar-panel{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;scroll-margin:12px 0 96px}
 .calendar-panel .pet-art{display:block;width:min(140px,42vw);height:auto}
 .calendar-panel.empty .pet-art{width:min(180px,52vw)}
 .calendar-panel .btn{width:100%}

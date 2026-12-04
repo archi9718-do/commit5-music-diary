@@ -102,6 +102,13 @@ function HistoryCalendar({month,records,today,pet,selected,onSelect}){
         <span className="calendar-date">{c.date}</span>{c.record&&<img src={`${IMG}pet-${pet}-face-${moodInfo(c.record.mood).id}.webp`} alt="" draggable="false"/>}</button>)}</div>)}</div>;
 }
 // 달력에서 고른 날: 기록이 있으면 캐릭터 전신 그림과 요약, 없으면 빈 날 그림
+// 날짜를 누른 뒤 요약 카드가 하단 탭에 가리면 보이는 곳까지 내림(처음 열 때는 움직이지 않음)
+function revealCalendarDay(){
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    const smooth=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    document.querySelector(".calendar-panel")?.scrollIntoView({block:"nearest",behavior:smooth?"smooth":"auto"});
+  }));
+}
 function CalendarDay({day,record,today,pet,onOpen,onStart}){
   if(!record)return <div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>{dateLabel(day)}에는 기록이 없어요.</p>{day===today&&<Btn onClick={onStart}>오늘을 기록하기</Btn>}</div>;
   const song=savedTrack(record,(record.trackIds??[]).find(id=>record.tracks?.[id]?.engraved)??record.trackIds?.[0]);
@@ -918,7 +925,7 @@ export default function App(){
         // 이번 달이면 오늘을 먼저 보여 주고, 다른 달은 날짜를 고를 때까지 비워 둠
         const shown=pickedDay.startsWith(month)?pickedDay:month===today.slice(0,7)?today:"";
         return <><Heading title="날짜별 기록" desc="날짜를 누르면 그날의 기록을 볼 수 있어요."/><MonthSelect month={month} onChange={setMonth}/>
-          <HistoryCalendar month={month} records={records} today={today} pet={pet} selected={shown} onSelect={setPickedDay}/>
+          <HistoryCalendar month={month} records={records} today={today} pet={pet} selected={shown} onSelect={day=>{setPickedDay(day);revealCalendarDay();}}/>
           {shown?<CalendarDay key={shown} day={shown} record={records.find(r=>r.day===shown)} today={today} pet={pet} onOpen={()=>goToday(shown)} onStart={startNew}/>
             :!thisMonth.length&&<div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>이 달에는 저장한 기록이 없어요.</p></div>}</>;
       }
