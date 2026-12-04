@@ -1,7 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
-import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
+import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
@@ -91,6 +91,23 @@ function Notice({children,kind=""}){return <p className={`notice ${kind}`}>{chil
 function SpotArt({name,className="empty-art"}){return <span className={className} aria-hidden="true"><Art src={`${IMG}${name}.webp`}/></span>;}
 function Heading({title,desc}){return <div className="heading"><h1 tabIndex={-1}>{title}</h1>{desc&&<p>{desc}</p>}</div>;}
 function MonthSelect({month,onChange}){return <div className="month-picker"><button className="icon" aria-label="이전 달" onClick={()=>onChange(shiftMonth(month,-1))}><Icon name="prev"/></button><strong>{monthLabel(month)}</strong><button className="icon" aria-label="다음 달" onClick={()=>onChange(shiftMonth(month,1))}><Icon name="next"/></button></div>;}
+// 내역 달력: 기록한 날에는 내 캐릭터가 그날 감정의 얼굴로 나오고, 날짜를 누르면 아래에 그날 요약
+const WEEKDAYS=["일","월","화","수","목","금","토"];
+function HistoryCalendar({month,records,today,pet,selected,onSelect}){
+  return <div className="calendar"><div className="calendar-head" aria-hidden="true">{WEEKDAYS.map(d=><span key={d}>{d}</span>)}</div>
+    {calendarWeeks(month,records).map((week,i)=><div className="calendar-week" key={i}>{week.map((c,j)=>!c?<span key={`blank${j}`} className="calendar-blank"/>
+      :<button key={c.day} type="button" className={`calendar-day${c.day===today?" today":""}${c.day===selected?" selected":""}`} aria-pressed={c.day===selected} disabled={c.day>today}
+        aria-label={`${dateLabel(c.day)}${c.day===today?" 오늘":""} ${c.record?`${moodInfo(c.record.mood).label} 기록`:"기록 없음"}`} onClick={()=>onSelect(c.day)}>
+        <span className="calendar-date">{c.date}</span>{c.record&&<img src={`${IMG}pet-${pet}-face-${moodInfo(c.record.mood).id}.webp`} alt="" draggable="false"/>}</button>)}</div>)}</div>;
+}
+// 달력에서 고른 날: 기록이 있으면 캐릭터 전신 그림과 요약, 없으면 빈 날 그림
+function CalendarDay({day,record,today,pet,onOpen,onStart}){
+  if(!record)return <div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>{dateLabel(day)}에는 기록이 없어요.</p>{day===today&&<Btn onClick={onStart}>오늘을 기록하기</Btn>}</div>;
+  const song=savedTrack(record,(record.trackIds??[]).find(id=>record.tracks?.[id]?.engraved)??record.trackIds?.[0]);
+  return <div className="surface calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-body-${moodInfo(record.mood).id}.webp`} alt="" draggable="false"/>
+    <div className="calendar-summary"><span className="history-top"><strong>{dateLabel(day)}</strong><Mood id={record.mood}/></span><p>{record.input||"감정만 기록했어요."}</p>{song&&<small>{song.title}</small>}</div>
+    <Btn onClick={onOpen}>{day===today?"오늘의 LP판 보기":"그날의 LP판 보기"}</Btn></div>;
+}
 function ReviewRows({items,states,onAction}) {
   return <div className="cards">{items.map(t=>{const s=states[t.id]??{};return <div className="track-card reaction-card" key={t.id}><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>{s.completed?"완청":"아직 완청하지 않음"}</small></div><div className="track-controls"><button className={`mini-like ${s.liked?"liked":""}`} aria-label={`${t.title} ${s.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!s.liked} onClick={()=>onAction(t.id,"like")}><Icon name="heart" size={20} fill={s.liked?"currentColor":"none"}/></button></div></div>})}</div>;
 }
@@ -284,7 +301,7 @@ function Survey({hasTaste,onFlash}){
 
 export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
-  const [account,setAccount]=useState(null); // {loginId, tasteOffered}. 토큰은 api.js(메모리와 이 탭의 sessionStorage)에 있음
+  const [account,setAccount]=useState(null); // {loginId, tasteOffered, pet}. 토큰은 api.js(메모리와 이 탭의 sessionStorage)에 있음
   // 새로고침 전 토큰이 있으면 계정을 다시 불러오는 동안 로그인 화면으로 보내지 않고 기다림
   const [restoring,setRestoring]=useState(()=>!!savedSession());
   // 주소가 비공개 화면을 가리켜도 로그인 전에는 처음부터 로그인 화면만 그립니다.
@@ -300,7 +317,7 @@ export default function App(){
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[autoStart,setAutoStart]=useState(false),[replay,setReplay]=useState(null),[lpMood,setLpMood]=useState(null),[rewriting,setRewriting]=useState(false),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
-  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
+  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[pickedDay,setPickedDay]=useState(""),[demo,setDemo]=useState(false);
   const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const tasteSavePending=useRef(false);
   const savingTaste=quiz?.serverSaved==="saving";
@@ -312,6 +329,7 @@ export default function App(){
   const queue=draft.queue,count=queue.filter(t=>draft.tracks[t.id]?.completed).length;
   const thisMonth=forMonth(records,month),todaysRecord=records.find(a=>a.day===today);
   const viewRecord=records.find(a=>a.day===(viewDay||today));
+  const pet=petOf(account?.pet); // 내역 달력 캐릭터
   const showTodayLP=page==="record"&&!rewriting&&!!records.find(a=>a.day===today); // 오늘 기록을 마쳤으면 기록 탭에 LP판
   const dayRecord=page==="record"?records.find(a=>a.day===today):viewRecord;
   const liked=queue.filter(t=>draft.tracks[t.id]?.liked);
@@ -783,6 +801,17 @@ export default function App(){
     if(page==="complete"&&draft.mood&&!draft.askMood)go("react",false);
     if(page!=="complete"&&draft.askMood)patch({askMood:false});
   },[page,draft.mood,draft.askMood,agreed,recovery,quiz,replay,lpMood]);
+  // 캐릭터는 계정에 저장해 다른 기기에서도 같게 보임. 저장에 실패하면 원래대로 되돌림(나중에 누른 것만 반영)
+  const petSave=useRef(0);
+  function choosePet(next){
+    if(!account||account.pet===next)return;
+    const previous=account.pet, seq=++petSave.current;
+    setAccount(old=>old&&{...old,pet:next});
+    request("/me/pet","PUT",{pet:next}).then(()=>{if(seq===petSave.current)setFlash(`캐릭터를 ${PETS.find(p=>p.id===next).label}로 바꿨어요.`);},error=>{
+      if(seq!==petSave.current||error?.status===401)return;
+      setAccount(old=>old&&{...old,pet:previous});setFlash("캐릭터를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    });
+  }
   const savePref=to=>{setEntry(to);if(write(PREF,to))setFlash("첫 화면 설정을 저장했어요.");else setFlash("설정을 이 브라우저에 저장할 수 없어요.");};
   // 탭이 로그인 요청 하나만 처리하도록 잠그고, 서버 내역과 취향으로 사본을 채웁니다.
   async function signIn(mode,credentials){
@@ -812,7 +841,7 @@ export default function App(){
     const preferredPage=read(PREF,"record")==="history"?"history":"record";
     setRecords(merged);
     setEntry(preferredPage);
-    setAccount({loginId,tasteOffered:!!me?.taste_offered});
+    setAccount({loginId,tasteOffered:!!me?.taste_offered,pet:petOf(me?.pet)});
     return preferredPage;
   }
   // 새로고침: 이 탭에 남은 토큰으로 로그인을 이어 감. 보던 화면(주소)은 그대로 둠.
@@ -886,8 +915,15 @@ export default function App(){
       case "today":return dayLP(viewRecord,viewDay||today);
       case "my-lp":return <EmotionShelf onOpen={openEmotionLP}/>;
       case "emotion-lp":return lpMood&&<EmotionLP mood={lpMood} onPlay={(tracks,i)=>replayTracks(tracks,i,`lp:${lpMood}`,`${moodInfo(lpMood).label} LP의 곡을 들어요.`)}/>;
-      case "history":return <><Heading title="날짜별 기록" desc="기억하고 싶은 날의 감정과 음악을 다시 만나요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="cards">{thisMonth.map(r=><button key={r.day} className="history-row" onClick={()=>goToday(r.day)}><LP small/><span><span className="history-top"><strong>{dateLabel(r.day)}</strong><Mood id={r.mood}/></span><small>{savedTrack(r,(r.trackIds??[]).find(id=>r.tracks[id]?.engraved)??r.trackIds?.[0])?.title??"감정 기록"}</small></span><Icon name="next"/></button>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 저장한 기록이 없어요.</p></div>}<div className="actions"><Btn onClick={startNew}>오늘을 기록하기</Btn></div></>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
+      case "history":{
+        // 이번 달이면 오늘을 먼저 보여 주고, 다른 달은 날짜를 고를 때까지 비워 둠
+        const shown=pickedDay.startsWith(month)?pickedDay:month===today.slice(0,7)?today:"";
+        return <><Heading title="날짜별 기록" desc="날짜를 누르면 그날의 기록을 볼 수 있어요."/><MonthSelect month={month} onChange={setMonth}/>
+          <HistoryCalendar month={month} records={records} today={today} pet={pet} selected={shown} onSelect={setPickedDay}/>
+          {shown?<CalendarDay key={shown} day={shown} record={records.find(r=>r.day===shown)} today={today} pet={pet} onOpen={()=>goToday(shown)} onStart={startNew}/>
+            :!thisMonth.length&&<div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>이 달에는 저장한 기록이 없어요.</p></div>}</>;
+      }
+      case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정으로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><img src={`${IMG}pet-${p.id}-face-good.webp`} alt="" draggable="false"/><span>{p.label}</span></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;

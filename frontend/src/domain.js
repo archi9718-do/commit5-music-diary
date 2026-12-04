@@ -84,6 +84,22 @@ export function monthLabel(month) {
 export function dateLabel(day) {
   const [,m,d]=day.split("-");return `${Number(m)}월 ${Number(d)}일`;
 }
+// 내역 달력 캐릭터(계정에 저장). 서버 값이 없거나 모르는 값이면 강아지
+export const PETS = [{id:"dog", label:"강아지"}, {id:"cat", label:"고양이"}, {id:"hamster", label:"햄스터"}];
+export const petOf = value => PETS.some(p => p.id === value) ? value : "dog";
+// 월 달력: 일요일부터 시작하는 주 단위 칸. 빈 칸은 null, 날짜 칸은 {day, date, record}
+export function calendarWeeks(month, records = []) {
+  const [year, m] = month.split("-").map(Number);
+  const first = new Date(year, m - 1, 1).getDay(), last = new Date(year, m, 0).getDate();
+  const byDay = new Map(records.filter(r => r?.day?.startsWith(month)).map(r => [r.day, r]));
+  const cells = [...Array(first).fill(null)];
+  for (let date = 1; date <= last; date++) {
+    const day = `${month}-${String(date).padStart(2, "0")}`;
+    cells.push({day, date, record: byDay.get(day) ?? null});
+  }
+  while (cells.length % 7) cells.push(null);
+  return Array.from({length: cells.length / 7}, (_, i) => cells.slice(i * 7, i * 7 + 7));
+}
 export const forMonth=(records,month)=>records.filter(r=>r.day.startsWith(month)).sort((a,b)=>b.day.localeCompare(a.day));
 export function monthlyMood(records) {
   return MOODS.map(m=>({...m,count:records.filter(r=>r.mood===m.id).length}));
