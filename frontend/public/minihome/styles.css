@@ -655,6 +655,7 @@ h1 > span {
 
 .placed-item {
   position: absolute;
+  z-index: var(--item-layer, 0);
   display: grid;
   width: clamp(36px, 5.2vw, 66px);
   height: clamp(36px, 5.2vw, 66px);
@@ -662,10 +663,9 @@ h1 > span {
   place-items: center;
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid transparent;
   border-radius: 17px;
-  background: rgba(255, 252, 255, 0.66);
-  box-shadow: 0 5px 13px rgba(100, 65, 110, 0.16);
+  background: transparent;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -704,19 +704,71 @@ h1 > span {
   --item-mask: url("assets/item-masks/trolley.png");
 }
 
+.room-item-art,
 .room-item-sprite {
+  display: block;
   width: 100%;
   height: 100%;
 }
 
+.room-item-art {
+  position: relative;
+  pointer-events: none;
+  --wall-shadow-offset: 1px;
+}
+
+.placed-item[data-surface="right-wall"] > .room-item-art {
+  --wall-shadow-offset: -1px;
+}
+
+.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) > .room-item-art {
+  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a55)
+    drop-shadow(var(--wall-shadow-offset) 2px 2px #39234a48);
+}
+
+.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) .room-item-sprite {
+  transform: perspective(150px) skewY(var(--wall-angle)) rotateY(var(--sprite-turn)) scaleX(var(--sprite-facing));
+}
+
+.placed-item[data-surface="floor"]::before {
+  position: absolute;
+  inset: auto 10% 2%;
+  height: 24%;
+  transform: scale(var(--floor-depth));
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #39234a63 10%, #39234a36 43%, transparent 73%);
+  pointer-events: none;
+  content: "";
+}
+
+.placed-item[data-surface="floor"] .room-item-sprite {
+  transform: perspective(180px) rotateX(5deg) rotateY(var(--sprite-turn)) scale(var(--sprite-facing), 1) scale(var(--floor-depth));
+}
+
+.placed-item[data-surface="floor"][data-flat-artwork]::before {
+  content: none;
+}
+
+.placed-item[data-surface="floor"][data-flat-artwork] > .room-item-art {
+  filter: drop-shadow(0 1px 0 #39234a70) drop-shadow(0 2px 1px #39234a40);
+}
+
+.placed-item[data-surface="floor"][data-flat-artwork] .room-item-sprite {
+  transform: perspective(180px) rotateX(58deg) rotateZ(45deg) scale(var(--floor-depth));
+}
+
 .room-items.is-placement-complete .placed-item {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
   cursor: default;
 }
 
+.placed-item[tabindex]:hover,
+.placed-item[tabindex]:active {
+  border-color: #6a548995;
+  border-style: dashed;
+}
+
 .placed-item:active {
+  z-index: 3001;
   cursor: grabbing;
 }
 
@@ -738,7 +790,7 @@ select:focus-visible {
   height: 18px;
   place-items: center;
   padding: 0;
-  border: 1px solid white;
+  border: 1px solid var(--pink-dark);
   border-radius: 50%;
   background: #d97b9f;
   color: white;

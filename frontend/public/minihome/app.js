@@ -117,6 +117,21 @@ const ROOM_ART = {
   winter: "assets/room-winter.png",
 };
 
+// Coordinates of the three wall–floor junctions in each background image (%).
+const ROOM_FLOOR_EDGE = {
+  spring: { leftY: 73, cornerX: 50, cornerY: 42, rightY: 76 },
+  summer: { leftY: 76, cornerX: 50, cornerY: 50, rightY: 81 },
+  autumn: { leftY: 76, cornerX: 47, cornerY: 48, rightY: 80 },
+  winter: { leftY: 71, cornerX: 50, cornerY: 46, rightY: 72 },
+};
+
+const FLAT_WALL_ITEMS = new Set([
+  "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath",
+]);
+const DIRECTIONAL_FURNITURE = new Set([
+  "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
+]);
+
 const $ = (selector) => document.querySelector(selector);
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -347,6 +362,23 @@ function renderInventory() {
 function setRoomItemPosition(element, x, y) {
   element.style.left = `${x}%`;
   element.style.top = `${y}%`;
+
+  const { leftY, cornerX, cornerY, rightY } = ROOM_FLOOR_EDGE[element.dataset.season];
+  const onRight = x >= cornerX;
+  const slope = onRight ? (rightY - cornerY) / (100 - cornerX) : (cornerY - leftY) / cornerX;
+  const floorY = cornerY + (x - cornerX) * slope;
+  const surface = y >= floorY ? "floor" : onRight ? "right-wall" : "left-wall";
+  const aspectRatio = Number(element.dataset.roomAspectRatio);
+  element.dataset.surface = surface;
+  element.style.setProperty("--wall-angle", `${Math.atan(slope / aspectRatio)}rad`);
+  const turn = surface === "floor" ? 8 : 22;
+  element.style.setProperty("--sprite-turn", `${onRight ? turn : -turn}deg`);
+  element.style.setProperty("--sprite-facing", onRight && DIRECTIONAL_FURNITURE.has(element.dataset.itemId) ? "-1" : "1");
+  element.style.setProperty("--floor-depth", String(0.9 + 0.17 * clamp((y - floorY) / (100 - floorY), 0, 1)));
+  // Keep flat floor pieces beneath upright furniture, then draw nearer pieces in front.
+  const flatOnFloor = element.dataset.flatArtwork || element.dataset.itemId.endsWith("-rug");
+  const layer = surface === "floor" ? (flatOnFloor ? 1000 : 2000) : 0;
+  element.style.setProperty("--item-layer", String(layer + Math.round(y * 10)));
 }
 
 function clamp(value, min, max) {
@@ -363,6 +395,10 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     const element = document.createElement("span");
     element.className = "placed-item";
     element.dataset.placementId = placement.id;
+    element.dataset.itemId = item.id;
+    element.dataset.season = season;
+    element.dataset.roomAspectRatio = readOnly ? "1.65" : "1.28";
+    if (FLAT_WALL_ITEMS.has(item.id)) element.dataset.flatArtwork = "true";
     const editable = !readOnly && !placementComplete;
     element.title = editable ? `${item.name} · 끌어서 옮기기` : item.name;
     element.setAttribute("role", editable ? "group" : "img");
@@ -372,7 +408,10 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     sprite.src = itemSpritePath(item.id, season);
     sprite.alt = "";
     sprite.draggable = false;
-    element.append(sprite);
+    const art = document.createElement("span");
+    art.className = "room-item-art";
+    art.append(sprite);
+    element.append(art);
     setRoomItemPosition(element, placement.x, placement.y);
 
     if (editable) {
