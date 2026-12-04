@@ -136,6 +136,21 @@ export function lpTracks(songs, mood) {
   }));
 }
 
+// 감정별 LP(GET /me/lps) → 화면 곡 목록. id 규칙은 추천곡과 같아서(server:곡 ID) 등록곡은 음원이 있을 때만 재생하고,
+// 표지 그림은 그 감정의 시연 곡 그림을 돌려 씀
+export function emotionLPTracks(lp, mood) {
+  const previews = recommend(mood);
+  return (lp?.songs ?? []).map((song, i) => ({
+    id: `server:${song.song_id}`,
+    previewId: previews[i % previews.length].id,
+    slot: song.slot,
+    title: song.title || "제목 없는 곡",
+    artist: song.artist || "",
+    audioUrl: song.audio_url ?? null,
+    engraved: song.source === "engraved",
+  }));
+}
+
 export function trackAudioSource(track) {
   if (!track) return null;
   if (track.audioUrl?.startsWith("/api/audio/")) return apiUrl(track.audioUrl);

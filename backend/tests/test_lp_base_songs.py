@@ -1,0 +1,114 @@
+"""감정별 LP 대표곡(기본곡) 등록: 목록 파일 그대로 4감정 10곡씩, 새긴 곡은 그대로, 점수 없는 곡은 추천에 안 씀."""
+
+import json
+from contextlib import closing
+from hashlib import sha256
+
+import pytest
+import test_login
+from conftest import sign_in
+from fastapi.testclient import TestClient
+from test_login import emotion_lp, engrave, recommend_for_lp
+
+from app import db, lp_base_songs, main, recommender
+from app.lp_base_songs import (
+    CATALOG,
+    EMOTIONS,
+    UNSCORED,
+    load_base_songs,
+    register_base_songs,
+)
+
+# 로그인 시험의 임시 DB 클라이언트(픽스처)를 함께 씁니다.
+client = test_login.client
+
+
+def test_catalog_has_ten_distinct_songs_for_each_emotion():
+    songs = load_base_songs()
+    assert list(songs) == list(EMOTIONS)
+    ids = [item["song_id"] for items in songs.values() for item in items]
+    assert len(ids) == 40 == len(set(ids))
+    assert all(song_id.startswith("custom_") for song_id in ids)
+
+
+@pytest.mark.parametrize("change", [
+    lambda data: data.pop("예민함"),
+    lambda data: data["좋음"].pop(),
+    lambda data: data["좋음"].__setitem__(1, dict(data["좋음"][0])),
+    lambda data: data["무난함"][0].__setitem__("title", ""),
+    lambda data: data["가라앉음"].__setitem__(0, "custom_001"),
+])
+def test_broken_catalog_is_rejected_and_keeps_the_current_lp(client, tmp_path, change):
+    assert register_base_songs()
+    data = json.loads(CATALOG.read_text(encoding="utf-8"))
+    change(data)
+    broken = tmp_path / "broken.json"
+    broken.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    assert register_base_songs(broken) is False  # 서버는 켜지고 경고만
+    with closing(db.connect()) as con:
+        assert con.execute("SELECT count(*) FROM tb_lp_base_song").fetchone()[0] == 40
+
+
+def test_base_songs_fill_every_emotion_lp_play_and_yield_to_engraved_songs(client, monkeypatch, tmp_path):
+    music = tmp_path / "music"
+    music.mkdir()
+    (music / "tomboy.mp3").write_bytes(b"tomboy audio")
+    monkeypatch.setenv("MOODWAVE_AUDIO_DIR", str(music))
+    with closing(db.connect()) as con, con:
+        # 분노·불안 폴더 곡처럼 분류 결과 없이 음원만 등록된 곡
+        con.execute(
+            """INSERT INTO tb_audio (audio_id, title, artist, relative_path, is_public_demo, audio_sha256)
+               VALUES ('custom_156', 'TOMBOY', '(G)I-DLE', 'tomboy.mp3', 1, ?)""",
+            (sha256(b"tomboy audio").hexdigest(),),
+        )
+        # 분류표로 이미 곡 정보가 있는 곡은 그 제목을 그대로 씀
+        db.ensure_song(con, "custom_114", 0.9, 0.8)
+        con.execute("UPDATE tb_song SET title = '분류표 제목' WHERE song_id = 'custom_114'")
+
+    assert register_base_songs()
+    assert register_base_songs()  # 서버를 다시 켜도 같은 결과
+    owner = sign_in(client, "eval01")
+    catalog = load_base_songs()
+    for emotion in EMOTIONS:
+        lp = emotion_lp(client, owner, emotion)
+        assert lp["base_ready"] is True
+        assert [song["slot"] for song in lp["songs"]] == list(range(1, 11))
+        assert [song["song_id"] for song in lp["songs"]] == [item["song_id"] for item in catalog[emotion]]
+        assert {song["source"] for song in lp["songs"]} == {"base"}
+    good = emotion_lp(client, owner, "좋음")["songs"]
+    assert good[0]["title"] == "분류표 제목"
+    assert good[1]["title"] == "붉은 노을" and good[1]["artist"] == "BIGBANG"
+
+    # 분류 결과가 없는 등록곡도 서명 주소로 재생, 음원이 없는 곡은 재생 주소 없음
+    tense = emotion_lp(client, owner, "예민함")["songs"]
+    assert tense[0]["audio_url"].startswith("/api/audio/custom_156?u=")
+    assert client.get(tense[0]["audio_url"]).content == b"tomboy audio"
+    assert all(song["audio_url"] is None for song in tense[1:])
+
+    with closing(db.connect()) as con:
+        labels = dict(con.execute("SELECT song_id, label_type FROM tb_song WHERE song_id IN ('custom_156', 'custom_114')"))
+    assert labels == {"custom_156": UNSCORED, "custom_114": None}
+    # 점수 없이 넣은 곡은 추천 후보(분류 결과가 있는 곡)에 들어가지 않음
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "CUSTOM")
+    with pytest.raises(recommender.ScoreDataError):
+        recommender.load_recommendation_candidates()
+    monkeypatch.setenv("MOODWAVE_RECOMMEND_SCOPE", "DEAM")
+
+    # 회원이 새긴 곡은 1번 자리부터 대표곡을 대신하고, 다시 등록해도 남음
+    record_id, version = recommend_for_lp(client, monkeypatch, owner, "예민함", ["deam_200", "deam_201", "deam_202"])
+    assert engrave(client, owner, record_id, version, [1]).status_code == 200
+    assert register_base_songs()
+    songs = emotion_lp(client, owner, "예민함")["songs"]
+    assert (songs[0]["song_id"], songs[0]["source"]) == ("deam_200", "engraved")
+    assert [song["song_id"] for song in songs[1:]] == [item["song_id"] for item in catalog["예민함"][1:]]
+    other = sign_in(client, "eval02")
+    assert emotion_lp(client, other, "예민함")["songs"][0]["song_id"] == "custom_156"  # 다른 회원은 대표곡 그대로
+
+
+def test_server_start_registers_base_songs(monkeypatch, tmp_path):
+    """서버가 켜질 때(lifespan) 대표곡을 등록하는지. 다른 시험은 이 등록을 꺼 두므로 여기서 다시 켭니다."""
+    monkeypatch.setattr(main, "register_base_songs", lp_base_songs.register_base_songs)
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "start.db"))
+    with TestClient(main.app), closing(db.connect()) as con:
+        rows = con.execute("SELECT emotion, count(*) FROM tb_lp_base_song GROUP BY emotion").fetchall()
+    assert {row[0]: row[1] for row in rows} == dict.fromkeys(EMOTIONS, 10)
