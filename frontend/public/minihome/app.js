@@ -268,7 +268,8 @@ function showToast(message) {
 }
 
 function renderStats() {
-  if (embedded && roomStorageKey && recordCountMonth !== state.currentMonth) {
+  // MoodWave 안에서는 서버 값을 받은 뒤 이번 달 저장한 기록 수를 한 번 물어봅니다.
+  if (embedded && serverRoomReady && recordCountMonth !== state.currentMonth) {
     recordCountMonth = state.currentMonth;
     $("#monthlyRecordCount").textContent = "—";
     window.parent.postMessage({ type: "moodwave:minihome-record-count-request", month: recordCountMonth }, window.location.origin);
