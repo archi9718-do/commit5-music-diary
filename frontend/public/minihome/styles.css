@@ -665,7 +665,8 @@ h1 > span {
   position: absolute;
   z-index: var(--item-layer, 0);
   display: grid;
-  width: calc(var(--item-side) * var(--item-size, 1));
+  /* 아이템별 기본 비율(--item-scale) × 사용자가 고른 크기(--item-size) */
+  width: calc(var(--item-side) * var(--item-scale, 1) * var(--item-size, 1));
   aspect-ratio: 1;
   grid-template: 100% / 100%;
   place-items: center;
@@ -833,7 +834,8 @@ select:focus-visible {
 }
 
 .room-item-controls {
-  --control-frame: calc(var(--item-side) + 8px);
+  /* 버튼 틀은 보이는 아이템 크기를 따라가되, 작은 소품에서도 버튼끼리 겹치지 않을 만큼은 유지 */
+  --control-frame: max(44px, calc(var(--item-side) * var(--item-scale, 1) * var(--item-size, 1) + 8px));
   --control-inset: calc(var(--control-frame) / 2 + 16px);
   position: absolute;
   top: calc(50% + clamp(var(--control-inset), var(--item-anchor-y), 100cqh - var(--control-inset)) - var(--item-anchor-y));

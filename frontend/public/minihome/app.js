@@ -118,7 +118,7 @@ const ROOM_ART = {
 };
 
 // 벽·바닥 계산, 벽/바닥 아이템 구분, 계절 아이템 그림 규칙은 room-surface.js에 있습니다(시험과 같이 씀).
-const { FLAT_WALL_ITEMS, FLOOR_COVERINGS, roomSurface, fitToSurface, spriteSeason, itemLayer } = globalThis.MoodRoomSurface;
+const { FLAT_WALL_ITEMS, FLOOR_COVERINGS, roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer } = globalThis.MoodRoomSurface;
 const DIRECTIONAL_FURNITURE = new Set([
   "bed", "sofa", "desk", "armchair", "writing-desk", "step-stool", "rocking-chair", "gingham-ottoman",
 ]);
@@ -654,6 +654,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
     element.append(art);
     element.style.setProperty("--item-rotation", `${placement.rotation ?? 0}deg`);
     element.style.setProperty("--item-size", String((placement.size ?? 100) / 100));
+    element.style.setProperty("--item-scale", String(itemScale(item.id)));
     setRoomItemPosition(element, placement.x, placement.y);
 
     if (editable) {

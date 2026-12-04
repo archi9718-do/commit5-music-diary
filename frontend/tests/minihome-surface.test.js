@@ -4,7 +4,7 @@ import "../public/minihome/room-surface.js";
 import {readFileSync} from "node:fs";
 import {ITEM_SEASONS as APP_ITEM_SEASONS, itemSpriteSeason} from "../src/minihomeItems.js";
 
-const {ROOM_FLOOR_EDGE, WALL_ITEMS, FLAT_WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, roomSurface, fitToSurface, spriteSeason, itemLayer} = globalThis.MoodRoomSurface;
+const {ROOM_FLOOR_EDGE, WALL_ITEMS, FLAT_WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, ITEM_SCALES, roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer} = globalThis.MoodRoomSurface;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
 test("사계절 모두 벽과 바닥 경계가 정해져 있다", () => {
@@ -94,4 +94,16 @@ test("계절 아이템은 방 계절과 상관없이 제 계절 그림을 쓴다
   for (const [itemId, season] of Object.entries(ITEM_SEASONS)) {
     readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${season}.png`, import.meta.url));
   }
+});
+
+test("아이템별 기본 크기: 큰 가구는 크게, 작은 소품은 작게, 적지 않은 아이템은 1배", () => {
+  const app = readFileSync(new URL("../public/minihome/app.js", import.meta.url), "utf8");
+  const catalog = [...app.matchAll(/\{ id: "([a-z0-9-]+)"/g)].map(match => match[1]);
+  for (const [itemId, scale] of Object.entries(ITEM_SCALES)) {
+    assert.ok(catalog.includes(itemId), `카탈로그에 없는 아이템: ${itemId}`);
+    assert.ok(scale >= 0.4 && scale <= 1.4, `${itemId} ${scale}`);
+  }
+  assert.ok(itemScale("bed") > itemScale("desk") && itemScale("desk") > itemScale("mouse"));
+  assert.ok(itemScale("clock") < 1, "벽시계가 창문만 하지 않게");
+  assert.equal(itemScale("plant"), 1);
 });

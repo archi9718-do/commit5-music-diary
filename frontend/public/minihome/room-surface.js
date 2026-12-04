@@ -23,6 +23,34 @@
     "maple-leaves": "autumn", pumpkin: "autumn", "maple-vase": "autumn",
     snowman: "winter", "holiday-tree": "winter", "snow-lantern": "winter", "gift-stack": "winter", "ski-set": "winter",
   };
+  // 아이템별 기본 크기 비율(사용자가 고른 크기 50~150%에 곱함). 적지 않은 아이템은 1(화분·의자 정도)
+  const ITEM_SCALES = {
+    // 큰 가구·계절 소품
+    bed: 1.4, sofa: 1.35, bookshelf: 1.35, "record-shelf": 1.3, sideboard: 1.3, dresser: 1.25, drums: 1.3,
+    jukebox: 1.3, "holiday-tree": 1.35, "cherry-tree": 1.4, "surf-set": 1.3, "beach-chair": 1.3, "lemonade-cart": 1.3,
+    "check-rug": 1.35, "round-rug": 1.25, "writing-desk": 1.25, armchair: 1.2, "rocking-chair": 1.2,
+    "standing-mirror": 1.2, "floor-lamp": 1.2, "tea-table": 1.1, trolley: 1.1, snowman: 1.1, "ski-set": 1.1,
+    // 보통보다 조금 작은 것
+    desk: 0.9, hydrangea: 0.9, monitor: 0.85, microphone: 0.85, "film-projector": 0.85, "gingham-ottoman": 0.85,
+    speakers: 0.8, record: 0.8, "record-crate": 0.8, "step-stool": 0.8, "paper-globe-lamp": 0.8, "teddy-bear": 0.7,
+    "snow-lantern": 0.8, "gift-stack": 0.8, "umbrella-stand": 0.8,
+    // 작은 소품
+    flower: 0.75, sunflowers: 0.75, "maple-vase": 0.75, "cotton-vase": 0.75, cushion: 0.75, "heart-pillow": 0.75,
+    laptop: 0.75, radio: 0.75, violin: 0.75, accordion: 0.75, "headphone-stand": 0.75, pumpkin: 0.65,
+    pinwheel: 0.75, "picnic-basket": 0.75,
+    lamp: 0.7, lantern: 0.7, "shell-lamp": 0.7, "mushroom-lamp": 0.7, tulips: 0.7, "fern-terrarium": 0.7,
+    "computer-keyboard": 0.7, "cassette-player": 0.7, trumpet: 0.7, "heart-desk-fan": 0.7, "sleepy-rabbit": 0.7,
+    "pastel-book-stack": 0.7,
+    headphones: 0.65, "rotary-phone": 0.65, "cactus-pot": 0.65, "daisy-vase": 0.65, "star-nightlight": 0.65,
+    "moon-nightlight": 0.65,
+    candle: 0.6, snowglobe: 0.6, camera: 0.6, vinyl: 0.6, "digital-clock": 0.6, "succulent-pot": 0.6,
+    "heart-jewelry-box": 0.6, "strawberry-shortcake": 0.6,
+    "teacup-saucer": 0.55, handheld: 0.45, "cassette-tape": 0.45, mouse: 0.4,
+    // 벽 장식(전구 가랜드는 길어서 1)
+    picture: 0.8, clock: 0.7, "memo-grid": 0.85, "photo-garland": 0.9, "ribbon-mirror": 0.8, wreath: 0.8,
+    "hanging-plant": 0.85, pendant: 0.85,
+  };
+
   // 벽과 바닥 경계에서 이만큼(%) 떨어뜨려 어느 면인지 분명하게 함
   const SURFACE_GAP = 1;
 
@@ -47,6 +75,10 @@
     return { x, y: Math.round(fitted * 100) / 100 };
   }
 
+  function itemScale(itemId) {
+    return ITEM_SCALES[itemId] ?? 1;
+  }
+
   function spriteSeason(itemId, season) {
     return ITEM_SEASONS[itemId] ?? season;
   }
@@ -58,7 +90,7 @@
   }
 
   globalThis.MoodRoomSurface = {
-    ROOM_FLOOR_EDGE, FLAT_WALL_ITEMS, WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS,
-    roomSurface, fitToSurface, spriteSeason, itemLayer,
+    ROOM_FLOOR_EDGE, FLAT_WALL_ITEMS, WALL_ITEMS, FLOOR_COVERINGS, ITEM_SEASONS, ITEM_SCALES,
+    roomSurface, fitToSurface, itemScale, spriteSeason, itemLayer,
   };
 })();
