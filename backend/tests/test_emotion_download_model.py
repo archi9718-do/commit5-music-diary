@@ -13,7 +13,7 @@ def test_text_model_is_saved_before_hubert_download(monkeypatch, tmp_path):
     pytest.importorskip("torch")
     transformers = pytest.importorskip("transformers")
     huggingface_hub = pytest.importorskip("huggingface_hub")
-    from ai.voice_emotion.features import ENCODERS, ENCODER_REVISIONS
+    from ai.voice_emotion.features import ENCODER_REVISIONS, ENCODERS
 
     model_dir = tmp_path / "text"
     cache_dir = tmp_path / "hub"

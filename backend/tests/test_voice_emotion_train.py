@@ -3,8 +3,10 @@
 import sys
 from pathlib import Path
 
-import numpy as np
 import pytest
+
+# numpy도 AI 패키지와 함께 설치되므로, 없으면 import 오류 대신 건너뜀(서버 기본 패키지만 있는 CI)
+np = pytest.importorskip("numpy")
 
 pytest.importorskip("torch")
 
