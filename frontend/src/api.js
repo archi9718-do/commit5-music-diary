@@ -56,6 +56,13 @@ export async function request(path, method = "GET", body) {
   return data;
 }
 
+// 음원 재생이 실패했을 때 로그인이 끝났는지 확인합니다. 음원 주소의 서명은 세션이 끝나면 403이 되는데
+// <audio>는 상태 코드를 알려 주지 않으므로, /me가 401이면 request가 로그인 화면으로 보냅니다.
+export function checkSessionAfterAudioError() {
+  if (!token) return Promise.resolve(false);
+  return request("/me").then(() => true, () => false);
+}
+
 // 서버가 위험 표현 글이라 저장하지 않은 경우 (422 risk_text) → 화면은 109 안내로
 export const isRiskError = error => error?.status === 422 && error.detail?.code === "risk_text";
 
