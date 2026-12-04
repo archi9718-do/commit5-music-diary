@@ -88,6 +88,7 @@ const $ = (selector) => document.querySelector(selector);
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const embedded = window.parent !== window && new URLSearchParams(window.location.search).has("moodwave");
+if (embedded) document.documentElement.classList.add("is-embedded");
 let roomStorageKey = embedded ? null : STORAGE_KEY;
 let state = roomStorageKey ? loadState() : emptyMonth(todayKey().slice(0, 7));
 let selectedItemId = null;
@@ -555,6 +556,7 @@ scheduleKstMidnight();
 
 if (embedded) {
   $("#recordLink").hidden = false;
+  $("#storageNote").textContent = "방 꾸밈은 내 계정에 저장돼요. 다른 기기에서도 그대로 보여요.";
   // 예전 버전이 이 브라우저에 남긴 계정별 방 배치 사본을 지웁니다(이제 서버에 저장).
   try {
     Object.keys(localStorage).filter((key) => key.startsWith(`${STORAGE_KEY}:account:`))

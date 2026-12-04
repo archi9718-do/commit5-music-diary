@@ -1509,3 +1509,52 @@ h1 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* MoodWave 앱 안에서 열 때: 앱 머리말·하단 탭과 겹치는 이름과 제목줄을 숨겨 방이 먼저 보이게 함.
+   제목(h1)은 화면 읽기 프로그램용으로 남김. 달 표시와 지난달 방 버튼은 그대로 씀 */
+.is-embedded .brand {
+  display: none;
+}
+
+.is-embedded .topbar {
+  min-height: 52px;
+  justify-content: flex-end;
+}
+
+.is-embedded .welcome-row {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+/* 휴대폰에서 읽기 쉽도록 가장 작은 글씨를 키움: 문장 12px, 숫자 배지·영문 머리글 11px */
+.month-pill,
+.room-season,
+.room-caption,
+.room-empty-note strong,
+.room-empty-note > span:last-child,
+.room-footer,
+.room-tools .room-instruction,
+.stat-label,
+.inventory-catalog-count,
+.inventory-qty,
+.reward-note,
+.page-footer,
+.modal-copy,
+.readonly-label,
+.archive-empty > span:last-child,
+.archive-meta span {
+  font-size: 12px;
+}
+
+.archive-count,
+.heading-count,
+.eyebrow,
+.card-heading .eyebrow {
+  font-size: 11px;
+}
