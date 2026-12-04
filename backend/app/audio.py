@@ -77,11 +77,15 @@ def song_audio_urls(
     ids = set(song_ids)
     if not ids:
         return {}
+    # 분류 결과가 있는 곡은 그 음원·해시로, 없는 등록곡(감정별 LP 기본곡 중 분노·불안 폴더 곡 등)은
+    # 곡 ID와 같은 음원 ID의 등록 해시로 찾습니다.
     rows = con.execute(
-        """SELECT p.song_id, a.audio_id, a.relative_path, p.audio_sha256
-           FROM tb_registered_song_profile AS p JOIN tb_audio AS a ON p.audio_id = a.audio_id
-           WHERE p.song_id IN (SELECT value FROM json_each(?))
-             AND (a.is_public_demo = 1 OR ?)""",
+        """SELECT ids.value AS song_id, a.audio_id, a.relative_path,
+                  COALESCE(p.audio_sha256, a.audio_sha256) AS audio_sha256
+           FROM json_each(?) AS ids
+           LEFT JOIN tb_registered_song_profile AS p ON p.song_id = ids.value
+           JOIN tb_audio AS a ON a.audio_id = COALESCE(p.audio_id, ids.value)
+           WHERE a.is_public_demo = 1 OR ?""",
         (json.dumps(sorted(ids)), _is_local(request)),
     )
     root = _audio_root()

@@ -30,6 +30,7 @@ from .db import (
     save_today_record,
 )
 from .emotion_lp import apply_engraved_songs
+from .lp_base_songs import register_base_songs
 from .minihome import ensure_catalog, grant_record_reward, register_catalog
 from .minihome import router as minihome_router
 from .owner import (
@@ -136,6 +137,7 @@ async def lifespan(app: FastAPI):
     init_db()
     # 미니홈피 아이템 등록이 실패해도(예: 등록된 이미지를 고침) 서버는 켜지고 보상만 멈춥니다.
     register_catalog()
+    register_base_songs()  # 감정별 LP 기본곡(대표곡). 실패해도 서버는 켜집니다.
     prepare_emotion_model()  # 감정 모델은 서버가 켜질 때 한 번만 불러옵니다.
     prepare_stt_model()  # 받아쓰기 모델도 미리 불러와 첫 녹음이 느리지 않게 합니다.
     prepare_voice_model()  # 목소리 감정은 meta.json이 켜기 판정일 때만 켜집니다.

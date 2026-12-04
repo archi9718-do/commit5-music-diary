@@ -279,3 +279,15 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .status-art{width:min(52%,184px);margin:4px auto 10px}
 .empty-art .art,.status-art .art{object-fit:contain;image-rendering:auto}
 .empty-art:not(:has(img)),.status-art:not(:has(img)){display:none}
+/* 나의 LP · 감정별 LP (픽셀 표지는 확대해도 또렷하게) */
+.emotion-shelf-desc{text-align:center;margin:-4px 0 10px}
+.emotion-shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.emotion-record{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;border-radius:4px;transition:transform .15s}
+.emotion-record img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.emotion-record:hover{transform:translateY(-2px)}
+.emotion-record:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.emotion-cover{display:flex;justify-content:center;margin:4px 0 14px}
+.emotion-cover img{width:min(240px,70vw);height:auto;image-rendering:pixelated;box-shadow:0 4px 0 #ebe0f6}
+.emotion-tracks{list-style:none;margin:0;padding:0}
+.slot-no{flex:none;width:22px;text-align:center;font-family:var(--pixel);font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.emotion-record{transition:none}.emotion-record:hover{transform:none}}

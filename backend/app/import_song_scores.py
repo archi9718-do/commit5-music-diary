@@ -66,7 +66,8 @@ def import_song_scores(manifest: Path, audio_dir: Path) -> int:
                 """INSERT INTO tb_song (song_id, dataset, original_id, title, artist, valence, arousal)
                    VALUES (?, 'CUSTOM', ?, ?, ?, ?, ?)
                    ON CONFLICT (song_id) DO UPDATE SET title = excluded.title, artist = excluded.artist,
-                       valence = excluded.valence, arousal = excluded.arousal""",
+                       valence = excluded.valence, arousal = excluded.arousal,
+                       label_type = NULL""",  # LP 기본곡으로 먼저 들어온 곡(점수 없음 표시)도 실제 점수로 바꿈
                 (song_id, song_id.removeprefix("custom_"), audio["title"], audio["artist"], valence, arousal),
             )
             con.execute(
