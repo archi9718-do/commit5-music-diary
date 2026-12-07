@@ -662,22 +662,31 @@ h1 > span {
 
 .placed-item {
   --item-side: clamp(44px, 13vw, 60px);
+  --item-width: calc(var(--item-side) * var(--item-scale, 1) * var(--item-size, 1));
+  --item-origin: 0.5;
   position: absolute;
   z-index: var(--item-layer, 0);
   display: grid;
-  /* 아이템별 기본 비율(--item-scale) × 사용자가 고른 크기(--item-size) */
-  width: calc(var(--item-side) * var(--item-scale, 1) * var(--item-size, 1));
+  width: var(--item-width);
   aspect-ratio: 1;
   grid-template: 100% / 100%;
   place-items: center;
   padding: 0;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, calc(-100% * var(--item-origin)));
   border: 1px solid transparent;
   border-radius: 17px;
   background: transparent;
   cursor: grab;
   user-select: none;
   touch-action: none;
+}
+
+.placed-item[data-standing] {
+  --item-origin: var(--sprite-contact, 0.9);
+}
+
+.placed-item[data-surface="right-wall"] {
+  --wall-facing: -1;
 }
 
 .item-sprite {
@@ -723,80 +732,64 @@ h1 > span {
 .room-item-art {
   position: relative;
   pointer-events: none;
-  --material-depth: 4px;
-  --wall-perspective: 140px;
-  --wall-shadow-offset: -1px;
-  --wall-shadow-spread: -3px;
+  --material-depth: 3px;
 }
 
 .room-item-sprite {
   position: absolute;
   inset: 0;
+  transform-origin: 50% calc(100% * var(--item-origin));
+  transform: var(--item-plane) scale(var(--surface-scale)) rotate(var(--item-rotation))
+    scaleX(var(--wall-facing, 1)) var(--rug-correction, scale(1));
 }
 
 .room-item-depth {
-  --layer-depth: calc(-1 * var(--material-depth));
-  filter: brightness(0.57) saturate(0.84);
-}
-
-.placed-item[data-floor-covering] > .room-item-art {
-  --material-depth: 2px;
-}
-
-.placed-item[data-surface="right-wall"] > .room-item-art {
-  --wall-shadow-offset: 1px;
-  --wall-shadow-spread: 3px;
+  translate: calc(var(--light-offset) * var(--material-depth)) var(--material-depth);
+  filter: brightness(0.64) saturate(0.84);
 }
 
 .placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) > .room-item-art {
-  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a50)
-    drop-shadow(var(--wall-shadow-spread) 2px 2px #39234a38);
+  filter: drop-shadow(calc(2px * var(--light-offset)) 2px 1px #39234a54);
 }
 
-.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"])[data-flat-artwork] > .room-item-art {
-  filter: drop-shadow(var(--wall-shadow-offset) 1px 0 #39234a64)
-    drop-shadow(var(--wall-shadow-offset) 2px 1px #39234a38);
+.placed-item[data-flat-artwork] .room-item-art,
+.placed-item[data-surface="floor"]:not([data-standing]) .room-item-art {
+  --material-depth: 1px;
 }
 
-.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) .room-item-sprite {
-  transform: perspective(var(--wall-perspective)) skewY(var(--wall-angle)) rotateY(var(--sprite-turn))
-    rotateZ(var(--item-rotation, 0deg)) scaleX(var(--sprite-facing)) scale(var(--wall-depth))
-    translateZ(var(--layer-depth, 0px));
+/* The rug sprites are already foreshortened. Flatten them before turning them on the floor. */
+.placed-item[data-surface="floor"][data-item-id="check-rug"] {
+  --rug-correction: scaleY(1.65) skewX(24deg);
 }
 
-.placed-item[data-surface="floor"]::before {
+.placed-item[data-surface="floor"][data-item-id="round-rug"] {
+  --rug-correction: scaleY(1.4);
+}
+
+.placed-item[data-surface="floor"]:not([data-standing]) > .room-item-art {
+  filter: drop-shadow(calc(1px * var(--light-offset)) 1px 1px #39234a55);
+}
+
+.placed-item[data-standing] .room-item-sprite {
+  transform: scale(var(--surface-scale)) skewY(var(--standing-lean)) scaleX(var(--standing-width));
+  filter: brightness(var(--standing-light));
+}
+
+.placed-item[data-standing] .room-item-depth {
+  translate: calc(var(--light-offset) * var(--material-depth) + var(--standing-side-offset)) 0;
+  filter: brightness(0.64) saturate(0.84);
+}
+
+.placed-item[data-standing]::before {
   position: absolute;
-  inset: auto 10% 2%;
-  height: 24%;
-  transform: translateX(calc(6% * var(--item-light-side))) scale(var(--floor-depth));
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 48% 43%, #39234a72 7%, transparent 54%),
-    radial-gradient(ellipse, #39234a40 15%, #39234a26 48%, transparent 74%);
+  top: calc(100% * var(--item-origin));
+  left: 50%;
+  width: 74%;
+  height: 18%;
+  transform: translate(calc(-50% + 7% * var(--light-offset)), -27%) scale(var(--surface-scale));
+  background: radial-gradient(ellipse, #39234a64, #39234a27 44%, transparent 72%);
   pointer-events: none;
   content: "";
-}
-
-.placed-item[data-surface="floor"] .room-item-sprite {
-  transform: perspective(180px) rotateX(8deg) rotateY(var(--sprite-turn))
-    rotateZ(var(--item-rotation, 0deg)) scale(var(--sprite-facing), 1) scale(var(--floor-depth))
-    translateZ(var(--layer-depth, 0px));
-}
-
-.placed-item[data-surface="floor"]:not([data-flat-artwork], [data-floor-covering]) .room-item-depth {
-  translate: calc(3% * var(--item-light-side)) 3%;
-}
-
-.placed-item[data-surface="floor"]:is([data-flat-artwork], [data-floor-covering])::before {
-  content: none;
-}
-
-.placed-item[data-surface="floor"][data-flat-artwork] > .room-item-art {
-  filter: drop-shadow(0 1px 0 #39234a70) drop-shadow(0 2px 1px #39234a40);
-}
-
-.placed-item[data-surface="floor"][data-flat-artwork] .room-item-sprite {
-  transform: perspective(180px) rotateX(58deg) rotateZ(calc(45deg + var(--item-rotation, 0deg)))
-    scale(var(--floor-depth)) translateZ(var(--layer-depth, 0px));
 }
 
 .room-items.is-placement-complete .placed-item {
@@ -835,10 +828,11 @@ select:focus-visible {
 
 .room-item-controls {
   /* 버튼 틀은 보이는 아이템 크기를 따라가되, 작은 소품에서도 버튼끼리 겹치지 않을 만큼은 유지 */
-  --control-frame: max(44px, calc(var(--item-side) * var(--item-scale, 1) * var(--item-size, 1) + 8px));
+  --control-frame: max(44px, calc(var(--item-width) + 8px));
   --control-inset: calc(var(--control-frame) / 2 + 16px);
   position: absolute;
-  top: calc(50% + clamp(var(--control-inset), var(--item-anchor-y), 100cqh - var(--control-inset)) - var(--item-anchor-y));
+  --item-center-y: calc(var(--item-anchor-y) + (0.5 - var(--item-origin)) * var(--item-width));
+  top: calc(50% + clamp(var(--control-inset), var(--item-center-y), 100cqh - var(--control-inset)) - var(--item-center-y));
   left: calc(50% + clamp(var(--control-inset), var(--item-anchor-x), 100cqw - var(--control-inset)) - var(--item-anchor-x));
   width: var(--control-frame);
   aspect-ratio: 1;
@@ -1493,7 +1487,6 @@ select:focus-visible {
 
 .archive-thumb .room-item-art {
   --material-depth: 1px;
-  --wall-perspective: 48px;
 }
 
 .archive-meta {

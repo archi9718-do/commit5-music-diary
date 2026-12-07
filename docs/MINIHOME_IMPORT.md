@@ -49,10 +49,10 @@ python -m app.import_minihome tests/fixtures/minihome_manifest.json --assets-dir
 
 ## 서비스에서의 사용
 
-- 서버가 켜질 때 `backend/app/minihome_catalog.json`(아이템 100종, 이미지 `frontend/public/minihome/assets/items/<이름>-spring.png`)을 자동으로 등록한다. 등록이 실패하면 서버는 그대로 켜지고 기록 저장도 되며, 보상 지급만 멈추고 서버 기록에 경고를 남긴다. 이미 등록된 이미지를 고치려면 새 파일 이름으로 저장하고 카탈로그의 경로를 바꾼다.
-- 보상: 기록을 최종 저장하면(LP판에 새기기, 기록만 저장하기) 한국 날짜당 한 번, 전체 아이템 중 그 달에 아직 받지 않은 것 하나를 무작위로 지급한다. 지급한 아이템은 보유 표가 참조할 수 있도록 그 달 `tb_minihome_month_item`의 마지막 순서 뒤에 자동으로 추가된다.
+- 서버가 켜질 때 `backend/app/minihome_catalog.json`(현재 아이템 120종과 기존 방 표시용 아이템, 이미지 `frontend/public/minihome/assets/items/<이름>-spring.png`)을 자동으로 등록한다. 등록이 실패하면 서버는 그대로 켜지고 기록 저장도 되며, 보상 지급만 멈추고 서버 기록에 경고를 남긴다. 이미 등록된 이미지를 고치려면 새 파일 이름으로 저장하고 카탈로그의 경로를 바꾼다.
+- 보상: 기록을 최종 저장하면(LP판에 새기기, 기록만 저장하기) 한국 날짜당 한 번, 현재 아이템 중 그 달에 아직 받지 않은 것 하나를 무작위로 지급한다. `outdoor: true` 또는 `retired: true`인 품목은 저장된 방 표시에 사용하며 새 보상 대상에서 제외한다. 지급한 아이템은 그 달 `tb_minihome_month_item`의 마지막 순서 뒤에 자동으로 추가된다.
 - 따라서 `months`(월별 지급 목록)와 `reward_order`는 현재 보상 선택에 쓰이지 않는다. 이미 보상이 나간 달에 지급 목록을 등록하면 자동으로 추가된 순서와 겹쳐 거부될 수 있다. 월별 지급 계획을 다시 쓰기로 하면 보상 선택 코드(`backend/app/minihome.py`의 `grant_record_reward`)와 함께 바꾼다.
 - 방 배치: 화면에서 아이템을 자유롭게 끌어 놓으므로 슬롯 대신 `tb_minihome_room_state`·`tb_minihome_room_item`에 사용자·달별로 위치(방 크기 대비 %)를 저장한다(`GET /api/me/minihome`, `PUT /api/me/minihome/rooms/{YYYY-MM}`). 이번 달 방만 바꿀 수 있고 그 달에 받은 아이템만 놓을 수 있다. 슬롯 방식 표(`tb_minihome_room`, `tb_minihome_placement`)는 현재 쓰지 않는다.
   - 아이템 하나는 `{"itemId", "x", "y", "rotation", "size"}`이다. `rotation`은 시계 방향 회전 각도(정수 0~359, 기본 0), `size`는 기본 크기 대비 비율(정수 50~150 %, 기본 100)이다. 둘 다 생략할 수 있고, 범위를 벗어나거나 정수가 아니면(문자열·소수 포함) **422**로 거부한다. `GET /api/me/minihome`은 기본값(회전 0, 크기 100)인 항목을 응답에서 뺀다.
-  - 화면 규칙(`frontend/public/minihome/room-surface.js`): 벽에 거는 아이템 9종(액자·시계·메모 보드·사진 가랜드·리본 거울·리스·전구 가랜드·행잉 화분·펜던트 조명)은 벽에만, 나머지는 바닥에만 놓인다. 계절 아이템(벚꽃나무·낙엽·눈사람 등 15종)은 방 계절과 상관없이 제 계절 그림을 쓴다. 서버는 이 규칙을 검사하지 않는다.
+  - 화면은 저장한 위치를 기준으로 왼쪽 벽·오른쪽 벽·바닥에 맞춰 아이템을 그린다. 키보드로 처음 놓으면 벽걸이 소품은 벽 쪽에, 나머지는 바닥 쪽에 놓인다. 지정 계절 아이템은 제 계절 그림을 쓰고 다른 아이템은 방의 계절을 따른다(`frontend/public/minihome/room-surface.js`).
 - 방 기록: `GET /api/me/minihome/record-months`가 기록을 저장한 달과 달별 기록 수만 돌려준다. 미니홈피의 '방 기록' 목록과 '이번 달 저장한 기록' 수가 이 값을 함께 쓴다. 이번 달 방은 목록에서 누르면 꾸미기 화면으로 돌아가고, 지난달 방은 보기 전용으로 열린다.

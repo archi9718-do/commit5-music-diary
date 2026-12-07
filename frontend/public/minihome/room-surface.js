@@ -9,9 +9,10 @@
     winter: { leftY: 71, cornerX: 50, cornerY: 46, rightY: 72 },
   };
 
-  // 벽에 거는 아이템: 벽에만 놓임(앞의 7종은 벽에 납작하게 붙고, 행잉 화분·펜던트 조명은 매달림). 나머지는 바닥에만 놓임
+  // 키보드로 처음 놓을 때 사용할 벽걸이 분류. 자유 배치의 각도는 실제 위치로 정합니다.
   const FLAT_WALL_ITEMS = new Set([
     "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath", "string-lights",
+    "cloud-wall-shelf", "macrame-wall-hanging", "pressed-flower-frame", "moon-phase-mobile",
   ]);
   const WALL_ITEMS = new Set([...FLAT_WALL_ITEMS, "hanging-plant", "pendant"]);
   // 바닥에 까는 것: 그림자 없이 세워 두는 가구보다 아래에 그림
@@ -60,12 +61,14 @@
   function roomSurface(season, x, y) {
     const { leftY, cornerX, cornerY, rightY } = ROOM_FLOOR_EDGE[season];
     const onRight = x >= cornerX;
-    const slope = onRight ? (rightY - cornerY) / (100 - cornerX) : (cornerY - leftY) / cornerX;
+    const leftSlope = (cornerY - leftY) / cornerX;
+    const rightSlope = (rightY - cornerY) / (100 - cornerX);
+    const slope = onRight ? rightSlope : leftSlope;
     const floorY = cornerY + (x - cornerX) * slope;
     const surface = y >= floorY ? "floor" : onRight ? "right-wall" : "left-wall";
     const wallWidth = onRight ? 100 - cornerX : cornerX;
     const distanceFromCorner = clamp(Math.abs(x - cornerX) / wallWidth, 0, 1);
-    return { surface, onRight, slope, floorY, distanceFromCorner };
+    return { surface, onRight, cornerX, slope, leftSlope, rightSlope, floorY, distanceFromCorner };
   }
 
   // 아이템이 붙는 면은 위치가 아니라 종류로 정함: 벽 아이템은 왼쪽·오른쪽 벽, 나머지는 바닥

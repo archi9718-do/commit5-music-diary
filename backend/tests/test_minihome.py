@@ -14,6 +14,23 @@ client = test_login.client
 
 
 def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch):
+    excluded_keys = {
+        "snowman", "cherry-tree", "surf-set", "beach-chair", "pinwheel", "maple-leaves",
+        "snow-lantern", "ski-set", "picnic-basket", "lemonade-cart",
+        "washing-machine", "laundry-basket", "upright-vacuum", "sewing-machine", "clawfoot-tub",
+        "vanity-sink", "towel-rack", "bath-scale", "soap-pump",
+        "espresso-machine", "electric-kettle", "bread-toaster", "stand-mixer", "mini-fridge", "kitchen-hutch",
+        "pet-bed",
+    }
+    available_counts = []
+
+    def choose_indoor(choices):
+        assert excluded_keys.isdisjoint(minihome.ITEM_KEYS[item_id] for item_id in choices)
+        assert minihome.ITEM_IDS["calico-cat"] in choices
+        available_counts.append(len(choices))
+        return choices[0]
+
+    monkeypatch.setattr(minihome.REWARD_RNG, "choice", choose_indoor)
     owner = sign_in(client, "eval01")
     other = sign_in(client, "eval02")
     url = "/api/me/minihome"
@@ -45,6 +62,7 @@ def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch
     second = rewards(owner)
     assert [reward["date"] for reward in second] == ["2026-12-02", "2026-12-01"]
     assert len({reward["itemId"] for reward in second}) == 2
+    assert available_counts == [120, 119]
 
     # 방 기록 목록: 저장한 기록이 있는 달과 기록 수만, 내 것만 돌려줌
     months = "/api/me/minihome/record-months"
