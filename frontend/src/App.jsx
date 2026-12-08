@@ -353,7 +353,9 @@ export default function App(){
     if(previous.page!==to)navigation.current={page:to,revision:previous.revision+1};
     setPage(to);
   }
-  useEffect(()=>{const h=()=>updatePage(route());window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
+  // 사파리(WebKit)는 location.hash를 바꾸는 순간 hashchange를 바로 부름. 이때 setPage가 먼저 그려져
+  // 같이 바꾼 계정·감정이 빠진 화면이 되므로(→ 로그인·기록 화면으로 튕김), go가 이미 바꾼 화면이면 건너뜀
+  useEffect(()=>{const h=()=>{const to=route();if(to!==navigation.current.page)updatePage(to);};window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
   useEffect(()=>{if(redirect)go(redirect,false);},[redirect]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
   useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
@@ -361,8 +363,8 @@ export default function App(){
     if(!Object.hasOwn(PAGES,to))return;
     if(page==="complete"&&to!=="complete")patch({askMood:false});
     if(remember&&to!==page)setNavStack(s=>[...s.slice(-24),page]);
+    updatePage(to); // 주소보다 먼저: 위 hashchange 처리가 같은 화면으로 보고 건너뛰게
     if(location.hash!==`#/${to}`)location.hash=`/${to}`;
-    updatePage(to);
   }
   function activeView(){
     const current=navigation.current;
