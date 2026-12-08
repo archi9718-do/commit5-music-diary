@@ -306,8 +306,9 @@ CREATE TABLE IF NOT EXISTS tb_minihome_room_item (
   item_id    INTEGER NOT NULL,
   x          REAL NOT NULL CHECK (x BETWEEN 0 AND 100),
   y          REAL NOT NULL CHECK (y BETWEEN 0 AND 100),
-  rotation   INTEGER NOT NULL DEFAULT 0 CHECK (typeof(rotation) = 'integer' AND rotation BETWEEN 0 AND 359),
-  size       INTEGER NOT NULL DEFAULT 100 CHECK (typeof(size) = 'integer' AND size BETWEEN 50 AND 150),
+  flipped    INTEGER NOT NULL DEFAULT 0 CHECK (flipped IN (0, 1)), -- 바닥 아이템 좌우반전
+  direction  INTEGER NOT NULL DEFAULT 0 CHECK (typeof(direction) = 'integer' AND direction BETWEEN 0 AND 3), -- 가구 방향(0 정면, 1 앞 측면, 2 뒤, 3 뒤 측면)
+  layer      INTEGER NOT NULL DEFAULT 0 CHECK (typeof(layer) = 'integer' AND layer BETWEEN -1000 AND 1000), -- 사용자가 정한 앞뒤 순서(0 자동, 양수 맨 위 쪽, 음수 맨 아래 쪽)
   sort_order INTEGER NOT NULL CHECK (typeof(sort_order) = 'integer' AND sort_order >= 0), -- 나중에 놓은 아이템이 위에 보임
   PRIMARY KEY (user_id, month, item_id),
   FOREIGN KEY (user_id, month)

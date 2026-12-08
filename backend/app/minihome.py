@@ -107,8 +107,9 @@ class RoomPlacement(BaseModel):
     itemId: str = Field(pattern=r"^[a-z0-9-]+$", max_length=40)
     x: float = Field(ge=0, le=100)
     y: float = Field(ge=0, le=100)
-    rotation: int = Field(default=0, strict=True, ge=0, lt=360)
-    size: int = Field(default=100, strict=True, ge=50, le=150)
+    flipped: bool = Field(default=False, strict=True)
+    direction: int = Field(default=0, strict=True, ge=0, le=3)
+    layer: int = Field(default=0, strict=True, ge=-1000, le=1000)
 
 
 class RoomSave(BaseModel):
@@ -128,17 +129,19 @@ def _read_rooms(con: sqlite3.Connection, user_id: int, month: str | None = None)
         )
     }
     for row in con.execute(
-        f"""SELECT item.month, item.item_id, item.x, item.y, item.rotation, item.size FROM tb_minihome_room_item AS item
+        f"""SELECT item.month, item.item_id, item.x, item.y, item.flipped, item.direction, item.layer FROM tb_minihome_room_item AS item
             JOIN tb_minihome_room_state AS state ON state.user_id = item.user_id AND state.month = item.month
             WHERE item.user_id = ? {where} ORDER BY item.month, item.sort_order""",
         args,
     ):
         if row["item_id"] in ITEM_KEYS:
             placement = {"itemId": ITEM_KEYS[row["item_id"]], "x": row["x"], "y": row["y"]}
-            if row["rotation"]:
-                placement["rotation"] = row["rotation"]
-            if row["size"] != 100:
-                placement["size"] = row["size"]
+            if row["flipped"]:
+                placement["flipped"] = True
+            if row["direction"]:
+                placement["direction"] = row["direction"]
+            if row["layer"]:
+                placement["layer"] = row["layer"]
             rooms[row["month"]]["placements"].append(placement)
     return list(rooms.values())
 
@@ -211,9 +214,10 @@ def save_room(
         )
         con.execute("DELETE FROM tb_minihome_room_item WHERE user_id = ? AND month = ?", (user_id, month))
         con.executemany(
-            """INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, rotation, size, sort_order)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-            [(user_id, month, item_id, placement.x, placement.y, placement.rotation, placement.size, order)
+            """INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, flipped, direction, layer, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [(user_id, month, item_id, placement.x, placement.y, int(placement.flipped), placement.direction,
+              placement.layer, order)
              for order, (item_id, placement) in enumerate(zip(item_ids, payload.placements, strict=True))],
         )
         return _read_rooms(con, user_id, month)[0]

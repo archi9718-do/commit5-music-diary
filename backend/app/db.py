@@ -85,15 +85,20 @@ def add_custom_song_source(con: sqlite3.Connection) -> None:
 def add_minihome_versions(con: sqlite3.Connection) -> None:
     """기존 월별 방을 보존하면서 정수·배치 제약과 변경 불가능한 표시 버전을 추가합니다."""
     room_item_columns = {row[1] for row in con.execute("PRAGMA table_info(tb_minihome_room_item)")}
-    if "rotation" not in room_item_columns:
+    if "flipped" not in room_item_columns:
         con.execute(
-            "ALTER TABLE tb_minihome_room_item ADD COLUMN rotation INTEGER NOT NULL DEFAULT 0 "
-            "CHECK (typeof(rotation) = 'integer' AND rotation BETWEEN 0 AND 359)"
+            "ALTER TABLE tb_minihome_room_item ADD COLUMN flipped INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (flipped IN (0, 1))"
         )
-    if "size" not in room_item_columns:
+    if "direction" not in room_item_columns:
         con.execute(
-            "ALTER TABLE tb_minihome_room_item ADD COLUMN size INTEGER NOT NULL DEFAULT 100 "
-            "CHECK (typeof(size) = 'integer' AND size BETWEEN 50 AND 150)"
+            "ALTER TABLE tb_minihome_room_item ADD COLUMN direction INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (typeof(direction) = 'integer' AND direction BETWEEN 0 AND 3)"
+        )
+    if "layer" not in room_item_columns:
+        con.execute(
+            "ALTER TABLE tb_minihome_room_item ADD COLUMN layer INTEGER NOT NULL DEFAULT 0 "
+            "CHECK (typeof(layer) = 'integer' AND layer BETWEEN -1000 AND 1000)"
         )
     for table, column in (
         ("tb_minihome_room", "scene_version"),
