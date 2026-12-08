@@ -1,4 +1,4 @@
-// 나머지 소품 90종 그림(2026-12-08, 시연용). ChatGPT가 3×3 묶음으로 그린 원본(docs/minihome/item-sheets)에서
+// 핵심 10종 밖의 소품 그림(2026-12-08, 1~10장 90종 + 11~16장 카탈로그 확장 46종). ChatGPT가 3×3 묶음으로 그린 원본(docs/minihome/item-sheets)에서
 // frontend/scripts/minihome-sheets.py가 배경을 지우고 잘라 냄(색·디테일은 그대로). 이 파일은 그 스크립트가 만듦.
 // 크기는 기존 아이템 규격(itemSize의 boxW·boxH)에 맞춘 값이고, 정면 한 장만 있어 옆 방향은 좌우 반전으로 보여 줌.
 // item-art-v2.js 다음에 불러 ITEM_ART에 등록함. 이 파일(과 index.html의 script 줄)을 빼면 예전 48×48 그림으로 돌아감.
@@ -97,4 +97,50 @@
   art("film-projector", {"canvas": [182, 195], "tile": 287.7, "anchor": [91.0, 193.0], "fill": 0.62, "direction": 0});
   art("strawberry-shortcake", {"canvas": [138, 129], "tile": 288.6, "anchor": [69.0, 127.5], "fill": 0.47, "direction": 0});
   art("sleepy-rabbit", {"canvas": [160, 114], "tile": 287.3, "anchor": [80.0, 112.4], "fill": 0.55, "direction": 0});
+  art("wardrobe", {"canvas": [310, 384], "tile": 232.3, "anchor": [155.0, 380], "fill": 0.87, "direction": 0});
+  art("upright-piano", {"canvas": [342, 370], "tile": 241.3, "anchor": [171.0, 366], "fill": 0.92, "direction": 0});
+  art("reading-bench", {"canvas": [346, 308], "tile": 272.7, "anchor": [173.0, 304], "fill": 0.83, "direction": 0});
+  art("folding-screen", {"canvas": [330, 336], "tile": 218.7, "anchor": [165.0, 332], "fill": 0.98, "direction": 0});
+  art("vanity-table", {"canvas": [292, 388], "tile": 253.3, "anchor": [146.0, 384], "fill": 0.75, "direction": 0});
+  art("glass-display-case", {"canvas": [242, 396], "tile": 260.0, "anchor": [121.0, 392], "fill": 0.9, "direction": 0});
+  art("hanging-egg-chair", {"canvas": [264, 390], "tile": 284.4, "anchor": [132.0, 386], "fill": 0.9, "direction": 0});
+  art("bedside-table", {"canvas": [220, 252], "tile": 287.4, "anchor": [110.0, 248.5], "fill": 0.74, "direction": 0});
+  art("cat-tower", {"canvas": [252, 353], "tile": 288.1, "anchor": [126.0, 349.5], "fill": 0.85, "direction": 0});
+  art("aquarium", {"canvas": [207, 201], "tile": 287.8, "anchor": [103.5, 198.5], "fill": 0.7, "direction": 0});
+  art("calico-cat", {"canvas": [161, 115], "tile": 287.3, "anchor": [80.5, 112.9], "fill": 0.55, "direction": 0});
+  art("artist-easel", {"canvas": [223, 333], "tile": 288.3, "anchor": [111.5, 329.6], "fill": 0.75, "direction": 0});
+  art("telescope", {"canvas": [237, 313], "tile": 288.2, "anchor": [118.5, 309.8], "fill": 0.8, "direction": 0});
+  art("mini-arcade", {"canvas": [252, 339], "tile": 288.1, "anchor": [126.0, 335.4], "fill": 0.85, "direction": 0});
+  art("painted-dollhouse", {"canvas": [194, 207], "tile": 287.5, "anchor": [97.0, 204.8], "fill": 0.66, "direction": 0});
+  art("yarn-basket", {"canvas": [146, 161], "tile": 288.8, "anchor": [73.0, 159.2], "fill": 0.49, "direction": 0});
+  art("chess-set", {"canvas": [160, 136], "tile": 287.2, "anchor": [80.0, 134.4], "fill": 0.55, "direction": 0});
+  art("toy-blocks", {"canvas": [149, 146], "tile": 287.3, "anchor": [74.5, 144.3], "fill": 0.51, "direction": 0});
+  art("drawing-tablet", {"canvas": [149, 120], "tile": 287.7, "anchor": [74.5, 118.4], "fill": 0.51, "direction": 0});
+  art("model-train", {"canvas": [172, 142], "tile": 288.0, "anchor": [86.0, 140.3], "fill": 0.58, "direction": 0});
+  art("board-game-stack", {"canvas": [161, 160], "tile": 288.4, "anchor": [80.5, 158.3], "fill": 0.55, "direction": 0});
+  art("desk-globe", {"canvas": [111, 149], "tile": 287.2, "anchor": [55.5, 147.4], "fill": 0.38, "direction": 0});
+  art("photo-album", {"canvas": [133, 138], "tile": 289.1, "anchor": [66.5, 136.5], "fill": 0.45, "direction": 0});
+  art("slipper-pair", {"canvas": [126, 94], "tile": 287.6, "anchor": [63.0, 92.7], "fill": 0.43, "direction": 0});
+  art("cloud-wall-shelf", {"canvas": [120, 96], "tile": 289.0, "direction": 0});
+  art("macrame-wall-hanging", {"canvas": [118, 193], "tile": 287.4, "direction": 0});
+  art("pressed-flower-frame", {"canvas": [70, 105], "tile": 287.7, "direction": 0});
+  art("moon-phase-mobile", {"canvas": [65, 219], "tile": 287.4, "direction": 0});
+  art("plaid-blanket", {"canvas": [160, 114], "tile": 287.8, "anchor": [80.0, 112.6], "fill": 0.55, "direction": 0});
+  art("stationery-organizer", {"canvas": [138, 138], "tile": 288.9, "anchor": [69.0, 136.6], "fill": 0.47, "direction": 0});
+  art("espresso-machine", {"canvas": [132, 161], "tile": 287.1, "anchor": [66.0, 159.3], "fill": 0.45, "direction": 0});
+  art("electric-kettle", {"canvas": [118, 138], "tile": 287.4, "anchor": [59.0, 136.4], "fill": 0.4, "direction": 0});
+  art("bread-toaster", {"canvas": [133, 138], "tile": 287.6, "anchor": [66.5, 136.4], "fill": 0.45, "direction": 0});
+  art("stand-mixer", {"canvas": [127, 161], "tile": 288.4, "anchor": [63.5, 159.3], "fill": 0.43, "direction": 0});
+  art("mini-fridge", {"canvas": [252, 339], "tile": 288.5, "anchor": [126.0, 335.6], "fill": 0.85, "direction": 0});
+  art("kitchen-hutch", {"canvas": [350, 424], "tile": 253.3, "anchor": [175.0, 420], "fill": 0.9, "direction": 0});
+  art("washing-machine", {"canvas": [260, 323], "tile": 288.4, "anchor": [130.0, 319.7], "fill": 0.88, "direction": 0});
+  art("laundry-basket", {"canvas": [184, 181], "tile": 288.0, "anchor": [92.0, 178.8], "fill": 0.62, "direction": 0});
+  art("clawfoot-tub", {"canvas": [355, 324], "tile": 287.9, "anchor": [177.5, 320.5], "fill": 0.81, "direction": 0});
+  art("vanity-sink", {"canvas": [266, 365], "tile": 287.8, "anchor": [133.0, 361.5], "fill": 0.9, "direction": 0});
+  art("towel-rack", {"canvas": [221, 257], "tile": 287.6, "anchor": [110.5, 254.4], "fill": 0.75, "direction": 0});
+  art("bath-scale", {"canvas": [138, 100], "tile": 288.5, "anchor": [69.0, 98.5], "fill": 0.47, "direction": 0});
+  art("soap-pump", {"canvas": [63, 104], "tile": 285.8, "anchor": [31.5, 102.8], "fill": 0.21, "direction": 0});
+  art("upright-vacuum", {"canvas": [150, 311], "tile": 287.5, "anchor": [75.0, 307.9], "fill": 0.5, "direction": 0});
+  art("sewing-machine", {"canvas": [166, 172], "tile": 288.5, "anchor": [83.0, 170.2], "fill": 0.56, "direction": 0});
+  art("pet-bed", {"canvas": [184, 133], "tile": 288.8, "anchor": [92.0, 131.1], "fill": 0.62, "direction": 0});
 })();
