@@ -6,7 +6,7 @@ import "../public/minihome/item-art-v2.js";
 import "../public/minihome/item-art-sheets.js";
 import "../public/minihome/item-art-seasons.js";
 
-const {ITEM_ART, itemSpritePath, spriteSeason, WALL_ITEMS} = globalThis.MoodRoomSurface;
+const {ITEM_ART, SPRITE_BOUNDS, itemSpritePath, spriteSeason, WALL_ITEMS} = globalThis.MoodRoomSurface;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 const file = (path) => new URL(`../public/minihome/${path}`, import.meta.url);
 const pngSize = (path) => {
@@ -16,10 +16,15 @@ const pngSize = (path) => {
 // 미니홈피 아이템 목록(app.js ITEMS)의 id
 const catalogIds = () => [...readFileSync(file("app.js"), "utf8").matchAll(/\{ id: "([a-z0-9-]+)", name: "/g)].map((m) => m[1]);
 
-test("아이템 목록의 모든 아이템에 새 그림이 등록되어 있다", () => {
+test("아이템 목록의 모든 아이템에 그림이 있다: 새 그림이 100종 이상, 나머지는 예전 48칸 그림", () => {
   const ids = catalogIds();
-  assert.ok(ids.length >= 100, `아이템 ${ids.length}개`);
-  for (const itemId of ids) assert.ok(ITEM_ART[itemId]?.src, itemId);
+  const withArt = ids.filter((itemId) => ITEM_ART[itemId]?.src);
+  assert.ok(withArt.length >= 100, `새 그림 ${withArt.length}종`);
+  // 새 그림이 아직 없는 아이템(카탈로그 확장으로 들어온 것)은 예전 그림 파일과 보이는 영역 표가 있어야 화면에 맞게 그려짐
+  for (const itemId of ids.filter((id) => !withArt.includes(id))) {
+    assert.ok(SPRITE_BOUNDS[itemId], `${itemId} 보이는 영역`);
+    for (const season of SEASONS) assert.ok(existsSync(file(itemSpritePath(itemId, season))), `${itemId} ${season}`);
+  }
 });
 
 test("새 그림: 모든 계절 파일이 있고 캔버스·기준점·채움 값이 그림 크기와 맞는다", () => {

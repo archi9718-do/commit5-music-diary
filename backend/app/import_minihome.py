@@ -54,6 +54,8 @@ class Item(ImportModel):
     image_path: ImagePath
     version: PositiveId = 1
     allowed_slots: list[SlotKey] = Field(min_length=1)
+    outdoor: bool = False
+    retired: bool = False
 
 
 class Scene(ImportModel):

@@ -1,6 +1,6 @@
 const STORAGE_KEY = "mood-room-v1";
 
-const ITEMS = [
+const ITEM_CATALOG = [
   { id: "bed", name: "포근한 침대", category: "가구" },
   { id: "sofa", name: "말랑 소파", category: "가구" },
   { id: "plant", name: "초록 화분", category: "식물" },
@@ -59,14 +59,14 @@ const ITEMS = [
   { id: "sunflowers", name: "해바라기 꽃병", category: "식물" },
   { id: "maple-vase", name: "단풍 꽃병", category: "식물" },
   { id: "cotton-vase", name: "목화 꽃병", category: "식물" },
-  { id: "snowman", name: "목도리 눈사람", category: "계절" },
+  { id: "snowman", name: "목도리 눈사람", category: "계절", outdoor: true },
   { id: "holiday-tree", name: "크리스마스트리", category: "계절" },
-  { id: "cherry-tree", name: "벚꽃나무", category: "계절" },
-  { id: "surf-set", name: "서핑 보드와 야자수", category: "계절" },
-  { id: "beach-chair", name: "파라솔과 비치 의자", category: "계절" },
-  { id: "pinwheel", name: "바람개비 화분", category: "계절" },
-  { id: "maple-leaves", name: "가을 낙엽", category: "계절" },
-  { id: "snow-lantern", name: "눈 덮인 랜턴", category: "계절" },
+  { id: "cherry-tree", name: "벚꽃나무", category: "계절", outdoor: true },
+  { id: "surf-set", name: "서핑 보드와 야자수", category: "계절", outdoor: true },
+  { id: "beach-chair", name: "파라솔과 비치 의자", category: "계절", outdoor: true },
+  { id: "pinwheel", name: "바람개비 화분", category: "계절", outdoor: true },
+  { id: "maple-leaves", name: "가을 낙엽", category: "계절", outdoor: true },
+  { id: "snow-lantern", name: "눈 덮인 랜턴", category: "계절", outdoor: true },
   { id: "heart-pillow", name: "하트 쿠션", category: "가구" },
   { id: "step-stool", name: "원목 발판", category: "가구" },
   { id: "rocking-chair", name: "흔들의자", category: "가구" },
@@ -98,10 +98,60 @@ const ITEMS = [
   { id: "umbrella-stand", name: "꽃무늬 우산꽂이", category: "계절" },
   { id: "pumpkin", name: "동글 호박", category: "계절" },
   { id: "gift-stack", name: "리본 선물 상자", category: "계절" },
-  { id: "ski-set", name: "파스텔 스키 세트", category: "계절" },
-  { id: "picnic-basket", name: "체크 피크닉 바구니", category: "계절" },
-  { id: "lemonade-cart", name: "체리 레모네이드 카트", category: "계절" },
+  { id: "ski-set", name: "파스텔 스키 세트", category: "계절", outdoor: true },
+  { id: "picnic-basket", name: "체크 피크닉 바구니", category: "계절", outdoor: true },
+  { id: "lemonade-cart", name: "체리 레모네이드 카트", category: "계절", outdoor: true },
+  { id: "espresso-machine", name: "홈카페 에스프레소 머신", category: "주방", retired: true },
+  { id: "electric-kettle", name: "파스텔 전기 주전자", category: "주방", retired: true },
+  { id: "bread-toaster", name: "식빵 토스터", category: "주방", retired: true },
+  { id: "stand-mixer", name: "홈베이킹 반죽기", category: "주방", retired: true },
+  { id: "mini-fridge", name: "레트로 미니 냉장고", category: "주방", retired: true },
+  { id: "kitchen-hutch", name: "그릇 진열장", category: "주방", retired: true },
+  { id: "washing-machine", name: "드럼 세탁기", category: "생활", retired: true },
+  { id: "laundry-basket", name: "빨래 바구니", category: "생활", retired: true },
+  { id: "upright-vacuum", name: "스틱 청소기", category: "생활", retired: true },
+  { id: "sewing-machine", name: "작은 재봉틀", category: "취미", retired: true },
+  { id: "clawfoot-tub", name: "발 달린 욕조", category: "욕실", retired: true },
+  { id: "vanity-sink", name: "세면대 수납장", category: "욕실", retired: true },
+  { id: "towel-rack", name: "수건 걸이", category: "욕실", retired: true },
+  { id: "bath-scale", name: "욕실 체중계", category: "욕실", retired: true },
+  { id: "soap-pump", name: "거품 비누 디스펜서", category: "욕실", retired: true },
+  { id: "cat-tower", name: "고양이 캣타워", category: "반려동물" },
+  { id: "pet-bed", name: "반려동물 방석", category: "반려동물", retired: true },
+  { id: "aquarium", name: "작은 열대어 어항", category: "반려동물" },
+  { id: "chess-set", name: "미니 체스 세트", category: "취미" },
+  { id: "toy-blocks", name: "알록달록 장난감 블록", category: "취미" },
+  { id: "artist-easel", name: "그림 이젤", category: "취미" },
+  { id: "yarn-basket", name: "뜨개질 바구니", category: "취미" },
+  { id: "telescope", name: "실내용 천체 망원경", category: "취미" },
+  { id: "drawing-tablet", name: "펜 태블릿", category: "전자" },
+  { id: "model-train", name: "미니어처 기차", category: "취미" },
+  { id: "wardrobe", name: "옷장", category: "가구" },
+  { id: "folding-screen", name: "패브릭 파티션", category: "가구" },
+  { id: "vanity-table", name: "리본 화장대", category: "가구" },
+  { id: "bedside-table", name: "침대 옆 협탁", category: "가구" },
+  { id: "slipper-pair", name: "폭신한 실내 슬리퍼", category: "생활" },
+  { id: "reading-bench", name: "창가 독서 벤치", category: "가구" },
+  { id: "cloud-wall-shelf", name: "구름 벽 선반", category: "데코" },
+  { id: "plaid-blanket", name: "체크 무릎담요", category: "데코" },
+  { id: "stationery-organizer", name: "문구 정리함", category: "데코" },
+  { id: "glass-display-case", name: "유리 수집품 장식장", category: "가구" },
+  { id: "macrame-wall-hanging", name: "마크라메 벽 장식", category: "데코" },
+  { id: "pressed-flower-frame", name: "압화 액자", category: "데코" },
+  { id: "board-game-stack", name: "보드게임 상자 더미", category: "취미" },
+  { id: "mini-arcade", name: "미니 아케이드 게임기", category: "전자" },
+  { id: "hanging-egg-chair", name: "실내 행잉 체어", category: "가구" },
+  { id: "upright-piano", name: "업라이트 피아노", category: "음악" },
+  { id: "photo-album", name: "추억 사진 앨범", category: "데코" },
+  { id: "moon-phase-mobile", name: "달의 위상 모빌", category: "데코" },
+  { id: "painted-dollhouse", name: "미니어처 인형의 집", category: "취미" },
+  { id: "desk-globe", name: "책상용 지구본", category: "데코" },
+  { id: "calico-cat", name: "낮잠 자는 삼색 고양이", category: "반려동물" },
 ];
+// Keep excluded items available to rooms that already contain them.
+const ITEMS = ITEM_CATALOG.filter((item) => !item.outdoor && !item.retired);
+const ACTIVE_ITEM_IDS = new Set(ITEMS.map((item) => item.id));
+const ITEMS_BY_ID = new Map(ITEM_CATALOG.map((item) => [item.id, item]));
 
 const SEASONS = {
   spring: { label: "봄 · 벚꽃", emoji: "🌸" },
@@ -282,7 +332,7 @@ function updateMonthIfNeeded() {
 }
 
 function getItem(itemId) {
-  return ITEMS.find((item) => item.id === itemId);
+  return ITEMS_BY_ID.get(itemId);
 }
 
 function getInventoryCount(itemId) {
@@ -290,7 +340,7 @@ function getInventoryCount(itemId) {
 }
 
 function totalInventory() {
-  return Object.values(state.inventory).reduce((total, count) => total + Math.max(0, Number(count) || 0), 0);
+  return ITEMS.reduce((total, item) => total + getInventoryCount(item.id), 0);
 }
 
 function showToast(message) {
@@ -305,6 +355,7 @@ function renderStats() {
   // 이번 달 저장한 기록 수는 방 기록용으로 받은 달별 기록 수에서 꺼냅니다(못 받았거나 단독 실행이면 —).
   $("#monthlyRecordCount").textContent = recordedMonths ? String(recordedMonths.get(state.currentMonth) ?? 0) : "—";
   const placed = state.placedItems.length;
+  const activePlaced = state.placedItems.filter(({ itemId }) => ACTIVE_ITEM_IDS.has(itemId)).length;
   const totalEntries = state.entries.length;
   const totalItems = totalInventory();
   const hasTodayEntry = state.entries.some((entry) => entry.date === todayKey());
@@ -312,7 +363,7 @@ function renderStats() {
 
   $("#monthLabel").textContent = formatMonth(state.currentMonth);
   $("#rewardsCount").textContent = String(totalEntries);
-  $("#itemsCount").textContent = String(totalItems + placed);
+  $("#itemsCount").textContent = String(totalItems + activePlaced);
   $("#placedCount").textContent = String(placed);
   $("#inventoryTotal").textContent = String(totalItems);
   $("#streakText").textContent = hasTodayEntry
@@ -778,6 +829,7 @@ function renderRoomItems(container, placements, season, readOnly, placementCompl
       element.addEventListener("pointermove", moveDragging);
       element.addEventListener("pointerup", stopDragging);
       element.addEventListener("pointercancel", stopDragging);
+      element.addEventListener("lostpointercapture", stopDragging);
     }
   });
 }

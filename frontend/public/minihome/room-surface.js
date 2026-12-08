@@ -54,9 +54,10 @@
   // 벽 높이(방 높이 %)
   const WALL_HEIGHT = pctY(ROOM_LAYOUT.wallHeight);
 
-  // 벽에 거는 아이템: 벽에만 놓임(앞의 7종은 벽에 납작하게 붙고, 행잉 화분·펜던트 조명은 매달림). 나머지는 바닥에만 놓임
+  // 벽에 거는 아이템: 벽에만 놓임(앞의 11종은 벽에 납작하게 붙고, 행잉 화분·펜던트 조명은 매달림). 나머지는 바닥에만 놓임
   const FLAT_WALL_ITEMS = new Set([
     "picture", "clock", "memo-grid", "photo-garland", "ribbon-mirror", "wreath", "string-lights",
+    "cloud-wall-shelf", "macrame-wall-hanging", "pressed-flower-frame", "moon-phase-mobile",
   ]);
   const WALL_ITEMS = new Set([...FLAT_WALL_ITEMS, "hanging-plant", "pendant"]);
   // 바닥에 까는 것: 그림자 없이 세워 두는 가구보다 아래에 그림
@@ -152,6 +153,21 @@
     "sofa/front-side": [10,11,38,38], "television/back": [2,2,46,45], "television/back-side": [8,2,40,45],
     "television/front-side": [8,2,40,45], "writing-desk/back": [2,5,46,42], "writing-desk/back-side": [7,5,41,41],
     "writing-desk/front-side": [7,5,41,41],
+    // 카탈로그 확장(4018f89)으로 들어온 46종(새 그림 없이 예전 48칸 그림만 있음)
+    "aquarium": [3,5,45,43], "artist-easel": [9,3,38,45], "bath-scale": [6,5,41,42], "bedside-table": [5,3,43,45],
+    "board-game-stack": [3,5,45,42], "bread-toaster": [5,4,42,44], "calico-cat": [3,8,45,39], "cat-tower": [6,2,41,46],
+    "chess-set": [3,7,45,41], "clawfoot-tub": [2,4,46,44], "cloud-wall-shelf": [3,11,45,37], "desk-globe": [9,3,38,45],
+    "drawing-tablet": [3,6,45,41], "electric-kettle": [7,5,40,43], "espresso-machine": [7,3,40,45],
+    "folding-screen": [4,3,43,45], "glass-display-case": [6,3,41,45], "hanging-egg-chair": [10,3,38,45],
+    "kitchen-hutch": [8,2,40,46], "laundry-basket": [3,3,45,44], "macrame-wall-hanging": [8,3,40,45],
+    "mini-arcade": [6,3,41,45], "mini-fridge": [6,2,41,46], "model-train": [3,4,45,43],
+    "moon-phase-mobile": [3,3,44,44], "painted-dollhouse": [3,3,44,45], "pet-bed": [3,8,45,40],
+    "photo-album": [3,9,45,39], "plaid-blanket": [3,8,45,40], "pressed-flower-frame": [6,3,42,45],
+    "reading-bench": [5,3,43,45], "sewing-machine": [3,3,45,45], "slipper-pair": [4,9,44,39], "soap-pump": [13,7,34,41],
+    "stand-mixer": [5,3,42,45], "stationery-organizer": [3,5,45,42], "telescope": [6,3,41,45],
+    "towel-rack": [3,3,45,45], "toy-blocks": [5,4,43,44], "upright-piano": [3,3,45,45], "upright-vacuum": [11,3,36,45],
+    "vanity-sink": [6,3,42,45], "vanity-table": [8,3,40,45], "wardrobe": [8,2,39,46], "washing-machine": [6,3,41,45],
+    "yarn-basket": [5,3,43,45],
   };
   // 새 규격(아이소메트릭, 바닥 타일 64×32px)으로 다시 그린 그림. 등록하면 크기는 표(ITEM_SIZES)의 boxW·boxH 대신
   // 타일 규격으로 정하고, 차지한 칸의 앞 꼭짓점이 그림에서 있는 점을 방의 칸 앞 꼭짓점에 맞춤.
