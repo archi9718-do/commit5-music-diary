@@ -8,10 +8,10 @@
   // 최종 배경 그림(방 틀과 같은 464×320 비율, 1392×960). ChatGPT 원본(docs/minihome/room-originals)을 바닥 타일 격자가
   // ROOM_LAYOUT과 겹치도록 맞춘 것(frontend/scripts/minihome-room-fit.py). 없는 계절은 null(임시 SVG 배경)
   const ROOM_BACKGROUND_FILES = {
-    spring: "assets/rooms/room-spring.png",
-    summer: "assets/rooms/room-summer.png",
-    autumn: "assets/rooms/room-autumn.png",
-    winter: "assets/rooms/room-winter.png",
+    spring: "assets/rooms/room-spring.webp",
+    summer: "assets/rooms/room-summer.webp",
+    autumn: "assets/rooms/room-autumn.webp",
+    winter: "assets/rooms/room-winter.webp",
   };
 
   // 계절 색(따뜻한 파스텔). 빛은 네 계절 모두 왼쪽 위에서: 왼쪽 벽이 조금 어둡고 오른쪽 벽이 밝음

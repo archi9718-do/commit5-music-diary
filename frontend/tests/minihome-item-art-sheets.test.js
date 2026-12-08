@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {existsSync, readFileSync} from "node:fs";
 import "../public/minihome/room-surface.js";
+import {imageSize} from "./image-size.js";
 import "../public/minihome/item-art-v2.js";
 import "../public/minihome/item-art-sheets.js";
 import "../public/minihome/item-art-seasons.js";
@@ -9,10 +10,7 @@ import "../public/minihome/item-art-seasons.js";
 const {ITEM_ART, itemSpritePath, spriteSeason, WALL_ITEMS} = globalThis.MoodRoomSurface;
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 const file = (path) => new URL(`../public/minihome/${path}`, import.meta.url);
-const pngSize = (path) => {
-  const buf = readFileSync(file(path));
-  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
-};
+const artSize = (path) => imageSize(readFileSync(file(path)));
 // 미니홈피 아이템 목록(app.js ITEMS)의 id
 const catalogIds = () => [...readFileSync(file("app.js"), "utf8").matchAll(/\{ id: "([a-z0-9-]+)", name: "/g)].map((m) => m[1]);
 
@@ -27,7 +25,7 @@ test("새 그림: 모든 계절 파일이 있고 캔버스·기준점·채움 �
     const paths = new Set(SEASONS.map((season) => itemSpritePath(itemId, season)));
     for (const path of paths) {
       assert.ok(existsSync(file(path)), `${itemId}: ${path} 없음`);
-      assert.deepEqual(pngSize(path), art.canvas, `${itemId}: ${path} 크기`);
+      assert.deepEqual(artSize(path), art.canvas, `${itemId}: ${path} 크기`);
     }
     const [w, h] = art.canvas;
     assert.ok(art.tile > 0, `${itemId} tile`);
@@ -50,7 +48,7 @@ test("계절 색 그림: 봄은 원본 그림을 쓰고, 여름·가을·겨울�
     assert.equal(itemSpritePath(itemId, "spring"), art.src, itemId);
     for (const season of ["summer", "autumn", "winter"]) {
       if (spriteSeason(itemId, season) !== season) continue;
-      assert.equal(itemSpritePath(itemId, season), art.src.replace(/\.png$/, `-${season}.png`), `${itemId} ${season}`);
+      assert.equal(itemSpritePath(itemId, season), art.src.replace(/\.webp$/, `-${season}.webp`), `${itemId} ${season}`);
     }
   }
   // 계절 표시가 없는 아이템은 네 계절 모두 같은 그림

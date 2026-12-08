@@ -239,7 +239,7 @@
   const DIRECTIONS = ["front", "front-side", "back", "back-side"];
   const DIRECTION_LABELS = ["정면", "앞 측면", "뒤", "뒤 측면"];
   // 방향별 그림이 준비된 아이템: { 아이템: ["front-side", "back", "back-side"] }.
-  // 그림 파일은 assets/items/{아이템}-{계절}-{방향}.png(정면은 지금처럼 {아이템}-{계절}.png). 투명 배경, 정면과 같은 48×48 칸에
+  // 그림 파일은 assets/items/{아이템}-{계절}-{방향}.webp(정면은 지금처럼 {아이템}-{계절}.webp, 원본 PNG 옆). 투명 배경, 정면과 같은 48×48 칸에
   // 같은 크기·바닥 위치로 그림. 여기에 없는 방향은 그 아이템의 정면 그림으로 보여 줌(다른 아이템 그림으로 바꾸지 않음)
   const ALL_SIDES = ["front-side", "back", "back-side"];
   const ITEM_DIRECTION_IMAGES = {
@@ -652,14 +652,14 @@
   function itemSpritePath(itemId, season, direction = 0) {
     // 새 그림 한 장(art.src)을 쓰는 아이템: {season}이 있으면 계절 그림
     const art = ITEM_ART[itemId];
-    // seasonal: 봄은 원본 {아이템}.png, 나머지 계절은 {아이템}-{계절}.png(item-art-seasons.js가 표시)
+    // seasonal: 봄은 원본 {아이템}.webp, 나머지 계절은 {아이템}-{계절}.webp(item-art-seasons.js가 표시)
     if (art?.src) {
       const artSeason = spriteSeason(itemId, season);
-      if (art.seasonal && artSeason !== "spring") return art.src.replace(/\.png$/, `-${artSeason}.png`);
+      if (art.seasonal && artSeason !== "spring") return art.src.replace(/\.webp$/, `-${artSeason}.webp`);
       return art.src.replace("{season}", artSeason);
     }
     const suffix = direction && directionImageReady(itemId, direction) ? `-${DIRECTIONS[direction]}` : "";
-    return `assets/items/${itemId}-${spriteSeason(itemId, season)}${suffix}.png`;
+    return `assets/items/${itemId}-${spriteSeason(itemId, season)}${suffix}.webp`;
   }
 
   // 이 아이템을 놓을 수 있는 모든 자리(계절·칸 수·벽/바닥·방향별로 한 번만 계산)

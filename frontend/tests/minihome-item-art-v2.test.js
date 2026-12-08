@@ -2,21 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import "../public/minihome/room-surface.js";
+import {imageSize} from "./image-size.js";
 import "../public/minihome/item-art-v2.js";
 
 const {ITEM_ART, itemLayout, itemSpots, itemSpritePath, itemFootprint} = globalThis.MoodRoomSurface;
 const CORE = ["bed", "sofa", "bookshelf", "writing-desk", "desk", "armchair", "tea-table", "record-shelf", "floor-lamp", "round-rug"];
-const pngSize = (path) => {
-  const buf = readFileSync(new URL(`../public/minihome/${path}`, import.meta.url));
-  return [buf.readUInt32BE(16), buf.readUInt32BE(20)];
-};
+const artSize = (path) => imageSize(readFileSync(new URL(`../public/minihome/${path}`, import.meta.url)));
 
 test("핵심 10종 새 그림: 파일이 있고 캔버스·기준점이 그림 크기와 맞는다", () => {
   assert.deepEqual(Object.keys(ITEM_ART).sort(), [...CORE].sort());
   for (const itemId of CORE) {
     const art = ITEM_ART[itemId];
     assert.equal(itemSpritePath(itemId, "winter", 1), art.src, itemId);
-    assert.deepEqual(pngSize(art.src), art.canvas, itemId);
+    assert.deepEqual(artSize(art.src), art.canvas, itemId);
     assert.ok(art.anchor[0] > 0 && art.anchor[0] < art.canvas[0] && art.anchor[1] > 0 && art.anchor[1] <= art.canvas[1], itemId);
     assert.ok(art.fill >= 0 && art.fill <= 1, itemId);
   }
@@ -59,6 +57,6 @@ test("가구끼리 자연스러운 크기 순서: 침대 > 소파 > 안락의자
 test("2차 그림(새 바닥 비율): 9종은 items-v3, 2차를 받지 못한 티 테이블은 1차 그림", () => {
   for (const itemId of CORE) {
     const folder = itemId === "tea-table" ? "items-v2" : "items-v3";
-    assert.equal(ITEM_ART[itemId].src, `assets/${folder}/${itemId}.png`, itemId);
+    assert.equal(ITEM_ART[itemId].src, `assets/${folder}/${itemId}.webp`, itemId);
   }
 });
