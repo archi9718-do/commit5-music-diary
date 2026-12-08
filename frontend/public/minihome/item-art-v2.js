@@ -4,7 +4,7 @@
 // room-surface.js 다음에 불러 ITEM_ART에 등록함. 이 파일(과 index.html의 script 줄)을 빼면 예전 48×48 그림으로 돌아감.
 // 기존 그림 파일(assets/items)은 그대로 두었고, 백업은 저장소의 backup/minihome-items-2026-12-08에 있음.
 //
-// 그림 파일: assets/items-v3/{아이템}.png — 계절 한 장(봄 색). 계절별 그림이 생기면 src를 "assets/items-v3/{아이템}-{season}.png"로.
+// 그림 파일: assets/items-v3/{아이템}.webp(원본 PNG 옆, scripts/minihome-webp.py) — 계절 한 장(봄 색). 계절별 그림이 생기면 src를 "assets/items-v3/{아이템}-{season}.webp"로.
 // 값은 frontend/scripts/minihome-art.mjs import가 그림에서 잰 것:
 // - canvas: 그림 크기(px), tile: 그림에서 바닥 타일 한 칸 마름모 너비(px, 방 원본의 4배 밀도 = 256)
 // - anchor: 바닥에 닿는 앞쪽 접지점(러그는 그림 가운데), direction: 그림이 그려진 방향(0 정면, 1 앞 측면).

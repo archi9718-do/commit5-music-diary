@@ -239,7 +239,7 @@
   const DIRECTIONS = ["front", "front-side", "back", "back-side"];
   const DIRECTION_LABELS = ["정면", "앞 측면", "뒤", "뒤 측면"];
   // 방향별 그림이 준비된 아이템: { 아이템: ["front-side", "back", "back-side"] }.
-  // 그림 파일은 assets/items/{아이템}-{계절}-{방향}.png(정면은 지금처럼 {아이템}-{계절}.png). 투명 배경, 정면과 같은 48×48 칸에
+  // 그림 파일은 assets/items/{아이템}-{계절}-{방향}.webp(정면은 지금처럼 {아이템}-{계절}.webp, 원본 PNG 옆). 투명 배경, 정면과 같은 48×48 칸에
   // 같은 크기·바닥 위치로 그림. 여기에 없는 방향은 그 아이템의 정면 그림으로 보여 줌(다른 아이템 그림으로 바꾸지 않음)
   const ALL_SIDES = ["front-side", "back", "back-side"];
   const ITEM_DIRECTION_IMAGES = {
