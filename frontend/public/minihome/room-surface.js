@@ -106,7 +106,7 @@
     picture: [1, 1, 0.95, 0.95], clock: [1, 1, 0.7, 0.7], "memo-grid": [1, 1, 1.0, 0.8],
     "photo-garland": [2, 1, 1.9, 0.8], "string-lights": [2, 1, 2.0, 0.8], "ribbon-mirror": [1, 2, 0.9, 1.8],
     wreath: [1, 1, 0.85, 0.85], "hanging-plant": [1, 2, 0.85, 1.7], pendant: [1, 2, 0.7, 1.8],
-    // 카탈로그 확장 46종(예전 48칸 그림): 실물 크기가 비슷한 기존 아이템을 기준으로 정함
+    // 카탈로그 확장 46종: 실물 크기가 비슷한 기존 아이템을 기준으로 정함(새 그림 items-v4도 이 크기에 맞춰짐)
     wardrobe: [2, 1, 1.3, 2.0], "upright-piano": [2, 1, 1.5, 1.5], "reading-bench": [2, 1, 1.5, 1.1],
     "folding-screen": [2, 1, 1.5, 1.5], "vanity-table": [2, 1, 1.4, 1.5], "kitchen-hutch": [2, 1, 1.35, 1.9],
     "clawfoot-tub": [2, 1, 1.7, 1.1], "glass-display-case": [1, 1, 0.9, 1.7], "cat-tower": [1, 1, 0.85, 1.6],
@@ -162,7 +162,7 @@
     "sofa/front-side": [10,11,38,38], "television/back": [2,2,46,45], "television/back-side": [8,2,40,45],
     "television/front-side": [8,2,40,45], "writing-desk/back": [2,5,46,42], "writing-desk/back-side": [7,5,41,41],
     "writing-desk/front-side": [7,5,41,41],
-    // 카탈로그 확장(4018f89)으로 들어온 46종(새 그림 없이 예전 48칸 그림만 있음)
+    // 카탈로그 확장(4018f89)으로 들어온 46종의 예전 48칸 그림(assets/items). 화면은 새 그림(ITEM_ART)을 쓰지만 파일이 남아 있어 표도 둠
     "aquarium": [3,5,45,43], "artist-easel": [9,3,38,45], "bath-scale": [6,5,41,42], "bedside-table": [5,3,43,45],
     "board-game-stack": [3,5,45,42], "bread-toaster": [5,4,42,44], "calico-cat": [3,8,45,39], "cat-tower": [6,2,41,46],
     "chess-set": [3,7,45,41], "clawfoot-tub": [2,4,46,44], "cloud-wall-shelf": [3,11,45,37], "desk-globe": [9,3,38,45],

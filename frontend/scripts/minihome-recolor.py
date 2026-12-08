@@ -36,6 +36,8 @@ KEEP = {
     "picture", "monitor", "photo-garland", "memo-grid",
     # 원목·금속뿐이라 바꿀 색이 없는 것(그림자 가장자리가 물드는 것만 막음)
     "writing-desk", "tea-table", "step-stool", "standing-mirror", "speakers", "trumpet", "violin",
+    # 카탈로그 확장 46종 중: 그림·화면·사진이 곧 물건인 것, 생물·자연색인 것, 원목뿐인 것
+    "artist-easel", "drawing-tablet", "photo-album", "calico-cat", "aquarium", "desk-globe", "chess-set",
 }
 
 

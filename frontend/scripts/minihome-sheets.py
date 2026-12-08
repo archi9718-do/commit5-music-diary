@@ -2,7 +2,7 @@
 # 사용(저장소 frontend 폴더에서):
 #   node -e "..."로 만든 규격 JSON이 필요 없게, 규격은 room-surface.js에서 node로 직접 읽음
 #   python scripts/minihome-sheets.py
-# 입력: docs/minihome/item-sheets/items-sheet-{1..10}-original.png (ChatGPT 제작, 장마다 9종, 목록 순서는 SHEETS)
+# 입력: docs/minihome/item-sheets/items-sheet-{1..16}-original.png (ChatGPT 제작, 장마다 9종(11~16장은 8종·6종, 빈 칸은 맨 뒤), 목록 순서는 SHEETS)
 # 출력: public/minihome/assets/items-v4/{아이템}.png(배경을 지우고 물건만 잘라 냄, 색·디테일은 그대로)
 #       public/minihome/item-art-sheets.js(ITEM_ART 등록)
 # 크기는 그림에서 정하지 않고 기존 아이템 규격(itemSize의 boxW·boxH)에 맞춤: 그림 상자가 예전 그림과 같은 최대 가로·세로에 들어가게
@@ -35,7 +35,16 @@ SHEETS = [
     ["record", "speakers", "headphones", "headphone-stand", "radio", "vinyl", "record-crate", "cassette-player", "cassette-tape"],
     ["guitar", "keyboard", "electric-guitar", "drums", "microphone", "violin", "trumpet", "accordion", "jukebox"],
     ["snowglobe", "teddy-bear", "teacup-saucer", "pastel-book-stack", "heart-jewelry-box", "rotary-phone", "film-projector", "strawberry-shortcake", "sleepy-rabbit"],
+    # 11~16장: 카탈로그 확장 46종(요청 문장 docs/minihome/item-sheets/prompts-catalog-46.md). 빈 칸은 맨 뒤라 앞 칸부터 이름을 붙임
+    ["wardrobe", "upright-piano", "reading-bench", "folding-screen", "vanity-table", "glass-display-case", "hanging-egg-chair", "bedside-table"],
+    ["cat-tower", "aquarium", "calico-cat", "artist-easel", "telescope", "mini-arcade", "painted-dollhouse", "yarn-basket"],
+    ["chess-set", "toy-blocks", "drawing-tablet", "model-train", "board-game-stack", "desk-globe", "photo-album", "slipper-pair"],
+    ["cloud-wall-shelf", "macrame-wall-hanging", "pressed-flower-frame", "moon-phase-mobile", "plaid-blanket", "stationery-organizer"],
+    ["espresso-machine", "electric-kettle", "bread-toaster", "stand-mixer", "mini-fridge", "kitchen-hutch", "washing-machine", "laundry-basket"],
+    ["clawfoot-tub", "vanity-sink", "towel-rack", "bath-scale", "soap-pump", "upright-vacuum", "sewing-machine", "pet-bed"],
 ]
+# 받은 그림이 3줄이 아닌 장: 장 번호 -> 줄 수(14장은 6종을 두 줄로 그림 높이 전체에 펼쳐 그림). 칸은 늘 가로 3칸
+SHEET_ROWS = {14: 2}
 DARK = 28        # 배경(검정)으로 보는 밝기: RGB 중 가장 큰 값이 이보다 작음
 HOLE_MIN = 200   # 물건에 둘러싸인 검은 곳이 이 넓이(px) 넘으면 배경으로 지움(손잡이·다리 사이)
 PAD = 4          # 잘라 낸 그림 둘레 여백(px)
@@ -90,19 +99,19 @@ def background(rgb):
     return bg & dark
 
 
-def split(rgb, bg):
-    """물건 덩어리를 무게중심이 속한 칸(3×3)에 나눠 담음 → 칸마다 그림 영역(bool)"""
+def split(rgb, bg, rows=3):
+    """물건 덩어리를 무게중심이 속한 칸(rows줄 × 3칸)에 나눠 담음 → 칸마다 그림 영역(bool)"""
     H, W = bg.shape
     fg = ~bg
     small = fg[::4, ::4].copy()
     lab, n = label(small)
-    cells = [np.zeros_like(fg) for _ in range(9)]
+    cells = [np.zeros_like(fg) for _ in range(rows * 3)]
     big = lab.repeat(4, 0).repeat(4, 1)[:H, :W]
     for i in range(1, n + 1):
         ys, xs = np.nonzero(lab == i)
         if len(ys) < 3: continue  # 아주 작은 부스러기
         cy, cx = ys.mean() * 4, xs.mean() * 4
-        k = min(2, int(cy / (H / 3))) * 3 + min(2, int(cx / (W / 3)))
+        k = min(rows - 1, int(cy / (H / rows))) * 3 + min(2, int(cx / (W / 3)))
         cells[k] |= (big == i) & fg
     return cells
 
@@ -150,7 +159,7 @@ def main():
     for n, names in enumerate(SHEETS, 1):
         rgb = read_png(SRC / f"items-sheet-{n}-original.png")[..., :3]
         bg = background(rgb)
-        for item_id, region in zip(names, split(rgb, bg)):
+        for item_id, region in zip(names, split(rgb, bg, SHEET_ROWS.get(n, 3))):
             ys, xs = np.nonzero(region)
             y0, y1, x0, x1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
             h, w = y1 - y0 + 2 * PAD, x1 - x0 + 2 * PAD
@@ -211,7 +220,7 @@ def main():
             lines.append(f'  art("{item_id}", {json.dumps(entry, ensure_ascii=False, default=float)});')
             print(item_id, entry)
     js = (
-        "// 나머지 소품 90종 그림(2026-12-08, 시연용). ChatGPT가 3×3 묶음으로 그린 원본(docs/minihome/item-sheets)에서\n"
+        "// 핵심 10종 밖의 소품 그림(2026-12-08, 1~10장 90종 + 11~16장 카탈로그 확장 46종). ChatGPT가 3×3 묶음으로 그린 원본(docs/minihome/item-sheets)에서\n"
         "// frontend/scripts/minihome-sheets.py가 배경을 지우고 잘라 냄(색·디테일은 그대로). 이 파일은 그 스크립트가 만듦.\n"
         "// 크기는 기존 아이템 규격(itemSize의 boxW·boxH)에 맞춘 값이고, 정면 한 장만 있어 옆 방향은 좌우 반전으로 보여 줌.\n"
         "// item-art-v2.js 다음에 불러 ITEM_ART에 등록함. 이 파일(과 index.html의 script 줄)을 빼면 예전 48×48 그림으로 돌아감.\n"
