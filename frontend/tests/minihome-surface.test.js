@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import "../public/minihome/room-surface.js";
+import {imageSize} from "./image-size.js";
 import "../public/minihome/room-art.js";
 import {readFileSync, readdirSync} from "node:fs";
 import {inflateSync} from "node:zlib";
@@ -203,7 +204,7 @@ test("계절 아이템은 방 계절과 상관없이 제 계절 그림을 쓴다
   assert.equal(itemSpriteSeason("pumpkin", "winter"), "autumn");
   // 정한 계절 그림 파일이 실제로 있음
   for (const [itemId, season] of Object.entries(ITEM_SEASONS)) {
-    readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${season}.png`, import.meta.url));
+    readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${season}.webp`, import.meta.url));
   }
 });
 
@@ -239,14 +240,14 @@ test("돌리기(Yaw)는 정면 → 앞 측면 → 뒤 → 뒤 측면 → 정면 
 
 test("방향 그림이 없으면 다른 그림으로 바꾸지 않고 같은 아이템의 정면 그림을 쓴다", () => {
   for (const direction of [0, 1, 2, 3]) {
-    assert.equal(itemSpritePath("plant", "spring", direction), "assets/items/plant-spring.png");
+    assert.equal(itemSpritePath("plant", "spring", direction), "assets/items/plant-spring.webp");
   }
   assert.equal(directionImageReady("plant", 0), true);
   // 등록한 방향 그림은 그 방향에서만 씀
   ITEM_DIRECTION_IMAGES.plant = ["back"];
   try {
-    assert.equal(itemSpritePath("plant", "spring", 2), "assets/items/plant-spring-back.png");
-    assert.equal(itemSpritePath("plant", "spring", 1), "assets/items/plant-spring.png");
+    assert.equal(itemSpritePath("plant", "spring", 2), "assets/items/plant-spring-back.webp");
+    assert.equal(itemSpritePath("plant", "spring", 1), "assets/items/plant-spring.webp");
   } finally {
     delete ITEM_DIRECTION_IMAGES.plant;
   }
@@ -254,14 +255,12 @@ test("방향 그림이 없으면 다른 그림으로 바꾸지 않고 같은 아
   for (const itemId of ["sofa", "bed", "armchair", "desk", "bookshelf", "writing-desk", "television"]) {
     assert.deepEqual(ITEM_DIRECTION_IMAGES[itemId], ["front-side", "back", "back-side"], itemId);
   }
-  assert.equal(itemSpritePath("sofa", "winter", 1), "assets/items/sofa-winter-front-side.png");
+  assert.equal(itemSpritePath("sofa", "winter", 1), "assets/items/sofa-winter-front-side.webp");
   for (const [itemId, directions] of Object.entries(ITEM_DIRECTION_IMAGES)) {
     for (const season of SEASONS) {
       for (const direction of directions) {
         const path = itemSpritePath(itemId, season, DIRECTIONS.indexOf(direction));
-        const png = readFileSync(new URL(`../public/minihome/${path}`, import.meta.url));
-        assert.equal(png.readUInt32BE(16), 48, path);
-        assert.equal(png.readUInt32BE(20), 48, path);
+        assert.deepEqual(imageSize(readFileSync(new URL(`../public/minihome/${path}`, import.meta.url))), [48, 48], path);
       }
     }
   }
@@ -439,7 +438,7 @@ test("빛 내는 아이템은 그림 안의 빛나는 곳과 색을 가진다", 
     assert.ok(light.x > 0 && light.x < 1 && light.y > 0 && light.y < 1, itemId);
     assert.ok(light.size > 0, itemId);
     assert.match(light.color, /^\d{1,3} \d{1,3} \d{1,3}$/, itemId);
-    readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${ITEM_SEASONS[itemId] ?? "winter"}.png`, import.meta.url));
+    readFileSync(new URL(`../public/minihome/assets/items/${itemId}-${ITEM_SEASONS[itemId] ?? "winter"}.webp`, import.meta.url));
   }
   assert.ok(itemScale("teddy-bear") < 0.7 && itemScale("gift-stack") < 0.8);
 });
@@ -630,13 +629,13 @@ test("예전 방 좌표로 저장된 배치도 새 방의 가장 가까운 빈�
   }
 });
 
-test("방 배경: 네 계절 모두 최종 PNG(1392×960, 방 틀 비율)를 쓰고, 임시 SVG 배경도 방 구조 규격으로 그릴 수 있다", () => {
+test("방 배경: 네 계절 모두 최종 그림(WebP, 1392×960, 방 틀 비율)을 쓰고, 임시 SVG 배경도 방 구조 규격으로 그릴 수 있다", () => {
   for (const season of SEASONS) {
-    assert.equal(ROOM_BACKGROUND_FILES[season], `assets/rooms/room-${season}.png`, season);
+    assert.equal(ROOM_BACKGROUND_FILES[season], `assets/rooms/room-${season}.webp`, season);
     assert.ok(!isPlaceholder(season));
     assert.equal(roomArtUrl(season), ROOM_BACKGROUND_FILES[season]);
     const file = readFileSync(new URL(`../public/minihome/${ROOM_BACKGROUND_FILES[season]}`, import.meta.url));
-    assert.deepEqual([file.readUInt32BE(16), file.readUInt32BE(20)], [1392, 960], season);
+    assert.deepEqual(imageSize(file), [1392, 960], season);
     const svg = roomArtSvg(season);
     assert.ok(svg.includes('viewBox="0 0 464 320"'), season);
     // 바닥 타일(틀 밖까지 12×12장) + 벽 아래 그늘

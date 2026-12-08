@@ -652,14 +652,14 @@
   function itemSpritePath(itemId, season, direction = 0) {
     // 새 그림 한 장(art.src)을 쓰는 아이템: {season}이 있으면 계절 그림
     const art = ITEM_ART[itemId];
-    // seasonal: 봄은 원본 {아이템}.png, 나머지 계절은 {아이템}-{계절}.png(item-art-seasons.js가 표시)
+    // seasonal: 봄은 원본 {아이템}.webp, 나머지 계절은 {아이템}-{계절}.webp(item-art-seasons.js가 표시)
     if (art?.src) {
       const artSeason = spriteSeason(itemId, season);
-      if (art.seasonal && artSeason !== "spring") return art.src.replace(/\.png$/, `-${artSeason}.png`);
+      if (art.seasonal && artSeason !== "spring") return art.src.replace(/\.webp$/, `-${artSeason}.webp`);
       return art.src.replace("{season}", artSeason);
     }
     const suffix = direction && directionImageReady(itemId, direction) ? `-${DIRECTIONS[direction]}` : "";
-    return `assets/items/${itemId}-${spriteSeason(itemId, season)}${suffix}.png`;
+    return `assets/items/${itemId}-${spriteSeason(itemId, season)}${suffix}.webp`;
   }
 
   // 이 아이템을 놓을 수 있는 모든 자리(계절·칸 수·벽/바닥·방향별로 한 번만 계산)

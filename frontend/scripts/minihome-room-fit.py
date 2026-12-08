@@ -1,6 +1,7 @@
 # 미니홈피 방 배경 맞추기: ChatGPT가 그린 계절 배경(docs/minihome/room-originals/room-{season}-original.png)을
 # 방 구조 규격(room-surface.js ROOM_LAYOUT: 타일 68×25, 모서리 (232, 144), 틀 464×320)에 맞춰
 # frontend/public/minihome/assets/rooms/room-{season}.png(1392×960)로 다시 그림. numpy만 필요.
+# 그림(PNG)을 새로 만든 뒤에는 python scripts/minihome-webp.py로 화면에서 쓰는 WebP도 다시 만듦
 #
 # 1) 바닥 체크무늬에 원근 격자(그림 px -> 타일 좌표 a, b)를 맞춤: docs/minihome/room-originals/floor-fit.json
 #    (python minihome-room-fit.py fit 으로 다시 잼. 첫 값은 FFT로 잰 타일 주기)

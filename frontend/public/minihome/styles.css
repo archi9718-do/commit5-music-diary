@@ -770,27 +770,27 @@ h1 > span {
 }
 
 .item-sprite[src*="/items/lantern-"] {
-  --item-mask: url("assets/item-masks/lantern.png");
+  --item-mask: url("assets/item-masks/lantern.webp");
 }
 
 .item-sprite[src*="/items/wreath-"] {
-  --item-mask: url("assets/item-masks/wreath.png");
+  --item-mask: url("assets/item-masks/wreath.webp");
 }
 
 .item-sprite[src*="/items/picture-"] {
-  --item-mask: url("assets/item-masks/picture.png");
+  --item-mask: url("assets/item-masks/picture.webp");
 }
 
 .item-sprite[src*="/items/headphone-stand-"] {
-  --item-mask: url("assets/item-masks/headphone-stand.png");
+  --item-mask: url("assets/item-masks/headphone-stand.webp");
 }
 
 .item-sprite[src*="/items/hanging-plant-"] {
-  --item-mask: url("assets/item-masks/hanging-plant.png");
+  --item-mask: url("assets/item-masks/hanging-plant.webp");
 }
 
 .item-sprite[src*="/items/trolley-"] {
-  --item-mask: url("assets/item-masks/trolley.png");
+  --item-mask: url("assets/item-masks/trolley.webp");
 }
 
 .room-item-art,

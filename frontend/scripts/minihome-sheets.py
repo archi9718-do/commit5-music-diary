@@ -2,6 +2,7 @@
 # 사용(저장소 frontend 폴더에서):
 #   node -e "..."로 만든 규격 JSON이 필요 없게, 규격은 room-surface.js에서 node로 직접 읽음
 #   python scripts/minihome-sheets.py
+# 그림(PNG)을 새로 만든 뒤에는 python scripts/minihome-webp.py로 화면에서 쓰는 WebP도 다시 만듦
 # 입력: docs/minihome/item-sheets/items-sheet-{1..16}-original.png (ChatGPT 제작, 장마다 9종(11~16장은 8종·6종, 빈 칸은 맨 뒤), 목록 순서는 SHEETS)
 # 출력: public/minihome/assets/items-v4/{아이템}.png(배경을 지우고 물건만 잘라 냄, 색·디테일은 그대로)
 #       public/minihome/item-art-sheets.js(ITEM_ART 등록)
@@ -225,7 +226,7 @@ def main():
         "// 크기는 기존 아이템 규격(itemSize의 boxW·boxH)에 맞춘 값이고, 정면 한 장만 있어 옆 방향은 좌우 반전으로 보여 줌.\n"
         "// item-art-v2.js 다음에 불러 ITEM_ART에 등록함. 이 파일(과 index.html의 script 줄)을 빼면 예전 48×48 그림으로 돌아감.\n"
         "(() => {\n  const { ITEM_ART } = globalThis.MoodRoomSurface;\n"
-        "  const art = (itemId, entry) => {\n    ITEM_ART[itemId] = { src: `assets/items-v4/${itemId}.png`, ...entry };\n  };\n"
+        "  const art = (itemId, entry) => {\n    ITEM_ART[itemId] = { src: `assets/items-v4/${itemId}.webp`, ...entry };\n  };\n"
         + "\n".join(lines) + "\n})();\n"
     )
     (PUBLIC / "item-art-sheets.js").write_text(js, encoding="utf-8")

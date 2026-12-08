@@ -5,7 +5,7 @@
 (() => {
   const { ITEM_ART } = globalThis.MoodRoomSurface;
   const art = (itemId, entry) => {
-    ITEM_ART[itemId] = { src: `assets/items-v4/${itemId}.png`, ...entry };
+    ITEM_ART[itemId] = { src: `assets/items-v4/${itemId}.webp`, ...entry };
   };
   art("plant", {"canvas": [236, 275], "tile": 288.0, "anchor": [118.0, 272.2], "fill": 0.8, "direction": 0});
   art("flower", {"canvas": [150, 172], "tile": 287.7, "anchor": [75.0, 170.2], "fill": 0.51, "direction": 0});

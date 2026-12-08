@@ -1,5 +1,6 @@
 # 아이템 그림의 계절 색(여름·가을·겨울)을 봄 그림에서 코드로 만듦
 # 사용(저장소 frontend 폴더에서): python scripts/minihome-recolor.py [--sheet 확인용.png]
+# 그림(PNG)을 새로 만든 뒤에는 python scripts/minihome-webp.py로 화면에서 쓰는 WebP도 다시 만듦
 # - 봄 그림 {아이템}.png는 그대로 두고(봄에 그대로 씀), 같은 폴더에 {아이템}-{summer,autumn,winter}.png를 씀
 # - 등록: public/minihome/item-art-seasons.js가 이 아이템들에 seasonal 표시를 함(item-art-*.js 다음에 불러옴)
 # 바꾸는 색(명세 3-1 계절 색 표): 크림 → 계절 바탕, 분홍 → 계절 주조색, 민트 → 계절 포인트색.

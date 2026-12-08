@@ -24,7 +24,7 @@ export function MinihomeReward({day}) {
   const season = seasonsByMonth[Number(day.slice(5, 7)) - 1];
   return <section className="surface minihome-reward" aria-label="미니홈피 기록 보상">
     <div className="minihome-reward-item" role="status">
-      <img src={`${import.meta.env.BASE_URL}minihome/assets/items/${shown.itemId}-${itemSpriteSeason(shown.itemId, season)}.png`} width="48" height="48" alt="" />
+      <img src={`${import.meta.env.BASE_URL}minihome/assets/items/${shown.itemId}-${itemSpriteSeason(shown.itemId, season)}.webp`} width="48" height="48" alt="" />
       <div><strong>{shown.name?`${shown.name} 받았어요`:"받은 미니홈피 아이템"}</strong><p>미니홈피 보관함에서 방에 놓을 수 있어요.</p></div>
     </div>
   </section>;

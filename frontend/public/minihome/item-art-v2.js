@@ -16,7 +16,7 @@
 (() => {
   const { ITEM_ART } = globalThis.MoodRoomSurface;
   const art = (itemId, entry, folder = "items-v3") => {
-    ITEM_ART[itemId] = { src: `assets/${folder}/${itemId}.png`, ...entry };
+    ITEM_ART[itemId] = { src: `assets/${folder}/${itemId}.webp`, ...entry };
   };
   art("bed", { canvas: [644, 447], anchor: [231.2, 445], tile: 256, direction: 0, fill: 1, top: 0.42 });
   art("sofa", { canvas: [516, 330], anchor: [124.3, 328], tile: 256, direction: 0, fill: 1, top: 0.48 });
