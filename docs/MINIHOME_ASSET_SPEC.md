@@ -1,6 +1,8 @@
 # 미니홈피 에셋 명세서 (이미지 제작 요청용)
 
 > **2026-12-08 갱신**: 방 구조는 576×400·9×9 타일로 바뀌었다. 방 구조, 배경(§6-2), 핵심 가구 10종, 색 수·외곽선 숫자 제한은 `docs/MINIHOME_ROOM_V2_SPEC.md`가 대신한다. 아래의 552×400·7×7 배경 규격과 32색 제한은 예전 기준이다.
+>
+> **이전 규격 표시**: §1 진단과 §4 분류표는 모든 아이템이 48×48 그림이던 때의 내용이다. 지금은 100종이 새 그림(`assets/items-v2·v3·v4`, `ITEM_ART`)을 쓰고, 48×48 그림은 카탈로그 확장 46종과 방향 예비 그림에만 남아 있다. 배경 파일도 `assets/room-*.png`(§6-2 파일명)가 아니라 `assets/rooms/room-{계절}.png`를 쓴다.
 
 이 문서는 미니홈피 방 꾸미기(`frontend/public/minihome`)의 그림을 새로 만들거나 바꿀 때 쓰는 규격이다. 이미지 생성 도구(ChatGPT 등)에 그대로 붙여 넣어 요청할 수 있게 썼다. 숫자(칸 수·캔버스·기준점)는 코드의 크기 표(`room-surface.js`의 `ITEM_SIZES`)에서 계산했다. 표를 바꾸면 이 문서의 숫자도 다시 계산해야 한다.
 
@@ -994,7 +996,7 @@
 | 12. 상태 | 계절 4장(같은 구조, 창밖 풍경·색만 계절별) |
 | 13. 투명 배경 | 없음(불투명) |
 | 14. 파일 형식 | PNG-24/32, 1배 원본 |
-| 15. 파일명 | `assets/room-spring.png`, `room-summer.png`, `room-autumn.png`, `room-winter.png` |
+| 15. 파일명 | (이전 규격) `assets/room-spring.png`, `room-summer.png`, `room-autumn.png`, `room-winter.png`. 지금은 `assets/rooms/room-{계절}.png` |
 | 16. 우선순위 | 가을 P1, 나머지 P2(네 장을 같은 구조로 한 번에 바꾸는 것을 권장) |
 | 17. 비고(코드 연결) | 배경을 바꾸면 `room-surface.js`의 `ROOM_FLOOR_EDGE`(벽·바닥 경계), `ROOM_TILES`(타일 원근 변환), `WINDOWS`(창틀), `WALL_SHELVES`(선반·커튼), `DOOR_X`(문)를 새 그림에서 다시 재야 함. 네 계절이 같은 구조면 값도 하나로 같아짐. 저장된 배치는 가장 가까운 칸으로 다시 맞춰짐 |
 

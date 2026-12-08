@@ -106,6 +106,15 @@
     picture: [1, 1, 0.95, 0.95], clock: [1, 1, 0.7, 0.7], "memo-grid": [1, 1, 1.0, 0.8],
     "photo-garland": [2, 1, 1.9, 0.8], "string-lights": [2, 1, 2.0, 0.8], "ribbon-mirror": [1, 2, 0.9, 1.8],
     wreath: [1, 1, 0.85, 0.85], "hanging-plant": [1, 2, 0.85, 1.7], pendant: [1, 2, 0.7, 1.8],
+    // 카탈로그 확장 46종(예전 48칸 그림): 실물 크기가 비슷한 기존 아이템을 기준으로 정함
+    wardrobe: [2, 1, 1.3, 2.0], "upright-piano": [2, 1, 1.5, 1.5], "reading-bench": [2, 1, 1.5, 1.1],
+    "folding-screen": [2, 1, 1.5, 1.5], "vanity-table": [2, 1, 1.4, 1.5], "kitchen-hutch": [2, 1, 1.35, 1.9],
+    "clawfoot-tub": [2, 1, 1.7, 1.1], "glass-display-case": [1, 1, 0.9, 1.7], "cat-tower": [1, 1, 0.85, 1.6],
+    "hanging-egg-chair": [1, 1, 0.9, 1.6], "artist-easel": [1, 1, 0.75, 1.5], telescope: [1, 1, 0.8, 1.4],
+    "mini-arcade": [1, 1, 0.85, 1.4], "vanity-sink": [1, 1, 0.9, 1.35], "washing-machine": [1, 1, 0.95, 1.1],
+    "mini-fridge": [1, 1, 0.85, 1.2], "upright-vacuum": [1, 1, 0.5, 1.3], "towel-rack": [1, 1, 0.75, 1.3],
+    "bedside-table": [1, 1, 0.8, 0.85],
+    "cloud-wall-shelf": [1, 1, 1.0, 0.65], "macrame-wall-hanging": [1, 2, 0.8, 1.6], "moon-phase-mobile": [1, 2, 0.85, 1.5],
   };
   // 2칸 이상 차지하는 아이템(예전 이름 그대로 둠: 시험·문서가 씀)
   const TWO_CELL_ITEMS = new Set(Object.keys(ITEM_SIZES).filter((id) => ITEM_SIZES[id][0] * ITEM_SIZES[id][1] > 1));
@@ -255,6 +264,7 @@
   const SEAT_TOPS = { bed: 0.38, sofa: 0.38, armchair: 0.36, "rocking-chair": 0.29 };
   const SOFT_ITEMS = new Set([
     "heart-pillow", "teddy-bear", "sleepy-rabbit", "handheld", "headphones", "pastel-book-stack", "laptop",
+    "calico-cat", "plaid-blanket", "photo-album",
   ]);
   const HOST_TOPS = { ...TABLE_TOPS, ...SEAT_TOPS };
   // 크기 기준(itemScale ≤ 0.75)보다 크지만 책상 위에 두는 기기. 책상·테이블(TABLE_TOPS)에만 올리고, 침대·소파 위에는 안 됨
@@ -306,6 +316,17 @@
     // 벽 장식(전구 가랜드는 길어서 1)
     picture: 0.8, clock: 0.7, "memo-grid": 0.85, "photo-garland": 0.9, "ribbon-mirror": 0.8, wreath: 0.8,
     "hanging-plant": 0.85, pendant: 0.85,
+    // 카탈로그 확장 46종. 0.75 이하인 1칸 소품은 책상·테이블에 올릴 수 있음(canStack)
+    wardrobe: 1.35, "upright-piano": 1.3, "reading-bench": 1.25, "folding-screen": 1.25, "vanity-table": 1.25,
+    "kitchen-hutch": 1.3, "clawfoot-tub": 1.3, "glass-display-case": 1.2, "cat-tower": 1.2, "hanging-egg-chair": 1.2,
+    "artist-easel": 1.1, telescope: 1.1, "mini-arcade": 1.1, "vanity-sink": 1.1, "washing-machine": 1.1,
+    "painted-dollhouse": 0.9, aquarium: 0.9, "bedside-table": 0.9, "upright-vacuum": 0.9, "towel-rack": 0.9,
+    "pet-bed": 0.8, "laundry-basket": 0.8,
+    "model-train": 0.75, "sewing-machine": 0.75, "chess-set": 0.7, "board-game-stack": 0.7, "plaid-blanket": 0.7,
+    "calico-cat": 0.7, "yarn-basket": 0.7, "espresso-machine": 0.7, "stand-mixer": 0.7, "desk-globe": 0.65,
+    "toy-blocks": 0.65, "drawing-tablet": 0.65, "photo-album": 0.6, "stationery-organizer": 0.6, "electric-kettle": 0.6,
+    "bread-toaster": 0.6, "bath-scale": 0.6, "slipper-pair": 0.55, "soap-pump": 0.45,
+    "pressed-flower-frame": 0.8,
   };
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
