@@ -340,3 +340,55 @@ def test_invalid_legacy_rows_roll_back_upgrade_without_losing_data(legacy_miniho
             assert [tuple(row) for row in con.execute(f"SELECT * FROM {table}")] == rows
         assert 'scene_version' not in {row[1] for row in con.execute('PRAGMA table_info(tb_minihome_room)')}
         assert not con.execute("SELECT 1 FROM sqlite_master WHERE name = 'tb_minihome_item_version'").fetchall()
+
+
+ROOM_ITEM_STYLE_COLUMNS = (
+    "  flipped    INTEGER NOT NULL DEFAULT 0 CHECK (flipped IN (0, 1)), -- 바닥 아이템 좌우반전\n"
+    "  direction  INTEGER NOT NULL DEFAULT 0 CHECK (typeof(direction) = 'integer' AND direction BETWEEN 0 AND 3),"
+    " -- 가구 방향(0 정면, 1 앞 측면, 2 뒤, 3 뒤 측면)\n"
+    "  layer      INTEGER NOT NULL DEFAULT 0 CHECK (typeof(layer) = 'integer' AND layer BETWEEN -1000 AND 1000),"
+    " -- 사용자가 정한 앞뒤 순서(0 자동, 양수 맨 위 쪽, 음수 맨 아래 쪽)\n"
+)
+# 이 브랜치 초기 버전이 만든 DB에만 있던 회전·크기 열입니다(main에는 없음).
+OLD_ROTATION_SIZE_COLUMNS = (
+    "  rotation   INTEGER NOT NULL DEFAULT 0 CHECK (typeof(rotation) = 'integer' AND rotation BETWEEN 0 AND 359),\n"
+    "  size       INTEGER NOT NULL DEFAULT 100 CHECK (typeof(size) = 'integer' AND size BETWEEN 50 AND 150),\n"
+)
+
+
+@pytest.mark.parametrize('old_columns', ['', OLD_ROTATION_SIZE_COLUMNS], ids=['main', 'rotation-size'])
+def test_existing_room_items_keep_position_and_get_style_columns(monkeypatch, tmp_path, old_columns):
+    """좌우반전·방향·앞뒤 순서 열이 없던 DB도 기존 배치 위치와 순서를 그대로 두고 기본값으로 올라갑니다."""
+    monkeypatch.setenv("MOODWAVE_DB_PATH", str(tmp_path / "old-room-item.db"))
+    schema = db.SCHEMA_PATH.read_text(encoding="utf-8")
+    assert ROOM_ITEM_STYLE_COLUMNS in schema
+    schema = schema.replace(ROOM_ITEM_STYLE_COLUMNS, old_columns)
+    with closing(db.connect()) as con, con:
+        con.executescript(schema)
+        con.execute("INSERT INTO tb_user (user_id, email, password_hash) VALUES (1, 'old-room', 'hash')")
+        con.executemany("INSERT INTO tb_item (item_id, item_type) VALUES (?, 'FURNITURE')", [(1,), (2,)])
+        con.executemany("INSERT INTO tb_minihome_item VALUES (?, '이전 가구', '/items/old.png')", [(1,), (2,)])
+        con.executemany("INSERT INTO tb_minihome_month_item VALUES ('2026-11', ?, ?)", [(1, 1), (2, 2)])
+        con.execute("INSERT INTO tb_minihome_room (user_id, month) VALUES (1, '2026-11')")
+        con.executemany("INSERT INTO tb_minihome_inventory (user_id, month, item_id) VALUES (1, '2026-11', ?)",
+                        [(1,), (2,)])
+        con.execute("INSERT INTO tb_minihome_room_state (user_id, month, placement_complete) VALUES (1, '2026-11', 1)")
+        con.executemany(
+            "INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, sort_order) VALUES (1, '2026-11', ?, ?, ?, ?)",
+            [(1, 30.5, 60.0, 0), (2, 70.0, 40.0, 1)],
+        )
+    db.init_db()
+    db.init_db()
+    with closing(db.connect()) as con:
+        rows = [tuple(row) for row in con.execute(
+            "SELECT item_id, x, y, sort_order, flipped, direction, layer FROM tb_minihome_room_item ORDER BY item_id"
+        )]
+        assert rows == [(1, 30.5, 60.0, 0, 0, 0, 0), (2, 70.0, 40.0, 1, 0, 0, 0)]
+        # 새 저장처럼 회전·크기 없이 넣어도 남아 있는 이전 열은 기본값으로 채워집니다.
+        with con:
+            con.execute("DELETE FROM tb_minihome_room_item WHERE item_id = 2")
+            con.execute(
+                "INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, flipped, direction, layer, sort_order)"
+                " VALUES (1, '2026-11', 2, 50, 50, 1, 2, -3, 1)"
+            )
+        assert con.execute("PRAGMA foreign_key_check").fetchall() == []

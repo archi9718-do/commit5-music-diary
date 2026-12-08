@@ -14,6 +14,23 @@ client = test_login.client
 
 
 def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch):
+    excluded_keys = {
+        "snowman", "cherry-tree", "surf-set", "beach-chair", "pinwheel", "maple-leaves",
+        "snow-lantern", "ski-set", "picnic-basket", "lemonade-cart",
+        "washing-machine", "laundry-basket", "upright-vacuum", "sewing-machine", "clawfoot-tub",
+        "vanity-sink", "towel-rack", "bath-scale", "soap-pump",
+        "espresso-machine", "electric-kettle", "bread-toaster", "stand-mixer", "mini-fridge", "kitchen-hutch",
+        "pet-bed",
+    }
+    available_counts = []
+
+    def choose_indoor(choices):
+        assert excluded_keys.isdisjoint(minihome.ITEM_KEYS[item_id] for item_id in choices)
+        assert minihome.ITEM_IDS["calico-cat"] in choices
+        available_counts.append(len(choices))
+        return choices[0]
+
+    monkeypatch.setattr(minihome.REWARD_RNG, "choice", choose_indoor)
     owner = sign_in(client, "eval01")
     other = sign_in(client, "eval02")
     url = "/api/me/minihome"
@@ -45,6 +62,7 @@ def test_minihome_rewards_only_once_per_finalized_record_day(client, monkeypatch
     second = rewards(owner)
     assert [reward["date"] for reward in second] == ["2026-12-02", "2026-12-01"]
     assert len({reward["itemId"] for reward in second}) == 2
+    assert available_counts == [120, 119]
 
     # 방 기록 목록: 저장한 기록이 있는 달과 기록 수만, 내 것만 돌려줌
     months = "/api/me/minihome/record-months"
@@ -71,6 +89,29 @@ def test_minihome_room_is_saved_per_user_for_this_month_only(client, monkeypatch
     assert client.get("/api/me/minihome", headers=other).json()["rooms"] == []
     assert client.put(url, headers=other, json=room).status_code == 409
     assert client.put(url, json=room).status_code == 401
+    # 좌우반전은 참·거짓만 받고, 기본값(반전 안 함)은 응답에서 뺍니다. 크기·회전은 더 이상 받지 않습니다.
+    for value in (1, "true", None):
+        placement = {**room["placements"][0], "flipped": value}
+        assert client.put(url, headers=owner, json={**room, "placements": [placement]}).status_code == 422
+    for removed in ({"rotation": 0}, {"size": 100}):
+        placement = {**room["placements"][0], **removed}
+        assert client.put(url, headers=owner, json={**room, "placements": [placement]}).status_code == 422
+    flipped = {**room, "placements": [{**room["placements"][0], "flipped": True}]}
+    assert client.put(url, headers=owner, json=flipped).json() == {"month": "2026-12", **flipped}
+    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [{"month": "2026-12", **flipped}]
+    unflipped = {**room, "placements": [{**room["placements"][0], "flipped": False}]}
+    assert client.put(url, headers=owner, json=unflipped).json() == saved.json()
+    # 가구 방향(정수 0~3)과 앞뒤 순서(정수 -1000~1000)는 저장·다시 불러오기 후에도 그대로이고, 기본값(0)은 응답에서 뺍니다.
+    for key, bad in (("direction", -1), ("direction", 4), ("direction", 1.5), ("direction", "1"),
+                     ("layer", 1001), ("layer", -1001), ("layer", 2.5), ("layer", "3")):
+        placement = {**room["placements"][0], key: bad}
+        assert client.put(url, headers=owner, json={**room, "placements": [placement]}).status_code == 422
+    styled = {**room, "placements": [{**room["placements"][0], "flipped": True, "direction": 2, "layer": -3}]}
+    assert client.put(url, headers=owner, json=styled).json() == {"month": "2026-12", **styled}
+    assert client.get("/api/me/minihome", headers=owner).json()["rooms"] == [{"month": "2026-12", **styled}]
+    defaults = {**room, "placements": [{**room["placements"][0], "direction": 0, "layer": 0}]}
+    assert client.put(url, headers=owner, json=defaults).json() == saved.json()
+    assert client.put(url, headers=owner, json=room).json() == saved.json()
     for bad in ([{"itemId": "unknown-item", "x": 1, "y": 1}], [{"itemId": item, "x": 1, "y": 1}] * 2,
                 [{"itemId": item, "x": 101, "y": 1}]):
         assert client.put(url, headers=owner, json={"placements": bad}).status_code == 422

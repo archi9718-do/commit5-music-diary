@@ -303,6 +303,9 @@ h1 > span {
   margin: 6px 0 0;
   color: #9c8da5;
   font-size: 10px;
+  /* 좁은 화면에서 '보/세요'처럼 낱말 중간에서 끊기지 않고 두 줄이 고르게 나뉘게 함 */
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .live-badge {
@@ -342,7 +345,7 @@ h1 > span {
   position: relative;
   overflow: hidden;
   width: 100%;
-  aspect-ratio: 1.38 / 1;
+  aspect-ratio: 464 / 320; /* 방 구조 규격(ROOM_LAYOUT.canvas)과 같은 비율 */
   isolation: isolate;
   touch-action: none;
   background: #f6dce9;
@@ -653,19 +656,100 @@ h1 > span {
   inset: 0;
 }
 
+#roomItems {
+  container-type: size;
+}
+
+/* 편집 중 보이는 칸: 아이템을 고르거나 끌 때만 */
+.room-grid {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.room-grid.is-visible {
+  display: block;
+}
+
+/* 고른 아이템이 차지한 칸(편집 중): 아이템에 가리지 않게 아이템들 위에 옅은 보라 마름모와 진한 테두리로.
+   키보드 초점 표시도 겸함 */
+.room-footprint {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.room-footprint polygon {
+  fill: #9b6fe026;
+  stroke: #7a4fd0;
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-footprint polygon.is-wall {
+  fill: #9b6fe022;
+  stroke-dasharray: 5 3;
+}
+
+.room-grid polygon {
+  fill: #ffffff1f;
+  stroke: #6a5489;
+  stroke-opacity: 0.4;
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.room-grid polygon.is-taken {
+  fill: #6a548933;
+}
+
+/* 창문 장식을 걸 수 있는 창문 자리: 창틀 안을 밝게 채우고 점선으로 */
+.room-grid polygon.is-window {
+  fill: #fff6c440;
+  stroke: #fff2a8;
+  stroke-opacity: 0.95;
+  stroke-width: 2px;
+  stroke-dasharray: 4 3;
+}
+
+.room-grid polygon.is-window.is-taken {
+  fill: #6a548933;
+}
+
+.room-grid polygon.is-target {
+  fill: #9b6fe055;
+  stroke: #7a4fd0;
+  stroke-opacity: 1;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+
+.room-grid polygon.is-target.is-blocked {
+  fill: #e0567a55;
+  stroke: #d0436b;
+}
+
+/* 너비·위치·가로세로 비율은 app.js(room-surface.js의 itemLayout)가 정함: 차지하는 칸 수와 아이템별 크기 표 */
 .placed-item {
   position: absolute;
+  z-index: var(--item-layer, 0);
   display: grid;
-  width: clamp(36px, 5.2vw, 66px);
-  height: clamp(36px, 5.2vw, 66px);
+  aspect-ratio: 1;
   grid-template: 100% / 100%;
   place-items: center;
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 1px solid rgba(255, 255, 255, 0.9);
+  border: 1px solid transparent;
   border-radius: 17px;
-  background: rgba(255, 252, 255, 0.66);
-  box-shadow: 0 5px 13px rgba(100, 65, 110, 0.16);
+  background: transparent;
   cursor: grab;
   user-select: none;
   touch-action: none;
@@ -678,6 +762,11 @@ h1 > span {
   mask-image: var(--item-mask, none);
   mask-size: 100% 100%;
   mask-repeat: no-repeat;
+}
+
+/* 고해상도 새 그림(ITEM_ART의 src): 화면보다 큰 그림을 줄여 보여 주므로 부드럽게 */
+.placed-item[data-hires] .item-sprite {
+  image-rendering: auto;
 }
 
 .item-sprite[src*="/items/lantern-"] {
@@ -704,20 +793,146 @@ h1 > span {
   --item-mask: url("assets/item-masks/trolley.png");
 }
 
+.room-item-art,
 .room-item-sprite {
+  display: block;
   width: 100%;
   height: 100%;
 }
 
+.room-item-art {
+  position: relative;
+  pointer-events: none;
+  --wall-perspective: 140px;
+}
+
+.room-item-sprite {
+  position: absolute;
+  inset: 0;
+}
+
+.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"]) .room-item-sprite {
+  transform: perspective(var(--wall-perspective)) skewY(var(--wall-angle)) rotateY(var(--sprite-turn))
+    scaleX(var(--sprite-facing));
+}
+
+/* 벽에 납작하게 붙는 장식·창문 장식: 배경 창틀·선반처럼 세로는 곧게, 가로만 벽(창틀) 기울기로 */
+.placed-item:is([data-surface="left-wall"], [data-surface="right-wall"])[data-flat-artwork] .room-item-sprite,
+.placed-item[data-window-slot] .room-item-sprite {
+  transform: skewY(var(--wall-angle));
+}
+
+/* 아이템 그림에는 그림자·음영을 넣지 않음(그림 그대로). 바닥에 세워 두는 아이템만 차지한 칸 모양의 옅은 접지 그림자를
+   그림 뒤에 둠(빛 방향이 없는 바로 아래 그림자, 위치·크기는 app.js placeContactShadow) */
+.room-item-contact {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(58 38 84 / 0.3) 0%, rgb(58 38 84 / 0.18) 55%, rgb(58 38 84 / 0) 100%);
+  pointer-events: none;
+}
+
+.room-item-contact[hidden] {
+  display: none;
+}
+
+/* 바닥 아이템 그림은 똑바로 세운 채 좌우 반전만(기울이거나 뒤집지 않음) */
+.placed-item[data-surface="floor"] .room-item-sprite {
+  transform: scaleX(var(--sprite-facing, 1));
+}
+
+/* 4) 빛 내는 아이템(조명·랜턴·초·트리 등): 빛나는 곳 둘레의 은은한 빛과 바닥에 고인 빛.
+   빛 세기(--glow-strength)는 방 계절에 따라 다름(밤인 겨울 방이 가장 밝음) */
+.room-item-glow,
+.room-item-halo {
+  position: absolute;
+  left: var(--light-x, 50%);
+  top: var(--light-y, 50%);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  opacity: var(--glow-strength, 0.7);
+  pointer-events: none;
+}
+
+/* 빛나는 곳의 밝은 점(그림 위) */
+.room-item-glow {
+  width: calc(var(--light-size, 1) * 45%);
+  background: radial-gradient(circle, rgb(255 250 232 / 0.9) 0%, rgb(var(--light-color) / 0.55) 30%, transparent 70%);
+  mix-blend-mode: screen;
+}
+
+/* 둘레로 퍼지는 따뜻한 빛(그림 뒤) */
+.room-item-halo {
+  width: calc(var(--light-size, 1) * 210%);
+  background: radial-gradient(circle, rgb(var(--light-color) / 0.7) 0%, rgb(var(--light-color) / 0.4) 18%,
+    rgb(var(--light-color) / 0.16) 40%, rgb(var(--light-color) / 0.05) 55%, transparent 70%);
+}
+
+.placed-item[data-flipped] :is(.room-item-glow, .room-item-halo) {
+  left: calc(100% - var(--light-x, 50%));
+}
+
+.room-item-pool {
+  position: absolute;
+  left: 50%;
+  bottom: 2%;
+  width: calc(var(--light-size, 1) * 160%);
+  height: 42%;
+  transform: translate(-50%, 30%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 50%, rgb(var(--light-color) / 0.8) 0%, rgb(var(--light-color) / 0.35) 40%,
+    transparent 70%);
+  mix-blend-mode: screen;
+  opacity: var(--glow-strength, 0.7);
+  pointer-events: none;
+}
+
+.placed-item[data-light="twinkle"] :is(.room-item-glow, .room-item-halo) {
+  animation: room-light-twinkle 3.2s ease-in-out infinite;
+}
+
+@keyframes room-light-twinkle {
+  0%,
+  100% {
+    opacity: var(--glow-strength, 0.7);
+  }
+
+  50% {
+    opacity: calc(var(--glow-strength, 0.7) * 0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .placed-item[data-light="twinkle"] :is(.room-item-glow, .room-item-halo) {
+    animation: none;
+  }
+}
+
+.placed-item[data-surface="floor"][data-flat-artwork] .room-item-sprite {
+  transform: perspective(180px) rotateX(58deg) rotateZ(45deg);
+}
+
 .room-items.is-placement-complete .placed-item {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
   cursor: default;
 }
 
+/* 고른 아이템은 그림 상자 테두리 대신 차지한 칸(#roomFootprint)으로 보여 줌. 마우스를 올리면 살짝 밝게 */
+.placed-item[tabindex]:hover .room-item-sprite {
+  filter: brightness(1.06);
+}
+
+/* 앞뒤 순서는 편집 중에도 완료 화면과 같음. 끄는 동안에만 잠깐 맨 앞에 보임 */
 .placed-item:active {
   cursor: grabbing;
+}
+
+.placed-item.is-dragging {
+  z-index: 20000;
+}
+
+.placed-item.is-blocked {
+  border-color: #d0436b;
 }
 
 .placed-item:focus-visible,
@@ -729,22 +944,114 @@ select:focus-visible {
   outline-offset: 3px;
 }
 
+/* 편집 중에도 고른 아이템에만 보관 버튼을 보여 줌 */
+.placed-item:not(:focus-within, .is-active) .room-item-controls {
+  visibility: hidden;
+}
+
+.room-item-controls {
+  /* 버튼 틀은 보이는 아이템 크기를 따라가되, 작은 소품에서도 버튼끼리 겹치지 않을 만큼은 유지 */
+  --control-frame: max(44px, calc(var(--item-width) + 8px));
+  --control-inset: calc(var(--control-frame) / 2 + 16px);
+  position: absolute;
+  top: calc(50% + clamp(var(--control-inset), var(--item-anchor-y), 100cqh - var(--control-inset)) - var(--item-anchor-y));
+  left: calc(50% + clamp(var(--control-inset), var(--item-anchor-x), 100cqw - var(--control-inset)) - var(--item-anchor-x));
+  width: var(--control-frame);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  pointer-events: none;
+}
+
 .remove-item {
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: -4px;
+  right: -4px;
   display: grid;
   width: 18px;
   height: 18px;
   place-items: center;
   padding: 0;
-  border: 1px solid white;
+  border: 1px solid var(--pink-dark);
   border-radius: 50%;
   background: #d97b9f;
   color: white;
   cursor: pointer;
+  pointer-events: auto;
   font-size: 13px;
   line-height: 1;
+}
+
+/* 고른 아이템 도구줄(방 바로 아래) */
+.item-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--line, #eadff2);
+  background: #fbf6ff;
+}
+
+.item-toolbar[hidden] {
+  display: none;
+}
+
+.item-toolbar-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.item-toolbar-info strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.item-toolbar-info span {
+  color: #8a7c96;
+}
+
+.item-toolbar-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tool-button {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border: 2px solid var(--line-strong);
+  border-radius: 999px;
+  background: #fffaf3;
+  color: var(--ink);
+  cursor: pointer;
+  font: 700 12px / 1 inherit;
+  font-family: inherit;
+}
+
+.tool-button.tool-round {
+  width: 32px;
+  padding: 0;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+}
+
+.tool-button[hidden] {
+  display: none;
+}
+
+.tool-button:hover {
+  background: #f3eaff;
+}
+
+.tool-button[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: #efe4ff;
 }
 
 .room-footer {
@@ -902,10 +1209,23 @@ select:focus-visible {
 }
 
 .inventory-catalog {
-  max-height: 360px;
+  max-height: min(360px, 50vh);
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 4px;
   scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.inventory-catalog.is-drag-scrolling,
+.inventory-catalog.is-drag-scrolling .inventory-item {
+  cursor: grabbing;
+}
+
+.inventory-catalog .inventory-item:disabled {
+  pointer-events: none;
 }
 
 .inventory-item {
@@ -1276,7 +1596,7 @@ select:focus-visible {
 .archive-thumb {
   position: relative;
   width: clamp(80px, 31vw, 120px);
-  aspect-ratio: 1.65 / 1;
+  aspect-ratio: 464 / 320;
   flex: 0 0 auto;
   overflow: hidden;
   border-radius: 6px;
@@ -1292,10 +1612,8 @@ select:focus-visible {
   image-rendering: pixelated;
 }
 
-.archive-thumb .placed-item {
-  width: 16%;
-  height: auto;
-  aspect-ratio: 1;
+.archive-thumb .room-item-art {
+  --wall-perspective: 48px;
 }
 
 .archive-meta {
@@ -1350,7 +1668,7 @@ select:focus-visible {
 }
 
 .archive-frame .room-stage {
-  aspect-ratio: 1.65 / 1;
+  aspect-ratio: 464 / 320;
 }
 
 .toast {
@@ -1486,23 +1804,18 @@ h1 {
 }
 
 .room-stage {
-  aspect-ratio: 1.28 / 1;
+  aspect-ratio: 464 / 320;
   touch-action: pan-y;
 }
 
-.placed-item {
-  width: clamp(44px, 13vw, 60px);
-  height: clamp(44px, 13vw, 60px);
-}
-
 .remove-item {
-  width: 30px;
-  height: 30px;
+  width: 26px;
+  height: 26px;
 }
 
 .remove-item::after {
   position: absolute;
-  inset: -7px;
+  inset: -9px;
   content: "";
 }
 
@@ -1541,21 +1854,9 @@ h1 {
   order: -1;
 }
 
-.inventory-catalog {
-  grid-auto-flow: column;
-  grid-auto-columns: 46%;
-  grid-template: repeat(2, minmax(60px, auto)) / none;
-  max-height: none;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-gutter: auto;
-  scroll-snap-type: x proximity;
-}
-
 .inventory-item {
   min-height: 60px;
   padding: 7px;
-  scroll-snap-align: start;
 }
 
 .inventory-sprite {
@@ -1642,8 +1943,12 @@ h1 {
 }
 
 /* 키보드로 방과 놓인 아이템에 초점이 오면 테두리로 보여 줌 */
-.room-stage:focus-visible,
-.placed-item:focus-visible {
+.room-stage:focus-visible {
   outline: 3px solid #b0304e;
   outline-offset: 2px;
+}
+
+/* 놓인 아이템은 그림 상자(빈 여백 포함) 대신 차지한 칸 테두리(#roomFootprint)로 초점을 보여 줌 */
+.placed-item:focus-visible {
+  outline: none;
 }
