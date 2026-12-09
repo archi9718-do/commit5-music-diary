@@ -67,6 +67,12 @@ function LineIcon({name,size,fill="none",...props}){
   const paths={send:<><path d="m21 3-7 18-4-7-7-4 18-7Z"/><path d="m10 14 6-6"/></>,note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,home:<><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>;
 }
+// 하단바·뒤로 가기 아이콘: 13×13칸 픽셀 그림(nav-<이름>.webp)을 2배(26px, --pu 단위)로. 그림이 없으면 기존 아이콘
+function NavIcon({name}){
+  const [failed,setFailed]=useState(false);
+  if(failed)return <Icon name={name} size={26}/>;
+  return <img className="nav-icon" src={`${IMG}nav-${name}.webp`} width="26" height="26" alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;
+}
 // 픽셀아트 이미지는 public/images/에 넣으면 바로 쓰이고, 파일이 없으면 CSS·SVG로 만든 임시 그림을 보여 줌
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
 function Art({src,children}){
@@ -424,7 +430,7 @@ const showsPendingLP=(page,loggedIn)=>["record","history","today"].includes(page
 // 하단 탭 없이 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
 function AppHeader({page,loggedIn,onBack,onHome,onMe}){
   const isHome=page==="start"&&loggedIn;
-  return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><Icon name="back"/></button>}</div>
+  return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><NavIcon name="back"/></button>}</div>
     <button className="brand" onClick={onHome} aria-label="MoodWave 시작 화면">{isHome?<ArtChain names={["home-logo"]} className="brand-logo">MoodWave</ArtChain>:"MoodWave"}</button>
     <div className="header-side right">{loggedIn&&page!=="me"&&<button className="icon header-me" aria-label="마이페이지" title="마이페이지" onClick={onMe}><img className="header-me-art" src={`${IMG}icon-user-ring.webp`} width="42" height="42" alt="" aria-hidden="true" draggable="false"/></button>}</div></header>;
 }
@@ -1076,7 +1082,7 @@ export default function App(){
         {recommendationRecovery?.view===navigation.current&&recommendationRecovery.recordId===draft.recordId&&
           <div className="actions"><Btn variant="secondary" disabled={busy} onClick={resumeRecommendation}>현재 초안의 추천 이어보기</Btn></div>}
       </main>
-      {tabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(pending.current)return;setRewriting(false);go(id);}}><Icon name={ico}/><span>{label}</span></button>)}</nav>}
+      {tabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(pending.current)return;setRewriting(false);go(id);}}><NavIcon name={ico}/><span>{label}</span></button>)}</nav>}
       {flash&&<div className="toast" role="status">{flash}</div>}
     </div>
   </div>;

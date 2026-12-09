@@ -31,6 +31,7 @@ test("헤더: 홈은 로고 판 그림과 마이페이지 버튼, 다른 화면�
   assert.ok(home.includes("home-logo.webp") && home.includes('aria-label="마이페이지"') && !home.includes("이전 화면"));
   const record = header({page: "record", loggedIn: true});
   assert.ok(record.includes("이전 화면") && record.includes('aria-label="마이페이지"') && !record.includes("home-logo.webp"));
+  assert.ok(record.includes("nav-back.webp") && record.includes("icon-user-ring.webp"), "뒤로 가기·마이 버튼은 픽셀 격자 그림");
   assert.ok(!header({page: "me", loggedIn: true}).includes('aria-label="마이페이지"'));
   const guest = header({page: "start", loggedIn: false});
   assert.ok(!guest.includes('aria-label="마이페이지"') && !guest.includes("home-logo.webp"));

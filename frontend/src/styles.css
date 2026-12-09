@@ -213,6 +213,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .bottom-nav button{font-family:var(--pixel);display:grid;place-items:center;gap:3px;min-height:54px;background:none;border:2px solid transparent;font-size:12px;font-weight:700;color:var(--ink);padding:6px 1px;border-radius:10px}
 .bottom-nav button[aria-current=page]{color:#a3304b;background:var(--pink-soft);border-color:#f4b3c3}
 .bottom-nav .px-icon{width:26px;height:26px}
+/* 하단바·뒤로 가기 픽셀 아이콘(nav-*.webp, 13×13칸 → 2배) */
+.nav-icon{display:block;width:calc(26*var(--pu));height:calc(26*var(--pu));image-rendering:pixelated}
 /* 마이페이지 버튼: 흰 동그라미 + 원형 테두리 안에 선 사람(icon-user-ring.webp, 21×21칸 → 2배, 선 색 #4a3478). 버튼 상자는 투명 */
 .header-me{width:auto;height:auto;background:transparent;border-color:transparent}
 .header-me-art{display:block;width:calc(42*var(--pu));height:calc(42*var(--pu));image-rendering:pixelated}
@@ -379,10 +381,9 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .home-day-dow{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--fu));line-height:1;color:#3b1a5c}
 .lp-sticker{display:block;width:calc(32*var(--pu));height:calc(32*var(--pu))}
 .home-day.future .home-day-dow{opacity:.55}
-/* 내 캐릭터 감정 얼굴(pet-<캐릭터>-face-<감정>.webp, 원본 약 112×78~99). 빈 동그라미와 같은 높이 상자 안에 비율 유지로 맞춤.
-   격자가 정수가 아닌 그림이라 pixelated로 줄이면 선이 빠지므로 부드럽게 줄임(내역 달력과 같은 방식) */
-.home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(32*var(--pu));overflow:hidden}
-.home-phone .home-day-pet{display:block;height:calc(32*var(--pu));width:auto;max-width:100%;object-fit:contain;image-rendering:auto}
+/* 내 캐릭터 감정 얼굴(pet-<캐릭터>-px-<감정>.webp): 높이 16칸 픽셀 그림(강아지 19칸·고양이·햄스터 18칸 너비)을 2배로 또렷하게 */
+.home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(32*var(--pu))}
+.home-phone .home-day-pet{display:block;flex:none;height:calc(32*var(--pu));width:auto;image-rendering:pixelated}
 /* 기록한 날 감정 이름(좋음·무난함·가라앉음·예민함). 감정 색 글자, 픽셀 글꼴 한 칸 = 모니터 점 정수 개(12×--pu) */
 .home-day-mood{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--pu));line-height:1;white-space:nowrap;letter-spacing:-.04em;color:var(--mood-ink,#3b1a5c);min-height:1em}
 .home-deco{position:absolute;inset:-8px 0 -12px;pointer-events:none}
