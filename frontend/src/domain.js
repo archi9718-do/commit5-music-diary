@@ -84,6 +84,12 @@ export function monthLabel(month) {
 export function dateLabel(day) {
   const [,m,d]=day.split("-");return `${Number(m)}월 ${Number(d)}일`;
 }
+// 홈의 "이번 주의 기록": today("YYYY-MM-DD")가 속한 주의 월요일~일요일 날짜 7개
+export function weekDays(today) {
+  const [y,m,d]=today.split("-").map(Number);
+  const offset=(new Date(Date.UTC(y,m-1,d)).getUTCDay()+6)%7;
+  return Array.from({length:7},(_,i)=>new Date(Date.UTC(y,m-1,d-offset+i)).toISOString().slice(0,10));
+}
 // 내역 달력 캐릭터(계정에 저장). 서버 값이 없거나 모르는 값이면 강아지
 export const PETS = [{id:"dog", label:"강아지"}, {id:"cat", label:"고양이"}, {id:"hamster", label:"햄스터"}];
 export const petOf = value => PETS.some(p => p.id === value) ? value : "dog";

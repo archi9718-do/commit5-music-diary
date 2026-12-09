@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
+import Home, {ArtChain} from "./Home.jsx";
 import {TasteArtwork, QUESTION_ARTWORK, TYPE_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
@@ -783,6 +784,17 @@ export default function App(){
   // 나의 LP·내역에서 저장한 곡 다시 듣기: 오늘 기록과 따로 두어 좋아요·완청을 바꾸지 않음
   function replayTracks(queue,i,day,desc=`${dateLabel(day)} 기록의 곡을 다시 들어요.`){setReplay({queue,index:i,day,desc,origin:page==="history"||page==="emotion-lp"?"history":"record"});setAutoStart(true);go("replay");}
   function openEmotionLP(mood){setLpMood(mood);go("emotion-lp");}
+  // 홈 바로가기. 감정LP는 내역 화면 아래의 감정별 LP 선반으로 이동합니다.
+  function openFromHome(to){
+    if(pending.current)return;
+    setRewriting(false);
+    if(to!=="lp"){go(to);return;}
+    go("history");
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      const smooth=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      document.querySelector(".history-shelf")?.scrollIntoView({block:"start",behavior:smooth?"smooth":"auto"});
+    }));
+  }
   function prepareLP(response){
     patch({response,askMood:false,engrave:queue.filter(t=>reactionStates.current[t.id]?.liked).map(t=>t.id)});
     go("engrave",page!=="complete");
@@ -975,7 +987,8 @@ export default function App(){
     switch(page){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
-      case "start":return <><Heading title="오늘의 마음을 음악으로"/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><a className="link start-signup" href="#/signup" onClick={event=>{event.preventDefault();go("signup");}}>회원가입</a></>}</div></>;
+      case "start":if(account)return <Home records={records} today={today} onRecord={()=>openFromHome("record")} onOpen={openFromHome}/>;
+        return <><Heading title="오늘의 마음을 음악으로"/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><a className="link start-signup" href="#/signup" onClick={event=>{event.preventDefault();go("signup");}}>회원가입</a></>}</div></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
       case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
@@ -1045,10 +1058,11 @@ export default function App(){
   const active=page==="history"||page==="emotion-lp"||(page==="replay"&&replay?.origin==="history")?"history"
     :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
   const banner=bannerFor(page);
+  const isHome=page==="start"&&!!account&&!restoring;
   return <div className="layout">
-    <div className={`phone${page==="minihome"?" minihome-phone":""}`}>
-      <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={back}><Icon name="back"/></button>}</div><button className="brand" onClick={()=>{if(!pending.current)go("start");}} aria-label="MoodWave 시작 화면">MoodWave</button><div className="header-side right"/></header>
-      <main ref={main} className={`screen page-${page}`} inert={busy?"":undefined} aria-busy={busy}>
+    <div className={`phone${page==="minihome"?" minihome-phone":""}${isHome?" home-phone":""}`}>
+      <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={back}><Icon name="back"/></button>}</div><button className="brand" onClick={()=>{if(!pending.current)go("start");}} aria-label="MoodWave 시작 화면">{isHome?<ArtChain names={["home-logo"]} className="brand-logo">MoodWave</ArtChain>:"MoodWave"}</button><div className="header-side right"/></header>
+      <main ref={main} className={`screen page-${page}${isHome?" page-home":""}`} inert={busy?"":undefined} aria-busy={busy}>
         {banner&&<Banner key={banner} name={banner}/>}
         {pendingMood&&<Btn variant="secondary" onClick={()=>{setRecoveryError("");setRecovery(pendingMood);go("complete");}}>감상 후 기록 이어서 하기</Btn>}
         {screen()}
