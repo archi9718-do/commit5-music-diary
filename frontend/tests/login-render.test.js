@@ -25,7 +25,7 @@ test("로그인 전에는 비공개 URL의 첫 렌더링에서 이전 계정의 
     }};
     globalThis.localStorage = cachedStorage;
     globalThis.sessionStorage = cachedStorage;
-    for (const path of ["today", "history", "daytype", "survey"]) {
+    for (const path of ["today", "history", "my-lp", "emotion-lp", "daytype", "survey"]) {
       globalThis.location = {hash: "#/" + path};
       const html = renderToStaticMarkup(React.createElement(App));
       assert.match(html, /<h1[^>]*>로그인<\/h1>/);

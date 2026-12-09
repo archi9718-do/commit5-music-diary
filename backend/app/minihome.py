@@ -26,8 +26,13 @@ ITEM_KEYS = {item["item_id"]: Path(item["image_path"]).stem.removesuffix("-sprin
 ITEM_NAMES = {item["item_id"]: item["name"] for item in _CATALOG_ITEMS}  # 보상 안내에 쓰는 한글 이름
 ITEM_IDS = {key: item_id for item_id, key in ITEM_KEYS.items()}
 ITEM_PLACEHOLDERS = ", ".join("?" for _ in ITEM_KEYS)
+REWARD_ITEM_IDS = tuple(
+    item["item_id"] for item in _CATALOG_ITEMS
+    if not item.get("outdoor", False) and not item.get("retired", False)
+)
+REWARD_PLACEHOLDERS = ", ".join("?" for _ in REWARD_ITEM_IDS)
 MONTH_PATTERN = r"^\d{4}-(0[1-9]|1[0-2])$"
-# 보상 아이템은 그 달에 아직 받지 않은 전체 아이템 중에서 무작위로 고릅니다. 시험에서는 바꿔 끼웁니다.
+# 보상은 그 달에 아직 받지 않은 실내 아이템 중에서 무작위로 고릅니다.
 REWARD_RNG = random.Random()
 # 등록에 실패한 DB 경로: 기록을 저장할 때마다 전체 이미지의 해시를 다시 계산하지 않도록 기억합니다.
 _failed_databases: set[str] = set()
@@ -76,11 +81,11 @@ def grant_record_reward(con: sqlite3.Connection, record_id: int) -> None:
 
     choices = [row["item_id"] for row in con.execute(
         f"""SELECT item.item_id FROM tb_minihome_item AS item
-            WHERE item.item_id IN ({ITEM_PLACEHOLDERS}) AND NOT EXISTS (
+            WHERE item.item_id IN ({REWARD_PLACEHOLDERS}) AND NOT EXISTS (
                 SELECT 1 FROM tb_minihome_inventory AS owned
                 WHERE owned.user_id = ? AND owned.month = ? AND owned.item_id = item.item_id
             ) ORDER BY item.item_id""",
-        (*ITEM_KEYS, user_id, month),
+        (*REWARD_ITEM_IDS, user_id, month),
     )]
     if not choices:
         return
@@ -107,6 +112,9 @@ class RoomPlacement(BaseModel):
     itemId: str = Field(pattern=r"^[a-z0-9-]+$", max_length=40)
     x: float = Field(ge=0, le=100)
     y: float = Field(ge=0, le=100)
+    flipped: bool = Field(default=False, strict=True)
+    direction: int = Field(default=0, strict=True, ge=0, le=3)
+    layer: int = Field(default=0, strict=True, ge=-1000, le=1000)
 
 
 class RoomSave(BaseModel):
@@ -126,13 +134,20 @@ def _read_rooms(con: sqlite3.Connection, user_id: int, month: str | None = None)
         )
     }
     for row in con.execute(
-        f"""SELECT item.month, item.item_id, item.x, item.y FROM tb_minihome_room_item AS item
+        f"""SELECT item.month, item.item_id, item.x, item.y, item.flipped, item.direction, item.layer FROM tb_minihome_room_item AS item
             JOIN tb_minihome_room_state AS state ON state.user_id = item.user_id AND state.month = item.month
             WHERE item.user_id = ? {where} ORDER BY item.month, item.sort_order""",
         args,
     ):
         if row["item_id"] in ITEM_KEYS:
-            rooms[row["month"]]["placements"].append({"itemId": ITEM_KEYS[row["item_id"]], "x": row["x"], "y": row["y"]})
+            placement = {"itemId": ITEM_KEYS[row["item_id"]], "x": row["x"], "y": row["y"]}
+            if row["flipped"]:
+                placement["flipped"] = True
+            if row["direction"]:
+                placement["direction"] = row["direction"]
+            if row["layer"]:
+                placement["layer"] = row["layer"]
+            rooms[row["month"]]["placements"].append(placement)
     return list(rooms.values())
 
 
@@ -204,8 +219,10 @@ def save_room(
         )
         con.execute("DELETE FROM tb_minihome_room_item WHERE user_id = ? AND month = ?", (user_id, month))
         con.executemany(
-            "INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, sort_order) VALUES (?, ?, ?, ?, ?, ?)",
-            [(user_id, month, item_id, placement.x, placement.y, order)
+            """INSERT INTO tb_minihome_room_item (user_id, month, item_id, x, y, flipped, direction, layer, sort_order)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [(user_id, month, item_id, placement.x, placement.y, int(placement.flipped), placement.direction,
+              placement.layer, order)
              for order, (item_id, placement) in enumerate(zip(item_ids, payload.placements, strict=True))],
         )
         return _read_rooms(con, user_id, month)[0]

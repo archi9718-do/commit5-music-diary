@@ -53,7 +53,7 @@ router = APIRouter(prefix="/api/auth", tags=["로그인"], route_class=_AuthRout
 
 
 class Credentials(BaseModel):
-    login_id: str = Field(pattern=r"^[a-z0-9]{4,20}$")
+    login_id: str = Field(pattern=r"^[A-Za-z0-9]{4,20}$")
     password: SecretStr = Field(min_length=8, max_length=64)
 
 

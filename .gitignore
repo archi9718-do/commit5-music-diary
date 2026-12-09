@@ -40,3 +40,6 @@ hf_cache/
 # Node / 프론트 빌드 결과
 node_modules/
 dist/
+
+# Local previews, logs, screenshots and test output
+/artifacts/

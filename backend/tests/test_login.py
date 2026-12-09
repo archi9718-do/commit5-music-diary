@@ -54,7 +54,22 @@ def test_account_and_session_store_hashes_only(client):
         ) == timedelta(days=30)
 
 
-@pytest.mark.parametrize("value", [credentials("ABCd"), credentials("a@b.com"), credentials("abc"),
+@pytest.mark.parametrize("login_id,password", [("ABCD", "x" * 8), ("MoodWave01", "x" * 64)])
+def test_uppercase_login_id_can_sign_up_and_log_in(client, login_id, password):
+    value = credentials(login_id, password)
+    signed_up = client.post("/api/auth/signup", json=value)
+    assert signed_up.status_code == 201
+    assert signed_up.json()["login_id"] == login_id
+    assert client.post("/api/auth/signup", json=value).status_code == 409
+    assert client.post("/api/auth/logout", headers=bearer(signed_up.json()["token"])).status_code == 204
+    logged_in = client.post("/api/auth/login", json=value)
+    assert logged_in.status_code == 200
+    assert logged_in.json()["login_id"] == login_id
+    assert client.get("/api/me", headers=bearer(logged_in.json()["token"])).json()["login_id"] == login_id
+    assert client.post("/api/auth/login", json=credentials(login_id.lower(), password)).status_code == 401
+
+
+@pytest.mark.parametrize("value", [credentials("a" * 21), credentials("a@b.com"), credentials("abc"),
                                    credentials(password="short!"), credentials(password="x" * 65)])
 def test_invalid_credentials_are_422_without_password_echo(client, value):
     response = client.post("/api/auth/signup", json=value)

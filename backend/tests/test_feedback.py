@@ -95,6 +95,33 @@ def test_like_skip_complete_and_engrave_only_liked_songs():
         assert res.json()["is_engraved"] is False
 
 
+@pytest.mark.parametrize("emotion", ["좋음", "예민함"])
+@pytest.mark.parametrize("orders", [[], [1]])
+def test_direct_recommendation_to_lp_keeps_feedback(emotion, orders):
+    with signed_in_client(main.app) as client:
+        record_id = make_record_with_songs(client, emotion)
+        path = f"/api/records/{record_id}"
+        version = {"draft_version": draft_version(client, record_id)}
+        for order in (1, 2):
+            assert feedback(client, record_id, order, is_completed=True).status_code == 200
+        for order in (1, 3):
+            assert feedback(client, record_id, order, is_liked=True).status_code == 200
+
+        ended = client.post(f"{path}/flow/end", json=version)
+        assert ended.status_code == 200
+        assert ended.json()["flow_ended_at"] is not None
+        assert ended.json()["mood_asked_at"] is None
+        # 반응 페이지·새 기분 질문 없이 좋아요 선택을 바로 새깁니다.
+        result = client.post(f"{path}/engrave", json={**version, "recommend_orders": orders})
+        assert result.status_code == 200
+        saved = client.get(f"{path}/lp?view=saved").json()["songs"]
+        assert [song["is_liked"] for song in saved] == [True, False, True]
+        assert [song["is_completed"] for song in saved] == [True, True, False]
+        assert [song["is_engraved"] for song in saved] == [bool(orders), False, False]
+        history = client.get("/api/me/records").json()["records"]
+        assert len(history) == 1 and history[0]["record_id"] == record_id
+
+
 def test_engrave_selection_and_record_only():
     with signed_in_client(main.app) as client:
         record_id = make_record_with_songs(client)

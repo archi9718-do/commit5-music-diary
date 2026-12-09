@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import {after, before, test} from "node:test";
+import React from "react";
+import {renderToStaticMarkup} from "react-dom/server";
+import {createServer} from "vite";
+import {NICKNAMES, QUESTIONS, QUESTION_ORDER, scoreTaste, typeCode} from "../src/taste.js";
+
+let server, ui, artwork;
+before(async () => {
+  server = await createServer({appType: "custom", optimizeDeps: {noDiscovery: true, include: []},
+    server: {middlewareMode: true, watch: null, ws: false}});
+  ui = await server.ssrLoadModule("/src/App.jsx");
+  artwork = await server.ssrLoadModule("/src/tasteArtwork.jsx");
+});
+after(async () => { await server?.close(); });
+const html = (component, props) => renderToStaticMarkup(React.createElement(component, props));
+
+test("높은 확신 화면은 설명 없이 감정 이름·이미지를 유지하고 확인·직접 선택 동작을 연결한다", () => {
+  for (const [mood, label] of [["good", "좋음"], ["steady", "무난함"], ["low", "가라앉음"], ["tender", "예민함"]]) {
+    const confirmed = [];
+    let manual = 0;
+    const view = ui.EmotionConfirmation({mood, onConfirm: value => confirmed.push(value), onManual: () => manual++});
+    const markup = renderToStaticMarkup(view);
+    assert.ok(markup.includes("오늘 이런 기분이었나요?"));
+    assert.ok(markup.includes(label));
+    assert.ok(markup.includes(`mood-${mood}.webp`));
+    assert.ok(!markup.includes("시제품이 짐작한 감정"));
+    assert.ok(!markup.includes("Claude API") && !markup.includes("Anthropic"));
+    const actions = React.Children.toArray(view.props.children).find(child => child.props.className === "actions");
+    const [confirmButton, manualButton] = React.Children.toArray(actions.props.children);
+    confirmButton.props.onClick();
+    manualButton.props.onClick();
+    assert.deepEqual(confirmed, [mood]);
+    assert.equal(manual, 1);
+  }
+});
+
+test("가입 설명을 제거해도 아이디·비밀번호 길이 안내와 가입 폼은 유지된다", () => {
+  const previousLocation = globalThis.location;
+  globalThis.location = {hash: "#/signup"};
+  try {
+    const markup = html(ui.Auth, {mode: "signup"});
+    assert.ok(!markup.includes("진행자가 알려 준"));
+    assert.ok(!markup.includes("비밀번호는 원문으로 저장하지 않아요"));
+    assert.ok(markup.includes("영문 대·소문자와 숫자 4~20자"));
+    assert.ok(markup.includes("비밀번호는 8~64자로 입력해 주세요"));
+    assert.ok(markup.includes("가입하기"));
+    assert.ok(html(ui.Auth, {mode: "login"}).includes("가입한 아이디와 비밀번호를 입력해요"));
+  } finally { globalThis.location = previousLocation; }
+});
+
+test("전송 아이콘은 빈 글·저장 중 제출을 막고 기존 완료 콜백에 원문을 전달한다", () => {
+  const completed = [];
+  let prevented = 0;
+  for (const [value, busy] of [["  ", false], ["오늘의 기록", true], [" 오늘의 기록 ", false]]) {
+    const form = ui.RecordComposer({value, busy, onComplete: text => completed.push(text)});
+    form.props.onSubmit({preventDefault: () => prevented++});
+    const markup = renderToStaticMarkup(form);
+    assert.ok(markup.includes('type="submit"'));
+    assert.match(markup, /maxlength="300"/i);
+    assert.ok(markup.includes('aria-label="음성으로 기록"'));
+    assert.equal(/class="icon action-icon record-send"[^>]*disabled/.test(markup), busy || !value.trim());
+    const surface = React.Children.toArray(form.props.children)[0];
+    const [field, tools] = React.Children.toArray(surface.props.children);
+    const input = React.Children.toArray(field.props.children)[1];
+    const mic = React.Children.toArray(input.props.children)[1];
+    const send = React.Children.toArray(tools.props.children)[1];
+    assert.equal(mic.props.name, "mic");
+    assert.equal(mic.props.type, undefined); // IconAction의 기본값인 일반 버튼
+    assert.equal(mic.props.disabled, busy);
+    assert.equal(send.props.name, "send");
+    assert.equal(send.props.type, "submit");
+  }
+  assert.equal(prevented, 3);
+  assert.deepEqual(completed, [" 오늘의 기록 "]);
+});
+
+const track = {id: "server:custom_test", title: "검증용 곡", artist: "검증용 가수", reason: "숨길 설명"};
+test("추천은 가수명과 공통 하트를 표시하고 곡별 좋아요·재생 콜백을 유지한다", () => {
+  let likes = 0;
+  const button = ui.LikeButton({track, liked: true, onClick: () => likes++});
+  button.props.onClick();
+  assert.equal(likes, 1);
+  assert.equal(button.props["aria-pressed"], true);
+  assert.ok(renderToStaticMarkup(button).includes('fill="currentColor"'));
+  assert.ok(html(ui.LikeButton, {track}).includes('fill="none"'));
+  const cards = html(ui.RecommendationCards, {items: [track], states: {}, onLike: () => {}, onPlay: () => {}});
+  assert.ok(cards.includes(track.artist));
+  assert.ok(cards.includes('class="icon track-like '));
+  assert.ok(!cards.includes(track.reason));
+});
+
+test("삭제된 반응 화면 주소는 추천 화면으로 연결하고 기존 화면 경로는 유지한다", () => {
+  for (const hash of ["#/react", "#react", "#/react?from=old"]) assert.equal(ui.pageFromHash(hash), "recommend");
+  for (const page of ["recommend", "player", "engrave", "today"]) assert.equal(ui.pageFromHash("#/" + page), page);
+  assert.equal(ui.pageFromHash("#/unknown"), "start");
+  assert.equal(ui.ReviewRows, undefined);
+});
+
+test("기존 나의 LP 주소는 통합 내역으로 연결한다", () => {
+  for (const hash of ["#/my-lp", "#my-lp", "#/my-lp?from=old"]) assert.equal(ui.pageFromHash(hash), "history");
+  assert.equal(ui.pageFromHash("#/emotion-lp"), "emotion-lp");
+});
+
+const historyTrack = {id: "server:custom_history", title: "실제 저장곡", artist: "실제 저장 가수", audioUrl: "/api/audio/custom_history"};
+const historyRecord = day => ({recordId: 7, day, mood: "good", input: `${day} 일기`, queue: [historyTrack], trackIds: [historyTrack.id],
+  tracks: {[historyTrack.id]: {liked: true, engraved: true, completed: true}}});
+
+test("OFF에서는 날짜별 LP·음악·안내 공간을 만들지 않고 캘린더와 나의 LP만 유지한다", () => {
+  for (const status of ["ready", "loading", "error"]) {
+    const markup = html(ui.HistoryLPContent, {month: "2026-12", records: [historyRecord("2026-12-08")], selected: "", today: "2026-12-08", pet: "dog", status});
+    assert.ok(markup.includes('class="calendar"'));
+    assert.ok(markup.includes('id="my-lp-title"'));
+    assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+    for (const text of ['id="selected-day-lp"', "오늘의 LP판", "오늘의 추천 음악", "날짜를 선택해 주세요.", historyTrack.title]) assert.ok(!markup.includes(text));
+    assert.ok(!markup.includes('calendar-day selected'));
+  }
+  const initial = html(ui.HistoryLPView, {owner: "eval01", month: "2026-12", today: "2026-12-08"});
+  assert.ok(!initial.includes('id="selected-day-lp"'));
+});
+
+test("통합 내역은 캘린더·선택일 LP·나의 LP 순서이며 날짜를 바꾸면 그날 저장본만 표시한다", () => {
+  const records = [historyRecord("2026-12-08"), historyRecord("2026-12-07")];
+  for (const selected of ["2026-12-08", "2026-12-07"]) {
+    const markup = html(ui.HistoryLPContent, {month: "2026-12", records, selected, today: "2026-12-08", pet: "dog"});
+    assert.equal((markup.match(/<h1/g) || []).length, 1);
+    assert.ok(markup.includes(selected + " 일기"));
+    assert.ok(!markup.includes(records.find(record => record.day !== selected).input));
+    assert.ok(markup.includes(historyTrack.title) && markup.includes(historyTrack.artist));
+    assert.ok(markup.indexOf('class="calendar"') < markup.indexOf('id="selected-day-lp"'));
+    assert.ok(markup.indexOf('id="selected-day-lp"') < markup.indexOf('id="my-lp-title"'));
+    assert.ok(markup.includes('selected" aria-pressed="true"'));
+    assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+  }
+});
+
+test("기록 없는 날짜·조회 실패·로딩 때 이전 일기와 LP를 잘못 표시하지 않는다", () => {
+  const props = {month: "2026-12", records: [historyRecord("2026-12-07")], selected: "2026-12-06", today: "2026-12-08", pet: "dog"};
+  const empty = html(ui.HistoryLPContent, props);
+  assert.ok(empty.includes("이날은 아직 새겨진 LP가 없어요."));
+  assert.ok(!empty.includes(historyTrack.title) && !empty.includes("2026-12-07 일기"));
+  for (const status of ["loading", "error"]) {
+    const markup = html(ui.HistoryLPContent, {...props, selected: "2026-12-07", status});
+    assert.ok(!markup.includes("2026-12-07 일기"));
+    assert.ok(!markup.includes(historyTrack.title));
+    assert.ok(markup.includes(status === "loading" ? "LP판을 불러오고 있어요." : "다시 불러오기"));
+  }
+});
+
+test("공통 날짜별 LP는 재생 시 선택일을 전달하고 감정별 LP의 기존 열기 동작을 유지한다", () => {
+  let played;
+  const record = historyRecord("2026-12-07");
+  const tree = ui.DailyLP({record, day: record.day, today: "2026-12-08", onPlay: (...args) => played = args});
+  function find(element, type) {
+    for (const child of React.Children.toArray(element?.props?.children)) {
+      if (child.type === type) return child;
+      const nested = find(child, type);
+      if (nested) return nested;
+    }
+  }
+  const saved = find(tree, ui.SavedTracks);
+  saved.props.onPlay([historyTrack], 0);
+  assert.deepEqual(played, [[historyTrack], 0, record.day]);
+  let opened;
+  const shelf = ui.EmotionShelf({onOpen: mood => opened = mood});
+  const grid = React.Children.toArray(shelf.props.children)[1];
+  React.Children.toArray(grid.props.children)[0].props.onClick();
+  assert.equal(opened, "good");
+});
+
+test("오늘의 LP에서 좋아요·새김 표시는 숨겨도 원본 반응 데이터는 유지한다", () => {
+  const record = {queue: [track], trackIds: [track.id], tracks: {[track.id]: {liked: true, engraved: true}}};
+  const before = JSON.stringify(record);
+  const markup = html(ui.SavedTracks, {record, hideReactionLabels: true});
+  assert.ok(markup.includes(track.title) && markup.includes(track.artist));
+  assert.ok(!markup.includes("좋아요") && !markup.includes("새김") && !markup.includes("반응 없음"));
+  assert.ok(html(ui.SavedTracks, {record}).includes("좋아요 · 새김"));
+  assert.equal(JSON.stringify(record), before);
+});
+
+test("12문항은 표시 순서가 바뀌어도 원래 문항의 이미지 키를 사용하며 현재 이미지는 없다", () => {
+  assert.equal(Object.keys(artwork.QUESTION_ARTWORK).length, 12);
+  for (const [position, index] of QUESTION_ORDER.entries()) {
+    const view = ui.TasteQuestion({questionIndex: index, position, onAnswer: () => {}});
+    const image = React.Children.toArray(view.props.children).find(child => child.type === artwork.TasteArtwork);
+    assert.equal(image.key, ".$" + artwork.questionArtworkKey(index));
+    assert.equal(image.props.artwork, artwork.QUESTION_ARTWORK[artwork.questionArtworkKey(index)]);
+    const markup = renderToStaticMarkup(view);
+    assert.ok(markup.includes(QUESTIONS[index].text));
+    assert.ok(!markup.includes('class="taste-artwork"'));
+  }
+});
+
+test("16가지 결과 모두 유형 코드에 이미지 매핑이 있고 미연결 상태는 공간도 남기지 않는다", () => {
+  const seen = new Set();
+  for (let mask = 0; mask < 16; mask++) {
+    const answers = QUESTIONS.map((_, index) => mask & (1 << Math.floor(index / 3)) ? "나" : "가");
+    const taste = {sides: scoreTaste(answers)}, code = typeCode(taste.sides);
+    seen.add(code);
+    assert.deepEqual(artwork.TYPE_ARTWORK[code], {src: null, alt: ""});
+    const markup = html(ui.TasteCard, {taste});
+    assert.ok(markup.includes(NICKNAMES[code]));
+    assert.ok(!markup.includes("당신은"));
+    assert.ok(!markup.includes('class="taste-artwork"'));
+  }
+  assert.equal(seen.size, 16);
+  assert.equal(html(artwork.TasteArtwork, {}), "");
+  assert.equal(html(artwork.TasteArtwork, {artwork: {src: null}}), "");
+});

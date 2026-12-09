@@ -9,6 +9,11 @@
     />
     <title>마음의 방 | 미니홈피</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="room-surface.js" defer></script>
+    <script src="item-art-v2.js" defer></script>
+    <script src="item-art-sheets.js" defer></script>
+    <script src="item-art-seasons.js" defer></script>
+    <script src="room-art.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -53,9 +58,11 @@
                 id="roomStage"
                 role="application"
                 tabindex="0"
-                aria-label="꾸밀 수 있는 나의 방. 아이템을 선택한 후 원하는 위치를 누르세요. 키보드는 Enter를 누르면 가운데에 놓이고, 놓인 아이템은 화살표 키로 옮길 수 있어요."
+                aria-label="꾸밀 수 있는 나의 방. 아이템을 선택한 후 놓을 칸을 누르세요. 키보드는 Enter를 누르면 가운데 빈 칸에 놓이고, 놓인 아이템은 화살표 키로 한 칸씩 옮기고 R 키로 돌릴 수 있어요."
               >
-                <img class="room-art" src="assets/room-spring.png" alt="" draggable="false" />
+                <img class="room-art" alt="" draggable="false" />
+                <svg class="room-grid" id="roomGrid" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+                <svg class="room-footprint" id="roomFootprint" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
                 <div class="room-back-wall" aria-hidden="true"></div>
                 <div class="room-floor" aria-hidden="true"></div>
                 <div class="window window-left" aria-hidden="true"><span></span></div>
@@ -64,15 +71,27 @@
                 <div class="wall-trim" aria-hidden="true"></div>
                 <div class="room-decor decor-vine" aria-hidden="true">✿　❋　✿</div>
                 <div class="room-items" id="roomItems"></div>
-                <div class="room-caption"><span aria-hidden="true">☀</span> 나의 작은 보금자리</div>
                 <div class="room-empty-note" id="roomEmptyNote">
                   <span class="empty-sparkle" aria-hidden="true">✦</span>
                   <strong>아직 방이 비어 있어요</strong>
                   <span>MoodWave에서 받은 아이템을 이곳에 놓아보세요.</span>
                 </div>
               </div>
+              <div class="item-toolbar" id="itemToolbar" role="toolbar" aria-label="고른 아이템 편집" hidden>
+                <div class="item-toolbar-info">
+                  <strong id="itemToolbarName"></strong>
+                  <span id="itemToolbarDirection"></span>
+                </div>
+                <div class="item-toolbar-buttons">
+                  <button class="tool-button tool-round" id="rotateLeftButton" type="button" title="왼쪽으로 돌리기 (Shift+R)" aria-label="왼쪽으로 돌리기">↺</button>
+                  <button class="tool-button tool-round" id="rotateRightButton" type="button" title="오른쪽으로 돌리기 (R)" aria-label="오른쪽으로 돌리기">↻</button>
+                  <button class="tool-button tool-round" id="flipButton" type="button" title="좌우 반전" aria-label="좌우 반전" aria-pressed="false">⇋</button>
+                  <button class="tool-button" id="layerUpButton" type="button" title="다른 아이템보다 앞에 보이기" aria-pressed="false">맨 위로!</button>
+                  <button class="tool-button" id="layerDownButton" type="button" title="다른 아이템보다 뒤에 보이기" aria-pressed="false">맨 아래로!</button>
+                </div>
+              </div>
               <div class="room-footer room-tools">
-                <span class="room-instruction" id="roomPlacementStatus" role="status">아이템을 끌어 옮기거나 ×로 보관함에 돌려놓을 수 있어요.</span>
+                <span class="room-instruction" id="roomPlacementStatus" role="status">아이템을 끌어 다른 칸으로 옮기세요. 아이템을 누르면 방 아래에 돌리기·좌우 반전·맨 위로·맨 아래로 버튼이 나와요.</span>
                 <button class="button button-soft room-inventory-link" id="inventoryToggle" type="button" aria-expanded="false" aria-controls="inventoryCard">아이템 보관함</button>
                 <button class="button button-primary room-placement-button" id="roomPlacementButton" type="button" disabled>배치 완료</button>
               </div>
@@ -159,7 +178,7 @@
         <p class="readonly-label"><span aria-hidden="true">♧</span> 추억 보관함 · 보기 전용</p>
         <div class="room-frame archive-frame">
           <div class="room-stage season-spring has-art" id="archiveStage" aria-label="보관된 미니홈피, 보기 전용">
-            <img class="room-art" src="assets/room-spring.png" alt="" draggable="false" />
+            <img class="room-art" alt="" draggable="false" />
             <div class="room-back-wall" aria-hidden="true"></div>
             <div class="room-floor" aria-hidden="true"></div>
             <div class="window window-left" aria-hidden="true"><span></span></div>
