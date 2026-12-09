@@ -35,7 +35,16 @@ test("이번 주의 기록은 기록한 날의 감정, 지난 빈 날, 아직 �
   assert.ok(markup.includes('<span class="sr-only">목요일 12월 10일</span>'));
   assert.ok(!markup.includes("<li aria-label"), "칸 설명은 aria-label이 아니라 화면 읽기용 숨김 글자로");
   assert.ok(!markup.includes("예민함"));
-  assert.ok(markup.includes("weather-good.webp") && markup.includes("weather-low.webp"));
+  assert.ok(markup.includes("pet-dog-face-good.webp") && markup.includes("pet-dog-face-low.webp"), "기록한 날은 내 캐릭터(기본 강아지)의 감정 얼굴");
+  const cat = html(home.WeekRecords, {records, today: "2026-12-09", pet: "cat"});
+  assert.ok(cat.includes("pet-cat-face-good.webp") && cat.includes("pet-cat-face-low.webp") && !cat.includes("pet-dog-"), "고른 캐릭터로 바뀜");
+  const hamster = html(home.WeekRecords, {records: [{day: "2026-12-08", mood: "tender"}], today: "2026-12-09", pet: "hamster"});
+  assert.ok(hamster.includes("pet-hamster-face-tender.webp"));
+  assert.equal((markup.match(/home-day-blank/g) ?? []).length, 5, "기록 없는 날은 빈 동그라미");
+  assert.ok(markup.includes('class="home-day-mood" aria-hidden="true">좋음<') && markup.includes(">가라앉음<"), "기록한 날은 감정 이름도 보임");
+  assert.equal((markup.match(/class="home-day-dow"/g) ?? []).length, 7, "칸마다 요일 글자");
+  for (const gone of ["주차", "cal-ring", "cal-head", "home-day-date", '"sat"', '"sun"'])
+    assert.ok(!markup.includes(gone), `달력 요소 없음: ${gone}`);
 });
 
 test("홈은 기록하기와 감정LP·내역·미니홈피 바로가기를 연결한다", () => {

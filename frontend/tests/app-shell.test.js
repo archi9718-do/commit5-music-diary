@@ -37,10 +37,29 @@ test("헤더: 홈은 로고 판 그림과 마이페이지 버튼, 다른 화면�
   assert.ok(!header({page: "login", loggedIn: false}).includes('aria-label="마이페이지"'));
 });
 
-test("하단 탭과 첫 화면 설정은 다시 생기지 않는다", () => {
+test("하단바는 메인(홈)과 로그인 전 화면에는 없고, 기능 화면에만 보인다", () => {
+  assert.ok(!ui.showsTabs("start", true), "메인(홈)에는 하단바 없음");
+  for (const page of ["login", "signup", "risk", "audio-library"]) assert.ok(!ui.showsTabs(page, true), page);
+  for (const page of ["record", "history", "my-lp", "minihome", "me", "today", "recommend", "player", "emotion-lp"]) {
+    assert.ok(ui.showsTabs(page, true), page);
+    assert.ok(!ui.showsTabs(page, false), `${page} 로그인 전`);
+  }
+});
+
+test("하단바는 지금 보는 화면의 칸을 강조한다", () => {
+  assert.equal(ui.activeTab("record"), "record");
+  assert.equal(ui.activeTab("recommend"), "record");
+  assert.equal(ui.activeTab("history"), "history");
+  assert.equal(ui.activeTab("my-lp"), "my-lp");
+  assert.equal(ui.activeTab("emotion-lp"), "my-lp");
+  assert.equal(ui.activeTab("replay", "my-lp"), "my-lp");
+  assert.equal(ui.activeTab("replay", "history"), "history");
+  assert.equal(ui.activeTab("replay", "record"), "record");
+  assert.equal(ui.activeTab("minihome"), "minihome");
+  assert.equal(ui.activeTab("me"), "me");
+});
+
+test("첫 화면 설정은 다시 생기지 않는다", () => {
   const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
-  assert.ok(!app.includes("bottom-nav") && !css.includes(".bottom-nav"));
-  assert.ok(!app.includes("주 메뉴"));
   assert.ok(!app.includes("기록 시작 버튼을 누르면"));
 });
