@@ -2,7 +2,45 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {request} from "../src/api.js";
 import {hasCompletedPlayback} from "../src/domain.js";
-import {moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "../src/postListening.js";
+import {finishListeningForLP, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "../src/postListening.js";
+
+test("추천에서 LP로 갈 때 좋아요 저장을 기다리고 새 질문 없이 서버의 저장 상태를 전달한다", async () => {
+  const events = [];
+  const lp = {draft_version: 4, mood_after: null, songs: [{song_id: "custom_001", is_liked: true, is_completed: true}]};
+  let saveLike;
+  const reactions = {current: new Promise(resolve => {saveLike = resolve;})};
+  const api = async (path, method, body) => {
+    events.push(path);
+    if (path.endsWith("/flow/end")) {
+      assert.equal(method, "POST");
+      assert.deepEqual(body, {draft_version: 4});
+      return {should_ask_mood: true};
+    }
+    assert.equal(path, "/records/7/lp");
+    return lp;
+  };
+  let prepared;
+  const pending = {current: false};
+  const first = runAfterReactions(pending, reactions, async () => {
+    prepared = await finishListeningForLP(api, 7, 4);
+  }, assert.fail, () => {});
+  await runAfterReactions(pending, reactions, assert.fail, assert.fail, () => {});
+  assert.deepEqual(events, []);
+  saveLike();
+  await first;
+  assert.deepEqual(events, ["/records/7/flow/end", "/records/7/lp"]);
+  assert.equal(prepared, lp);
+  assert.equal(prepared.songs[0].is_liked, true);
+});
+
+test("LP 이동은 저장 실패·초안 변경을 숨기지 않고 떠난 화면에는 결과를 적용하지 않는다", async () => {
+  await assert.rejects(finishListeningForLP(async () => {throw new Error("offline");}, 1, 4), /offline/);
+  const api = async path => path.endsWith("/lp") ? {draft_version: 5} : {};
+  await assert.rejects(finishListeningForLP(api, 1, 4), /기록이 바뀌었어요/);
+  const calls = [];
+  assert.equal(await finishListeningForLP(async path => {calls.push(path); return {};}, 1, 4, () => false), null);
+  assert.deepEqual(calls, ["/records/1/flow/end"]);
+});
 
 test("reload and returning from another tab can open a granted unanswered question", () => {
   const tab = new Map();

@@ -1,13 +1,15 @@
 import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
-import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, canReview, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
+import {TasteArtwork, QUESTION_ARTWORK, TYPE_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
+import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
 import {createPetSaver} from "./pet.js";
+import {selectedHistoryDay, toggleHistoryDay, watchHistoryMonth} from "./historyLP.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
 import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
-import {isStaleDraft, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
+import {isStaleDraft, finishListeningForLP, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
 
 const PAGES={
   start:["시작","시작"],
@@ -17,7 +19,7 @@ const PAGES={
   record:["오늘의 기록","감정 기록"], consent:["음성 녹음 동의","감정 기록"], voice:["음성 녹음","감정 기록"],
   loading:["감정 분석 중","감정 확인"], high:["오늘 이런 기분이었나요?","감정 확인"], medium:["어느 쪽에 더 가까울까요?","감정 확인"],
   low:["어떤 감정에 가까운가요?","감정 확인"], manual:["지금 마음을 직접 골라주세요","감정 확인"],
-  recommend:["오늘의 추천 음악","음악 감상"], player:["음악 감상","음악 감상"], replay:["음악 감상","LP 기록"], "my-lp":["나의 LP","LP 기록"], "emotion-lp":["감정별 LP","LP 기록"], react:["곡에 반응 남기기","음악 감상"], complete:["감상 완료","음악 감상"],
+  recommend:["오늘의 추천 음악","음악 감상"], player:["음악 감상","음악 감상"], replay:["음악 감상","LP 기록"], "emotion-lp":["감정별 LP","LP 기록"], complete:["감상 완료","음악 감상"],
   engrave:["LP 새김 확인","LP 기록"], engraved:["LP 새김 완료","LP 기록"], today:["오늘의 LP판","LP 기록"], history:["날짜별 기록","LP 기록"],
   me:["마이페이지","나의 기록"], "monthly-mood":["월간 감정 분석","나의 기록"], "monthly-music":["월간 음악 취향","나의 기록"], daytype:["Day Type","나의 기록"],
   heard:["이렇게 들었어요","감정 확인"], survey:["평가 설문","나의 기록"], withdraw:["회원 탈퇴","나의 기록"],
@@ -25,16 +27,23 @@ const PAGES={
   failure:["감정을 분석하지 못했어요","예외 및 안내"], risk:["도움을 받을 수 있어요","예외 및 안내"], error:["문제가 발생했어요","예외 및 안내"],
 };
 const PUBLIC_PAGES=["start","login","signup"]; // 로그인 없이 볼 수 있는 화면 (등록 음원은 상용 곡이라 로그인 필요)
-const TABS=[["record","기록","pencil"],["history","내역","list"],["my-lp","나의 LP","disc"],["minihome","미니홈피","home"],["me","마이","user"]];
+const TABS=[["record","기록","pencil"],["history","내역","list"],["minihome","미니홈피","home"],["me","마이","user"]];
 const STORE="moodwave.mvp.records.v1";
 const PREF="moodwave.mvp.entry.v1";
 const MAX_RECORDING_SECONDS=10;
 const DAY_NAMES={"가라앉음":"가라앉은 날","예민함":"예민한 날","좋음":"좋은 날","무난함":"무난한 날"};
 function TasteCard({taste}){
-  return <div className="surface center taste-card"><p>당신은 <strong>{Object.values(taste.sides).join("·")}</strong></p><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
+  return <div className="surface center taste-card"><TasteArtwork key={typeCode(taste.sides)} artwork={TYPE_ARTWORK[typeCode(taste.sides)]}/><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {SIDE_COPY[side]}</span></li>)}</ul></div>;
 }
-const route=()=>{const key=location.hash.replace(/^#\/?/,"").split("?")[0];return Object.hasOwn(PAGES,key)?key:"start";};
+function pageFromHash(hash){
+  const key=hash.replace(/^#\/?/,"").split("?")[0];
+  // 이전 링크는 추천 화면으로 넘기되, 삭제한 화면은 등록하지 않습니다.
+  if(key==="react")return "recommend";
+  if(key==="my-lp")return "history";
+  return Object.hasOwn(PAGES,key)?key:"start";
+}
+const route=()=>pageFromHash(location.hash);
 const fresh=()=>({input:"",mood:null,mode:"text",response:"",askMood:false,tracks:{},engrave:[],queue:[],recordId:null,demo:false,replacing:false,saved:false});
 const emptyResult={kind:"low",candidates:[]};
 const savedTrack=(record,id)=>record?.queue?.find(track=>track.id===id)??getTrack(id);
@@ -48,7 +57,7 @@ function Icon({name,size=19,fill,...props}){
   return <LineIcon name={name} size={size} fill={fill} {...props}/>;
 }
 function LineIcon({name,size,fill="none",...props}){
-  const paths={note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,home:<><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
+  const paths={send:<><path d="m21 3-7 18-4-7-7-4 18-7Z"/><path d="m10 14 6-6"/></>,note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,home:<><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
   return <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...props}>{paths[name]}</svg>;
 }
 // 픽셀아트 이미지는 public/images/에 넣으면 바로 쓰이고, 파일이 없으면 CSS·SVG로 만든 임시 그림을 보여 줌
@@ -76,23 +85,71 @@ function LP({small=false,playing=false,done=false}) {
 }
 // 서버 추천곡(id "server:custom_001")은 화면 시연 곡(previewId)의 커버를 빌려 씀
 function Cover({track}){const id=track?.previewId??track?.id;return <span className={`cover ${track?.theme??""}`} aria-hidden="true"><Art key={id} src={`${IMG}cover-${id}.webp`}><span/></Art></span>;}
-const BANNER_BY_PAGE={login:"record",signup:"record",player:"player",replay:"player",today:"today","my-lp":"today","emotion-lp":"today",engrave:"today",engraved:"today",history:"history"};
+const BANNER_BY_PAGE={login:"record",signup:"record",player:"player",replay:"player",today:"today","emotion-lp":"today",engrave:"today",engraved:"today",history:"history"};
 const BANNER_BY_GROUP={"감정 기록":"record","감정 확인":"record","음악 감상":"recommend","LP 기록":"today","나의 기록":"history","예외 및 안내":"recommend"};
 const bannerFor=page=>page==="start"||page==="minihome"?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
 function Banner({name}){return <div className={`banner banner-${name}`} aria-hidden="true"><Art src={`${IMG}banner-${name}.webp`}/></div>;}
 function Btn({children,variant="primary",className="",...props}){return <button type="button" className={`btn ${variant} ${className}`} {...props}>{children}</button>;}
+function IconAction({name,label,size=22,className="",type="button",...props}){
+  return <button type={type} className={`icon action-icon ${className}`} aria-label={label} title={label} {...props}><Icon name={name} size={size}/></button>;
+}
+function LikeButton({track,liked=false,onClick,disabled=false}){
+  return <button type="button" className={`icon track-like ${liked?"liked":""}`} disabled={disabled}
+    aria-label={`${track.title} ${liked?"좋아요 취소":"좋아요"}`} aria-pressed={liked} onClick={onClick}>
+    <LineIcon name="heart" size={20} fill={liked?"currentColor":"none"}/>
+  </button>;
+}
+function RecordComposer({value,busy=false,onChange,onComplete,onVoice,children}){
+  function submit(event){
+    event.preventDefault();
+    if(!busy&&value.trim())onComplete(value);
+  }
+  return <form onSubmit={submit} aria-busy={busy}>
+    <div className="surface record-composer">
+      <div className="field"><label className="field-title" htmlFor="record-text"><Icon name="note" size={18}/>오늘 있었던 일</label>
+        <div className="record-input"><textarea id="record-text" value={value} maxLength={300} rows={6}
+          onChange={event=>onChange(event.target.value)} placeholder="오늘은 어떤 기분이었나요?" aria-describedby="record-count"/>
+          <IconAction name="mic" label="음성으로 기록" className="record-mic" disabled={busy} onClick={onVoice}/>
+        </div>
+      </div>
+      <div className="record-tools"><span id="record-count">{value.length} / 300</span>
+        <IconAction type="submit" name="send" label={busy?"기록을 저장하는 중":"기록 완료"} className="record-send" disabled={busy||!value.trim()}/>
+      </div>
+    </div>
+    <div className="actions">{children}</div>
+  </form>;
+}
+function RecommendationCards({items,states,onLike,onPlay}){
+  return <div className="cards">{items.map((track,index)=><div key={track.id} className="track-card">
+    <Cover track={track}/><div className="track-body"><strong>{track.title}</strong><small>{track.artist}</small></div>
+    <LikeButton track={track} liked={!!states[track.id]?.liked} onClick={()=>onLike(track.id)}/>
+    <button type="button" className="icon play" aria-label={`${track.title} 재생 화면`} onClick={()=>onPlay(index)}><Icon name="play" size={17}/></button>
+  </div>)}</div>;
+}
+function TasteQuestion({questionIndex,position,onAnswer}){
+  const question=QUESTIONS[questionIndex],artworkKey=questionArtworkKey(questionIndex);
+  return <><Heading title={question.text} desc={`${position+1} / ${QUESTIONS.length}`}/>
+    <TasteArtwork key={artworkKey} artwork={QUESTION_ARTWORK[artworkKey]}/>
+    <div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=>
+      <Btn key={`${questionIndex}-${choice}`} variant="secondary" onClick={()=>onAnswer(choice)}>{text}</Btn>)}</div></>;
+}
 function MoodIcon({id,size=22}){const m=moodInfo(id),[failed,setFailed]=useState(false);return failed?m.symbol:<img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;}
 function Mood({id}){const m=moodInfo(id); return <span className="mood" style={{"--mood":m.color,"--mood-ink":m.hue}}><span><MoodIcon id={id}/></span>{m.label}</span>;}
 function MoodSelect({ids=MOODS.map(x=>x.id),active=null,onPick,stack=false}){
   return <div className={stack?"mood-grid stack":"mood-grid"}>{ids.map(id=><button key={id} type="button" className={`mood-choice ${active===id?"is-selected":""}`} aria-pressed={active===id} onClick={()=>onPick(id)}><Mood id={id}/>{active===id&&<Icon name="check" size={17}/>}</button>)}</div>;
 }
 function MoodConfirm({id}){const m=moodInfo(id);return <span className="mood mood-confirm" style={{"--mood":m.color,"--mood-ink":m.hue}}>확정 감정 · {m.label}</span>;}
+function EmotionConfirmation({mood,onConfirm,onManual}){
+  return <><Heading title={PAGES.high[0]}/><LP/>
+    <div className="analysis-result"><strong><MoodIcon id={mood} size={36}/>{moodInfo(mood).label}</strong></div>
+    <div className="actions"><Btn onClick={()=>onConfirm(mood??"steady")}>맞아요</Btn><Btn variant="secondary" onClick={onManual}>다른 감정이에요</Btn></div></>;
+}
 function Notice({children,kind=""}){return <p className={`notice ${kind}`}>{children}</p>;}
 // 빈 화면·실패 화면의 그림. 그림을 못 불러오면 자리를 차지하지 않는다.
 function SpotArt({name,className="empty-art"}){return <span className={className} aria-hidden="true"><Art src={`${IMG}${name}.webp`}/></span>;}
 function Heading({title,desc}){return <div className="heading"><h1 tabIndex={-1}>{title}</h1>{desc&&<p>{desc}</p>}</div>;}
 function MonthSelect({month,onChange}){return <div className="month-picker"><button className="icon" aria-label="이전 달" onClick={()=>onChange(shiftMonth(month,-1))}><Icon name="prev"/></button><strong>{monthLabel(month)}</strong><button className="icon" aria-label="다음 달" onClick={()=>onChange(shiftMonth(month,1))}><Icon name="next"/></button></div>;}
-// 내역 달력: 기록한 날에는 내 캐릭터가 그날 감정의 얼굴로 나오고, 날짜를 누르면 아래에 그날 요약
+// 내역 달력: 기록한 날의 감정을 표시하고, 날짜를 누르면 아래 LP판을 바꿉니다.
 const WEEKDAYS=["일","월","화","수","목","금","토"];
 function HistoryCalendar({month,records,today,pet,selected,onSelect}){
   return <div className="calendar"><div className="calendar-head" aria-hidden="true">{WEEKDAYS.map(d=><span key={d}>{d}</span>)}</div>
@@ -101,36 +158,79 @@ function HistoryCalendar({month,records,today,pet,selected,onSelect}){
         aria-label={`${dateLabel(c.day)}${c.day===today?" 오늘":""} ${c.record?`${moodInfo(c.record.mood).label} 기록`:"기록 없음"}`} onClick={()=>onSelect(c.day)}>
         <span className="calendar-date">{c.date}</span>{c.record&&<img src={`${IMG}pet-${pet}-face-${moodInfo(c.record.mood).id}.webp`} alt="" draggable="false"/>}</button>)}</div>)}</div>;
 }
-// 달력에서 고른 날: 기록이 있으면 캐릭터 전신 그림과 요약, 없으면 빈 날 그림
-// 날짜를 누른 뒤 요약 카드가 하단 탭에 가리면 보이는 곳까지 내림(처음 열 때는 움직이지 않음)
+// 날짜를 직접 선택했을 때만 선택한 LP 영역으로 스크롤합니다.
 function revealCalendarDay(){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
     const smooth=!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    document.querySelector(".calendar-panel")?.scrollIntoView({block:"nearest",behavior:smooth?"smooth":"auto"});
+    document.querySelector("#selected-day-lp")?.scrollIntoView({block:"nearest",behavior:smooth?"smooth":"auto"});
   }));
 }
-function CalendarDay({day,record,today,pet,onOpen,onStart}){
-  if(!record)return <div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>{dateLabel(day)}에는 기록이 없어요.</p>{day===today&&<Btn onClick={onStart}>오늘을 기록하기</Btn>}</div>;
-  const song=savedTrack(record,(record.trackIds??[]).find(id=>record.tracks?.[id]?.engraved)??record.trackIds?.[0]);
-  return <div className="surface calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-body-${moodInfo(record.mood).id}.webp`} alt="" draggable="false"/>
-    <div className="calendar-summary"><span className="history-top"><strong>{dateLabel(day)}</strong><Mood id={record.mood}/></span><p>{record.input||"감정만 기록했어요."}</p>{song&&<small>{song.title}</small>}</div>
-    <Btn onClick={onOpen}>{day===today?"오늘의 LP판 보기":"그날의 LP판 보기"}</Btn></div>;
-}
-function ReviewRows({items,states,onAction}) {
-  return <div className="cards">{items.map(t=>{const s=states[t.id]??{};return <div className="track-card reaction-card" key={t.id}><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>{s.completed?"완청":"아직 완청하지 않음"}</small></div><div className="track-controls"><button className={`mini-like ${s.liked?"liked":""}`} aria-label={`${t.title} ${s.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!s.liked} onClick={()=>onAction(t.id,"like")}><Icon name="heart" size={20} fill={s.liked?"currentColor":"none"}/></button></div></div>})}</div>;
-}
 // 나의 LP·내역의 저장한 곡 목록: 재생 버튼을 누르면 그 곡부터 음악 감상 화면(다시 듣기)으로 감
-function SavedTracks({record,onPlay}){
+function SavedTracks({record,onPlay,hideReactionLabels=false}){
   const tracks=(record.trackIds??[]).map(id=>[id,savedTrack(record,id)]).filter(([,t])=>t);
   const playable=tracks.map(([,t])=>t).filter(trackAudioSource); // 다시 듣기 목록에는 재생할 수 있는 곡만
   return <div className="cards">{tracks.map(([id,t])=>{const s=record.tracks[id]??{};
-    return <div className="saved-track" key={id}><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong><small>{[s.completed&&"완청",s.liked&&"좋아요",s.engraved&&"새김"].filter(Boolean).join(" · ")||"반응 없음"}</small></div>
+    const status=hideReactionLabels?(s.completed?"완청":""):[s.completed&&"완청",s.liked&&"좋아요",s.engraved&&"새김"].filter(Boolean).join(" · ")||"반응 없음";
+    return <div className="saved-track" key={id}><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong>{t.artist&&<small>{t.artist}</small>}{status&&<small>{status}</small>}</div>
       {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</div>;})}</div>;
 }
-// 나의 LP의 감정별 LP 4장: 표지(LP판이 비죽 나온 그림)를 누르면 그 감정의 LP 10곡으로
+// 오늘의 LP판과 내역의 날짜별 LP가 같은 기록·음악 컴포넌트를 사용합니다.
+function DailyLP({record,day,today,onPlay,embedded=false,reward=null,children}){
+  const isToday=day===today,Title=embedded?"h2":"h1",MusicTitle=embedded?"h3":"h2";
+  return <>
+    <div className={`heading${embedded?" compact":""}`}><Title tabIndex={-1}>{isToday?"오늘의 LP판":"그날의 LP판"}</Title><p>{day.slice(0,4)}년 {dateLabel(day)}</p></div>
+    {reward}
+    {record?<><div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={record.mood}/><p>{record.input||"감정만 기록했어요."}</p></div></div>
+      {record.response&&<p className="daily-response">감상 후 기분 · <strong>{record.response}</strong></p>}</div>
+      <MusicTitle className="section-title">{isToday?"오늘의 추천 음악":"그날의 추천 음악"}</MusicTitle>
+      <SavedTracks record={record} hideReactionLabels={isToday} onPlay={(tracks,index)=>onPlay(tracks,index,record.day)}/>
+    </>:<div className="empty"><p>이날은 아직 새겨진 LP가 없어요.</p></div>}
+    {children}
+  </>;
+}
+// 캘린더에서 고른 하루의 LP와 별도로, 내가 모은 감정별 LP 네 장을 보여 줍니다.
 function EmotionShelf({onOpen}){
-  return <><Heading title="나의 LP" desc="감정마다 대표곡 10곡으로 시작해요. 좋아요를 눌러 새긴 곡이 앞자리부터 채워져요."/>
-    <div className="emotion-shelf">{MOODS.map(m=><button key={m.id} type="button" className="emotion-record" aria-label={`${m.label} LP 열기`} onClick={()=>onOpen(m.id)}><img src={`${IMG}lp-record-${m.id}.png`} alt="" width="252" height="160" draggable="false"/></button>)}</div></>;
+  return <section className="history-shelf" aria-labelledby="my-lp-title"><h2 className="section-title" id="my-lp-title">나의 LP</h2>
+    <div className="emotion-shelf">{MOODS.map(m=><button key={m.id} type="button" className="emotion-record" aria-label={`${m.label} LP 열기`} onClick={()=>onOpen(m.id)}><img src={`${IMG}lp-record-${m.id}.png`} alt="" width="252" height="160" draggable="false"/></button>)}</div></section>;
+}
+function HistoryLPContent({month,onMonthChange,records,selected,today,pet,onSelect,onPlay,onOpenEmotion,onRewrite,onStart,onDelete,busy=false,status="ready",onRetry,rewardFor}){
+  const record=records.find(item=>item.day===selected);
+  return <><Heading title="날짜별 기록"/><MonthSelect month={month} onChange={onMonthChange}/>
+    <HistoryCalendar month={month} records={records} today={today} pet={pet} selected={selected} onSelect={onSelect}/>
+    {selected&&<section id="selected-day-lp" className="history-selected-lp" aria-label="선택한 날짜의 LP판" aria-live="polite" aria-busy={status==="loading"}>
+      {status!=="ready"?<><div className="heading compact"><h2>선택한 날짜의 LP판</h2></div>
+        {status==="loading"?<p className="notice" role="status">LP판을 불러오고 있어요.</p>
+          :<div className="empty"><p role="alert">LP판을 불러오지 못했어요.</p><button type="button" className="link" onClick={onRetry}>다시 불러오기</button></div>}</>
+        :<DailyLP key={selected} embedded record={record} day={selected} today={today} onPlay={onPlay} reward={record&&rewardFor?.(record)}>
+          {record?<div className="actions">{selected===today&&<Btn disabled={busy} onClick={onRewrite}>재기록하기</Btn>}
+            <button type="button" className="link danger" disabled={busy} onClick={()=>onDelete(record)}>이 기록 삭제</button></div>
+            :selected===today&&<div className="actions"><Btn disabled={busy} onClick={onStart}>오늘을 기록하기</Btn></div>}
+        </DailyLP>}
+    </section>}
+    <EmotionShelf onOpen={onOpenEmotion}/>
+  </>;
+}
+function HistoryLPView({owner,month,today,refreshKey,read=request,...props}){
+  const key=`${owner}:${month}`;
+  const [state,setState]=useState(null),[attempt,setAttempt]=useState(0);
+  const [selection,setSelection]=useState(null);
+  useEffect(()=>{setSelection(null);},[owner,month]);
+  useEffect(()=>{
+    if(!owner)return;
+    setState({key,refreshKey,status:"loading",records:[]});
+    return watchHistoryMonth(read,month,
+      records=>setState({key,refreshKey,status:"ready",records}),
+      ()=>setState({key,refreshKey,status:"error",records:[]}));
+  },[owner,month,refreshKey,attempt,read]);
+  const current=state?.key===key&&state.refreshKey===refreshKey?state:{status:"loading",records:[]};
+  const selected=selection?.owner===owner?selectedHistoryDay(month,selection.day):"";
+  function selectDay(day){
+    const next=toggleHistoryDay(selected,day);
+    setSelection({owner,day:next});
+    props.onSelect?.(next);
+  }
+  return <HistoryLPContent {...props} month={month} selected={selected} today={today} records={current.records}
+    onSelect={selectDay} status={current.status} onRetry={()=>setAttempt(old=>old+1)}/>;
 }
 // 감정별 LP 한 장: 표지와 10곡. 재생하면 다시 듣기 화면으로(기록을 바꾸지 않음)
 function EmotionLP({mood,onPlay}){
@@ -153,7 +253,7 @@ function EmotionLP({mood,onPlay}){
       :<ol className="cards emotion-tracks">{tracks.map(t=><li className="saved-track" key={t.slot}><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong><small>{[t.artist,t.engraved&&"내가 새긴 곡"].filter(Boolean).join(" · ")||"대표곡"}</small></div>
         {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</li>)}</ol>}</>;
 }
-function Player({queue,index,onIndex,onAction,onReview,states={},autoStart=false,onAutoStarted,replay=false,desc}){
+function Player({queue,index,onIndex,onAction,onRecommend,states={},autoStart=false,onAutoStarted,replay=false,desc}){
   const audio=useRef(null),track=queue[index],trackId=track?.id;
   const source=trackAudioSource(track);
   const [time,setTime]=useState(0),[duration,setDuration]=useState(0),[playing,setPlaying]=useState(false),[issue,setIssue]=useState("");
@@ -168,7 +268,7 @@ function Player({queue,index,onIndex,onAction,onReview,states={},autoStart=false
   },[trackId,source]);
   if(!track)return null;
   const toggle=()=>{const a=audio.current;if(!a)return;if(!a.paused){a.pause();return;}a.play().catch(()=>{if(audio.current===a)setIssue("재생을 시작하지 못했어요. 잠시 후 다시 눌러주세요.");});};
-  const move=offset=>{const next=index+offset;if(next<0||next>=queue.length){onReview();return;}auto.current=!!audio.current&&!audio.current.paused;onIndex(next);};
+  const move=offset=>{const next=index+offset;if(next<0||next>=queue.length){onRecommend();return;}auto.current=!!audio.current&&!audio.current.paused;onIndex(next);};
   const end=event=>{
     setPlaying(false);
     const {played,duration}=event.currentTarget;
@@ -180,7 +280,7 @@ function Player({queue,index,onIndex,onAction,onReview,states={},autoStart=false
   return <><Heading title="음악 감상" desc={desc??(source&&!track.audioUrl?"시연용 합성 음원을 재생해요.":undefined)}/><LP playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
     {source&&<audio key={`${trackId}:${source}`} ref={audio} src={source} preload="metadata" onPlay={()=>{setPlaying(true);setIssue("");}} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>{setPlaying(false);setIssue("음원을 불러오지 못했어요.");checkSessionAfterAudioError();}}/>}
     <label className="seek"><span className="sr-only">재생 위치</span><input type="range" aria-label="재생 위치" min="0" max={duration} step=".1" disabled={!duration} value={Math.min(time,duration)} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setTime(Number(e.target.value));}}/><span className="seek-time">{clock(time)} / {clock(duration)}</span></label>
-    <div className="player-actions">{/* 하트와 같은 너비의 빈칸: 재생 버튼을 가운데에 둠 */}{!replay&&<span className="player-spacer" aria-hidden="true"/>}<button className="icon step" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="rewind"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} disabled={!source} onClick={toggle}><Icon name={playing?"pause":"play"} size={27}/></button><button className="icon step" aria-label={!replay&&index===queue.length-1?"곡에 반응 남기기":"다음 곡"} disabled={replay&&index===queue.length-1} onClick={()=>move(1)}><Icon name="forward"/></button>{!replay&&<>{/* 듣는 중에도 바로 좋아요·좋아요 취소 */}<button className={`icon queue-like player-like ${states[trackId]?.liked?"liked":""}`} aria-label={`${track.title} ${states[trackId]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!states[trackId]?.liked} onClick={()=>onAction(trackId,"like")}><Icon name="heart" size={22} fill={states[trackId]?.liked?"currentColor":"none"}/></button></>}</div>
+    <div className="player-actions">{/* 하트와 같은 너비의 빈칸: 재생 버튼을 가운데에 둠 */}{!replay&&<span className="player-spacer" aria-hidden="true"/>}<button className="icon step" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="rewind"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} disabled={!source} onClick={toggle}><Icon name={playing?"pause":"play"} size={27}/></button><button className="icon step" aria-label={!replay&&index===queue.length-1?"추천 음악으로 돌아가기":"다음 곡"} disabled={replay&&index===queue.length-1} onClick={()=>move(1)}><Icon name="forward"/></button>{!replay&&<>{/* 듣는 중에도 바로 좋아요·좋아요 취소 */}<button className={`icon queue-like player-like ${states[trackId]?.liked?"liked":""}`} aria-label={`${track.title} ${states[trackId]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!states[trackId]?.liked} onClick={()=>onAction(trackId,"like")}><Icon name="heart" size={22} fill={states[trackId]?.liked?"currentColor":"none"}/></button></>}</div>
     <p className="counter">{index+1} / {queue.length}</p>{!source?<Notice kind="warn">현재 이 음원은 재생할 수 없어요.</Notice>:issue&&<Notice kind="warn">{issue}</Notice>}</>;
 }
 function Voice({onAnalyze,onFail,onBack}){
@@ -215,7 +315,7 @@ function Voice({onAnalyze,onFail,onBack}){
   <div className="actions">{status==="recording"?<Btn onClick={stop}>녹음 종료</Btn>:status==="done"?<><Btn onClick={()=>{const blob=new Blob(chunks.current,{type:chunks.current[0]?.type||"audio/webm"});chunks.current=[];if(onAnalyze(blob)===false){setStatus("idle");setSeconds(0);}}}>기록 완료</Btn><Btn variant="secondary" disabled={busy} onClick={start}>다시 녹음하기</Btn></>:<Btn disabled={busy} onClick={start}>{busy?"권한 확인 중":"녹음 시작"}</Btn>}<button className="link" onClick={onBack}>글로 기록하기</button></div></>;
 }
 
-const LOGIN_ID=/^[a-z0-9]{4,20}$/;
+const LOGIN_ID=/^[A-Za-z0-9]{4,20}$/;
 const connectionMessage=error=>error instanceof TypeError?"서버에 연결할 수 없어요. 백엔드 실행 상태를 확인해 주세요.":error.message;
 function Auth({mode,onSignedIn,onSwitch}){
   const signup=mode==="signup";
@@ -225,25 +325,26 @@ function Auth({mode,onSignedIn,onSwitch}){
   async function submit(e){
     e.preventDefault();
     const id=loginId.trim();
-    if(!LOGIN_ID.test(id)){setError("아이디는 영문 소문자와 숫자 4~20자예요.");return;}
+    if(!LOGIN_ID.test(id)){setError("아이디는 영문 대·소문자와 숫자 4~20자예요.");return;}
     if(password.length<8||password.length>64){setError("비밀번호는 8~64자예요.");return;}
     if(signup&&password!==confirm){setError("비밀번호 확인이 달라요. 같은 비밀번호를 두 번 입력해 주세요.");return;}
     setBusy(true);setError("");
     try{await onSignedIn(mode,{login_id:id,password});}
-    catch(err){setError(err.status===422?"아이디는 영문 소문자와 숫자 4~20자, 비밀번호는 8~64자예요.":connectionMessage(err));setBusy(false);}
+    catch(err){setError(err.status===422?"아이디는 영문 대·소문자와 숫자 4~20자, 비밀번호는 8~64자예요.":connectionMessage(err));setBusy(false);}
   }
-  return <><Heading title={signup?"회원가입":"로그인"} desc={signup?"진행자가 알려 준 평가용 아이디(eval01 등)와 내가 정한 비밀번호로 가입해요.":"가입한 아이디와 비밀번호를 입력해요."}/>
+  return <><Heading title={signup?"회원가입":"로그인"} desc={signup?undefined:"가입한 아이디와 비밀번호를 입력해요."}/>
     {withdrawn&&<Notice>회원 탈퇴를 마쳤어요. 그동안 MoodWave를 써 주셔서 고마워요.</Notice>}
     <form className="surface auth-form" onSubmit={submit} noValidate>
       <label className="field">아이디<input name="login_id" value={loginId} onChange={e=>setLoginId(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby="login-id-hint" required/></label>
-      <p className="small" id="login-id-hint">영문 소문자와 숫자 4~20자</p>
-      <label className="field">비밀번호<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete={signup?"new-password":"current-password"} required/></label>
+      <p className="small" id="login-id-hint">영문 대·소문자와 숫자 4~20자 (대소문자 구분)</p>
+      <label className="field">비밀번호<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete={signup?"new-password":"current-password"} aria-describedby="password-hint" minLength={8} maxLength={64} required/></label>
+      <p className="small" id="password-hint">비밀번호는 8~64자로 입력해 주세요.</p>
       {signup&&<label className="field">비밀번호 확인<input type="password" value={confirm} onChange={e=>setConfirm(e.target.value)} autoComplete="new-password" required/></label>}
       {error&&<p className="notice warn" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>{busy?(signup?"가입하는 중":"로그인하는 중"):(signup?"가입하기":"로그인")}</button>
     </form>
     <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
-    <Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice></>;
+    {!signup&&<Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice>}</>;
 }
 // 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
 function Withdraw({onDone,onCancel}){
@@ -325,7 +426,7 @@ export default function App(){
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[autoStart,setAutoStart]=useState(false),[replay,setReplay]=useState(null),[lpMood,setLpMood]=useState(null),[rewriting,setRewriting]=useState(false),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
-  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[pickedDay,setPickedDay]=useState(""),[demo,setDemo]=useState(false);
+  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
   const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const tasteSavePending=useRef(false);
   const petSaver=useRef(null);
@@ -356,6 +457,9 @@ export default function App(){
   // 사파리(WebKit)는 location.hash를 바꾸는 순간 hashchange를 바로 부름. 이때 setPage가 먼저 그려져
   // 같이 바꾼 계정·감정이 빠진 화면이 되므로(→ 로그인·기록 화면으로 튕김), go가 이미 바꾼 화면이면 건너뜀
   useEffect(()=>{const h=()=>{const to=route();if(to!==navigation.current.page)updatePage(to);};window.addEventListener("hashchange",h);return ()=>window.removeEventListener("hashchange",h);},[]);
+  useEffect(()=>{
+    if(/^#\/?(?:react|my-lp)(?:\?|$)/.test(location.hash))window.history.replaceState(null,"",`#/${pageFromHash(location.hash)}`);
+  },[requestedPage]);
   useEffect(()=>{if(redirect)go(redirect,false);},[redirect]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
   useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
@@ -372,13 +476,14 @@ export default function App(){
   }
   function back(){
     if(pending.current)return;
-    const to=navStack.at(-1)??"start";
-    setNavStack(s=>s.slice(0,-1));go(to,false);
+    const stack=navStack.filter(to=>Object.hasOwn(PAGES,to));
+    const to=stack.at(-1)??"start";
+    setNavStack(stack.slice(0,-1));go(to,false);
   }
   const preferred=()=>go(entry);
   const startNew=()=>{if(pending.current)return;writePendingLP(null);setDraft(fresh());setResult(emptyResult);setPick(null);go("record");};
   // 오늘의 LP판은 기록 탭에서 보여 줌. 지난 날짜는 그날의 LP판 화면
-  const goToday=(day="")=>{if(pending.current)return;if(!day||day===today){setViewDay("");setRewriting(false);go("record");return;}setViewDay(day);go("today");};
+  const goToday=(day="")=>{if(pending.current)return;if(!day||day===today){setViewDay("");setRewriting(false);go("record");return;}setMonth(day.slice(0,7));go("history");};
   // 재기록하기: 오늘 기록 입력 화면을 다시 열고, 저장하면 오늘 기록을 바꿈(이미 고른 것이라 다시 묻지 않음)
   const startRewrite=()=>{if(pending.current)return;writePendingLP(null);setDraft({...fresh(),replacing:true});setResult(emptyResult);setPick(null);setRewriting(true);go("record");};
   // 그날 기록 지우기: 서버에서 먼저 지우고(이미 지워졌으면 그대로 진행), 이 탭의 사본과 이어 하던 기록도 정리
@@ -453,7 +558,7 @@ export default function App(){
   },[recovery]);
 
   useEffect(()=>{
-    if(recovery&&!["react","complete","engrave"].includes(page))setRecovery(null);
+    if(recovery&&!["complete","engrave"].includes(page))setRecovery(null);
   },[page,recovery]);
 
   async function run(work,onError){
@@ -493,14 +598,14 @@ export default function App(){
   }
   async function saveCompletion(id){
     await saveReaction(id,"finish");
-    if(!reactionStates.current[id]?.completed)throw new Error("완청 기록을 저장하지 못했어요. 감상 마치기를 눌러 다시 시도해주세요.");
+    if(!reactionStates.current[id]?.completed)throw new Error("완청 기록을 저장하지 못했어요. LP 새김 확인을 눌러 다시 시도해주세요.");
     unsavedCompletions.current.delete(id);
   }
   function setReaction(id,action){
     if(pending.current)return;
     if(action==="finish"&&!queueCompletion(unsavedCompletions.current,id,reactionStates.current[id]?.completed))return;
     reactions.current=reactions.current.then(()=>action==="finish"?saveCompletion(id):saveReaction(id,action))
-      .catch(error=>setFlash(isStaleDraft(error)?error.message:action==="finish"?"완청 기록을 저장하지 못했어요. 감상 마치기를 누르면 다시 저장해요.":"곡 반응을 저장하지 못했어요. 다시 시도해주세요."));
+      .catch(error=>setFlash(isStaleDraft(error)?error.message:action==="finish"?"완청 기록을 저장하지 못했어요. LP 새김 확인을 누르면 다시 저장해요.":"곡 반응을 저장하지 못했어요. 다시 시도해주세요."));
   }
   function analyze(words,kind,isDemo=false){
     if(pending.current)return;
@@ -676,9 +781,8 @@ export default function App(){
   }
   function selectTrack(i){setAutoStart(true);setIndex(i);go("player");}
   // 나의 LP·내역에서 저장한 곡 다시 듣기: 오늘 기록과 따로 두어 좋아요·완청을 바꾸지 않음
-  function replayTracks(queue,i,day,desc=`${dateLabel(day)} 기록의 곡을 다시 들어요.`){setReplay({queue,index:i,day,desc});setAutoStart(true);go("replay");}
+  function replayTracks(queue,i,day,desc=`${dateLabel(day)} 기록의 곡을 다시 들어요.`){setReplay({queue,index:i,day,desc,origin:page==="history"||page==="emotion-lp"?"history":"record"});setAutoStart(true);go("replay");}
   function openEmotionLP(mood){setLpMood(mood);go("emotion-lp");}
-  function review(){go("react");}
   function prepareLP(response){
     patch({response,askMood:false,engrave:queue.filter(t=>reactionStates.current[t.id]?.liked).map(t=>t.id)});
     go("engrave",page!=="complete");
@@ -722,18 +826,12 @@ export default function App(){
   function rememberMood(response){
     writePendingLP({recordId:draft.recordId,draftVersion:draft.draftVersion,day:draft.day??today,response});
   }
-  function finishReaction(continueWithSaved=false){
+  function advanceToLP(continueWithSaved=false){
     const isCurrent=activeView();
     return run(async()=>{
       if(!isCurrent())return;
-      if(draft.demo){
-        if(canReview(draft.mood,queue.map(t=>t.id),reactionStates.current)){
-          patch({askMood:true});
-          go("complete");
-        }else prepareLP("");
-        return;
-      }
-      // run이 기존 곡별 PATCH를 모두 기다린 뒤에만 실패한 완청을 다시 보냅니다.
+      if(draft.demo){prepareLP(draft.response??"");return;}
+      // run이 진행 중인 좋아요·완청 PATCH를 모두 기다립니다.
       if(!continueWithSaved){
         await retryCompletions(unsavedCompletions.current,saveCompletion,isCurrent);
         if(!isCurrent())return;
@@ -743,38 +841,12 @@ export default function App(){
           return;
         }
       }
-      const path=`/records/${draft.recordId}`;
-      const draftRequest={draft_version:draft.draftVersion};
-      const state=await request(`${path}/flow/end`,"POST",draftRequest);
-      if(!isCurrent())return;
-      const lp=await request(`${path}/lp`);
-      if(!isCurrent())return;
-      if(lp.draft_version!==draft.draftVersion)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
+      const lp=await finishListeningForLP(request,draft.recordId,draft.draftVersion,isCurrent);
+      if(!lp)return;
       reactionStates.current=lpStates(lp.songs);
       patch({tracks:reactionStates.current});
-      let question=state;
-      if(state.should_ask_mood){
-        try{
-          question=await request(`${path}/mood-question`,"POST",draftRequest);
-        }catch(error){
-          if(!isCurrent())return;
-          if(error.status!==409||isStaleDraft(error))throw error;
-          question=await request(`${path}/post-listening`);
-          if(question.draft_version!==draft.draftVersion)throw error;
-        }
-      }
-      if(!isCurrent())return;
       setCompletionSaveFailed(false);
-      if(moodDestination(question)==="complete"){
-        const previous=readPendingLP();
-        const response=previous?.recordId===draft.recordId&&previous.draftVersion===draft.draftVersion?previous.response??"":"";
-        rememberMood(response);
-        patch({askMood:true,response});
-        go("complete");
-      }else{
-        if(question.mood_after!=null)rememberMood(question.mood_after);
-        prepareLP(question.mood_after??"");
-      }
+      prepareLP(lp.mood_after??"");
     },message=>{if(isCurrent())setFlash(message);});
   }
   function submitMood(response){
@@ -803,9 +875,9 @@ export default function App(){
       const saved=readPendingLP();
       if(saved){setRecoveryError("");setRecovery(saved);return;}
     }
-    if(["recommend","player","react","complete","engrave"].includes(page)&&!draft.mood)go("record",false);
-    if(page==="emotion-lp"&&!lpMood)go("my-lp",false); // 새로고침하면 고른 감정이 사라지므로 나의 LP로
-    if(page==="replay"&&!replay)go("my-lp",false); // 새로고침하면 다시 듣기 목록이 사라지므로 나의 LP로
+    if(["recommend","player","complete","engrave"].includes(page)&&!draft.mood)go("record",false);
+    if(page==="emotion-lp"&&!lpMood)go("history",false); // 새로고침하면 고른 감정이 사라지므로 나의 LP로
+    if(page==="replay"&&!replay)go("history",false); // 새로고침하면 다시 듣기 목록이 사라지므로 나의 LP로
     if(page==="heard"&&!draft.input)go("record",false); // 새로고침 등으로 받아쓴 글이 사라지면 기록 화면으로
     // 유형 검사 화면: 추천 흐름이면 고른 감정이 있어야 하고, 검사 진행·결과가 없으면 처음으로
     const fromDaytype=["daytype","welcome"].includes(quiz?.from); // 감정을 고르지 않고 시작한 검사
@@ -814,7 +886,7 @@ export default function App(){
     if(["taste-quiz","taste-result"].includes(page)&&!fromDaytype&&!draft.mood)go("record",false);
     if(page==="taste-result"&&!quiz?.taste&&!parseTaste(read(TASTE_KEY,null)))go(draft.mood?"taste-offer":"daytype",false);
     if(page==="voice"&&!agreed)go("consent",false);
-    if(page==="complete"&&draft.mood&&!draft.askMood)go("react",false);
+    if(page==="complete"&&draft.mood&&!draft.askMood)go("recommend",false);
     if(page!=="complete"&&draft.askMood)patch({askMood:false});
   },[page,draft.mood,draft.askMood,agreed,recovery,quiz,replay,lpMood]);
   // 캐릭터는 계정에 저장해 다른 기기에서도 같게 보임. 저장 규칙(마지막 누른 것만, 실패하면 저장된 값으로)은 pet.js
@@ -879,12 +951,18 @@ export default function App(){
   // 그날의 LP판: 오늘이면 기록 탭에서 재기록하기, 지난 날짜면 내역에서
   function dayLP(record,day){
     const isToday=day===today;
-    return <><Heading title={isToday?"오늘의 LP판":"그날의 LP판"} desc={`${day.slice(0,4)}년 ${dateLabel(day)}`}/>{rewardCard}{record?<><div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={record.mood}/><p>{record.input||"감정만 기록했어요."}</p></div></div>{record.response&&<p className="daily-response">감상 후 기분 · <strong>{record.response}</strong></p>}</div><h2 className="section-title">{isToday?"오늘의 추천 음악":"그날의 추천 음악"}</h2><SavedTracks record={record} onPlay={(tracks,i)=>replayTracks(tracks,i,record.day)}/></>:<div className="empty"><SpotArt name="empty-crate"/><strong>아직 저장한 기록이 없어요.</strong><p>기록을 마치면 여기에 LP판이 쌓여요.</p></div>}<div className="actions">{isToday&&record&&<Btn onClick={startRewrite}>재기록하기</Btn>}<Btn variant="secondary" onClick={()=>go("history")}>지난 기록 보기</Btn>{!record&&<Btn onClick={startNew}>오늘을 기록하기</Btn>}{record&&<button className="link danger" disabled={busy} onClick={()=>deleteRecord(record)}>이 기록 삭제</button>}</div></>;
+    return <DailyLP record={record} day={day} today={today} onPlay={replayTracks} reward={rewardCard}>
+      <div className="actions">{isToday&&record&&<Btn onClick={startRewrite}>재기록하기</Btn>}
+        <Btn variant="secondary" onClick={()=>go("history")}>지난 기록 보기</Btn>
+        {!record&&<Btn onClick={startNew}>오늘을 기록하기</Btn>}
+        {record&&<button className="link danger" disabled={busy} onClick={()=>deleteRecord(record)}>이 기록 삭제</button>}
+      </div>
+    </DailyLP>;
   }
 
   function screen(){
     if(restoring)return <p className="notice" role="status">로그인 상태를 확인하고 있어요.</p>;
-    if(recovery&&["react","complete","engrave"].includes(page))return <>
+    if(recovery&&["complete","engrave"].includes(page))return <>
       <Heading title="저장한 감상 후 기분 불러오기"/>
       {recoveryError?<><Notice>{recoveryError}</Notice><div className="actions">
         <Btn onClick={()=>{setRecoveryError("");setRecovery({...recovery});}}>다시 시도</Btn>
@@ -897,49 +975,49 @@ export default function App(){
     switch(page){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
-      case "start":return <><div className="start-kicker"><span/> MOOD JOURNAL</div><Heading title="오늘의 마음을 음악으로" desc="하루를 짧게 기록하고, 어울리는 음악을 LP판에 남겨보세요."/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn><Btn variant="secondary" onClick={()=>go("audio-library")}>등록 음원 듣기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><Btn variant="secondary" onClick={()=>go("signup")}>회원가입</Btn></>}</div><Notice>평가용 아이디로 로그인해 기록을 저장하는 시제품이에요.</Notice></>;
+      case "start":return <><Heading title="오늘의 마음을 음악으로"/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions">{account?<><Btn onClick={preferred}>기록 시작 <Icon name="arrow" size={17}/></Btn><Btn variant="secondary" onClick={()=>go("history")}>지난 기록 살펴보기</Btn></>:<><Btn onClick={()=>go("login")}>로그인</Btn><a className="link start-signup" href="#/signup" onClick={event=>{event.preventDefault();go("signup");}}>회원가입</a></>}</div></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
       case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":if(showTodayLP)return dayLP(dayRecord,today);
-        return <><Heading title={rewriting?"오늘 다시 기록하기":"오늘의 기록"} desc={rewriting?"새로 기록을 마치면 오늘의 LP판이 이 기록으로 바뀌어요.":"오늘의 마음을 한 문장으로 남겨도 좋아요."}/><form onSubmit={e=>{e.preventDefault();if(draft.input.trim())analyze(draft.input,"text");}}><div className="surface"><label className="field"><span className="field-title"><Icon name="note" size={18}/>오늘 있었던 일</span><textarea value={draft.input} maxLength={300} rows={6} onChange={e=>patch({input:e.target.value,mode:"text",recordId:null,demo:false})} placeholder="오늘은 어떤 기분이었나요?"/></label><div className="field-meta"><span>기록을 완료하면 입력한 글이 서버로 전송돼요.</span><span>{draft.input.length} / 300</span></div></div><div className="actions"><button className="btn primary" disabled={!draft.input.trim()} type="submit">기록 완료</button><Btn variant="secondary" onClick={optionalVoice}><Icon name="mic" size={17}/> 음성으로 기록</Btn><button type="button" className="link" onClick={manual}>감정 직접 선택</button>{rewriting&&records.some(a=>a.day===today)&&<button type="button" className="link" onClick={()=>{setRewriting(false);setDraft(fresh());}}>오늘의 LP판으로 돌아가기</button>}</div></form></>;
+        return <><Heading title={rewriting?"오늘 다시 기록하기":"오늘의 기록"} desc={rewriting?"새로 기록을 마치면 오늘의 LP판이 이 기록으로 바뀌어요.":undefined}/>
+          <RecordComposer value={draft.input} busy={busy} onChange={value=>patch({input:value,mode:"text",recordId:null,demo:false})}
+            onComplete={value=>analyze(value,"text")} onVoice={optionalVoice}>
+            <button type="button" className="link" onClick={manual}>감정 직접 선택</button>
+            {rewriting&&records.some(record=>record.day===today)&&<button type="button" className="link" onClick={()=>{setRewriting(false);setDraft(fresh());}}>오늘의 LP판으로 돌아가기</button>}
+          </RecordComposer></>;
       case "consent":return <><Heading title="음성 녹음 동의" desc="녹음을 시작하기 전에 확인해주세요."/><div className="surface consent"><Icon name="shield" size={32}/><h2>원본 음성은 저장하지 않아요</h2><p>녹음은 받아쓰기와 감정 추정을 위해 서버로 한 번 보내요. 서버는 받아쓴 글과 감정 결과를 저장해요. 녹음을 종료하거나 화면에서 나가면 마이크를 닫아요.</p><label className="checkline"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/> 안내를 읽고 마이크 사용에 동의해요.</label></div><div className="actions"><Btn disabled={!agreed} onClick={()=>go("voice")}>녹음 화면으로</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 기록하기</Btn></div></>;
       case "voice":return <Voice onAnalyze={analyzeVoice} onFail={failed} onBack={()=>go("record")}/>;
       case "loading":return <><Heading title="감정 분석 중" desc="오늘의 마음을 살펴보고 있어요."/><LP playing/><div className="dots" role="status" aria-label="분석 중"><i/><i/><i/></div><Notice>서버에서 입력한 글을 분석하고 있어요.</Notice></>;
-      case "high":return <><Heading title={PAGES.high[0]}/><LP/><div className="analysis-result"><small>시제품이 짐작한 감정</small><strong><MoodIcon id={result.candidates[0]} size={36}/>{moodInfo(result.candidates[0]).label}</strong></div>{claudeNotice}<div className="actions"><Btn onClick={()=>accept(result.candidates[0]??"steady")}>맞아요</Btn><Btn variant="secondary" onClick={manual}>다른 감정이에요</Btn></div></>;
+      case "high":return <EmotionConfirmation mood={result.candidates[0]} onConfirm={accept} onManual={manual}/>;
       case "medium":return <><Heading title={PAGES.medium[0]} desc="기록에서 가까운 두 가지 감정을 골랐어요."/><LP/>{claudeNotice}<MoodSelect ids={result.candidates.length?result.candidates:["steady","low"]} stack onPick={accept}/><div className="actions"><button className="link" onClick={manual}>다른 감정 선택</button></div></>;
       case "low":case "manual":return <><Heading title={PAGES[page][0]} desc={page==="low"?"기록만으로는 판단하기 어려워요. 가까운 감정을 골라주세요.":"지금 마음에 가까운 감정을 하나 골라주세요."}/><LP/>{claudeNotice}<MoodSelect active={pick} onPick={id=>page==="low"?accept(id):setPick(id)}/>{page==="manual"&&<div className="actions"><Btn disabled={!pick} onClick={()=>accept(pick)}>선택 완료</Btn></div>}</>;
-      case "recommend":return <><Heading title="오늘의 추천 음악" desc="확정한 감정에 맞춰 세 곡을 골랐어요."/><div className="center mood-row"><MoodConfirm id={draft.mood}/></div><div className="cards">{queue.map((t,i)=><div key={t.id} className="track-card"><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>{t.artist}</small><p>{t.reason}</p></div><button className={`icon queue-like ${draft.tracks[t.id]?.liked?"liked":""}`} aria-label={`${t.title} ${draft.tracks[t.id]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!draft.tracks[t.id]?.liked} onClick={()=>setReaction(t.id,"like")}><Icon name="heart" size={17} fill={draft.tracks[t.id]?.liked?"currentColor":"none"}/></button><button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>selectTrack(i)}><Icon name="play" size={17}/></button></div>)}</div><div className="actions"><Btn variant="secondary" onClick={review}>곡에 반응 남기기</Btn></div></>;
-      case "replay":return replay&&<Player key={`${replay.day}:${replay.queue[0]?.id}`} replay desc={replay.desc} queue={replay.queue} index={replay.index} onIndex={i=>setReplay(r=>({...r,index:i}))} onAction={()=>{}} onReview={()=>{}} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
-      case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onReview={review} states={draft.tracks} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
-      case "react":return <><Heading title="곡에 반응 남기기" desc="곡마다 좋았던 순간을 표시해보세요."/><ReviewRows items={queue} states={draft.tracks} onAction={setReaction}/><Notice>완청 {count} / 3곡</Notice>
-        {completionSaveFailed&&<Notice>일부 완청을 저장하지 못했어요. 다시 시도하거나 저장된 기록으로 계속할 수 있어요.</Notice>}
-        <div className="actions"><Btn disabled={busy} onClick={()=>finishReaction()}>{completionSaveFailed?"완청 저장 다시 시도":"감상 마치기"}</Btn>
-          {completionSaveFailed&&<Btn disabled={busy} variant="secondary" onClick={()=>finishReaction(true)}>저장된 기록으로 계속</Btn>}
-          <Btn disabled={busy} variant="secondary" onClick={()=>go("recommend")}>추천곡으로 돌아가기</Btn></div></>;
+      case "recommend":return <><Heading title="오늘의 추천 음악"/><div className="center mood-row"><MoodConfirm id={draft.mood}/></div>
+        <RecommendationCards items={queue} states={draft.tracks} onLike={id=>setReaction(id,"like")} onPlay={selectTrack}/>
+        {completionSaveFailed&&<Notice kind="warn">일부 완청을 저장하지 못했어요. 다시 시도하거나 저장된 기록으로 계속할 수 있어요.</Notice>}
+        <div className="actions"><Btn disabled={busy} onClick={()=>advanceToLP()}>LP 새김 확인</Btn>
+          {completionSaveFailed&&<Btn disabled={busy} variant="secondary" onClick={()=>advanceToLP(true)}>저장된 기록으로 계속</Btn>}
+        </div></>;
+      case "replay":return replay&&<Player key={`${replay.day}:${replay.queue[0]?.id}`} replay desc={replay.desc} queue={replay.queue} index={replay.index} onIndex={i=>setReplay(r=>({...r,index:i}))} onAction={()=>{}} onRecommend={()=>{}} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
+      case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onRecommend={()=>go("recommend")} states={draft.tracks} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
       case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{if(!draft.demo)rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
-      case "engrave":return <><Heading title="LP 새김 확인" desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<Notice>서버에 기록을 저장하고 내역에서 날짜별로 볼 수 있어요.</Notice><div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"engraved")}>LP판에 새기기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><button className="link" onClick={back}>돌아가기</button></div></>;
+      case "engrave":return <><Heading title="LP 새김 확인" desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"today")}>LP판에 새기기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><IconAction name="back" size={24} className="back" label="돌아가기" onClick={back}/></div></>;
       case "engraved":return <><Heading title="LP 새김 완료" desc={`${Object.values(viewRecord?.tracks??{}).filter(t=>t.engraved).length}곡을 LP판에 담았어요.`}/>{rewardCard}<LP done/><div className="surface mini-list">{(viewRecord?.trackIds??[]).filter(id=>viewRecord?.tracks[id]?.engraved).map(id=><p key={id}><Icon name="check" size={16}/>{savedTrack(viewRecord,id)?.title}</p>)}</div><div className="actions"><Btn onClick={()=>goToday(viewDay||today)}>LP판 보기</Btn></div></>;
       case "today":return dayLP(viewRecord,viewDay||today);
-      case "my-lp":return <EmotionShelf onOpen={openEmotionLP}/>;
-      case "emotion-lp":return lpMood&&<EmotionLP mood={lpMood} onPlay={(tracks,i)=>replayTracks(tracks,i,`lp:${lpMood}`,`${moodInfo(lpMood).label} LP의 곡을 들어요.`)}/>;
-      case "history":{
-        // 이번 달이면 오늘을 먼저 보여 주고, 다른 달은 날짜를 고를 때까지 비워 둠
-        const shown=pickedDay.startsWith(month)?pickedDay:month===today.slice(0,7)?today:"";
-        return <><Heading title="날짜별 기록" desc="날짜를 누르면 그날의 기록을 볼 수 있어요."/><MonthSelect month={month} onChange={setMonth}/>
-          <HistoryCalendar month={month} records={records} today={today} pet={pet} selected={shown} onSelect={day=>{setPickedDay(day);revealCalendarDay();}}/>
-          {shown?<CalendarDay key={shown} day={shown} record={records.find(r=>r.day===shown)} today={today} pet={pet} onOpen={()=>goToday(shown)} onStart={startNew}/>
-            :!thisMonth.length&&<div className="empty calendar-panel"><img className="pet-art" src={`${IMG}pet-${pet}-empty.webp`} alt="" draggable="false"/><p>이 달에는 저장한 기록이 없어요.</p></div>}</>;
-      }
+      case "emotion-lp":return lpMood&&<EmotionLP key={`${account.loginId}:${lpMood}`} mood={lpMood} onPlay={(tracks,i)=>replayTracks(tracks,i,`lp:${lpMood}`,`${moodInfo(lpMood).label} LP의 곡을 들어요.`)}/>;
+      case "history":return <HistoryLPView key={account.loginId} owner={account.loginId} refreshKey={records} month={month} today={today} pet={pet}
+        onMonthChange={setMonth} onSelect={day=>{if(day)revealCalendarDay();}} onPlay={replayTracks}
+        onOpenEmotion={openEmotionLP} onRewrite={startRewrite} onStart={startNew} onDelete={deleteRecord} busy={busy}
+        rewardFor={record=><MinihomeReward key={`${account.loginId}:${record.day}`} day={record.day}/>}/>;
       case "me":return <><Heading title="마이페이지" desc="기록과 나에게 맞는 시작 화면을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정으로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><img src={`${IMG}pet-${p.id}-face-good.webp`} alt="" draggable="false"/><span>{p.label}</span></button>)}</div></div><div className="surface settings"><h2>기록 시작 버튼을 누르면</h2><label className="checkline"><input type="radio" name="entry" checked={entry==="record"} onChange={()=>savePref("record")}/> 기록 입력 먼저 보기</label><label className="checkline"><input type="radio" name="entry" checked={entry==="history"} onChange={()=>savePref("history")}/> 지난 기록 먼저 보기</label></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;
       }
       case "monthly-music":{const list=monthlyMusic(thisMonth);return <><Heading title="월간 음악 취향" desc="내가 좋아요하거나 끝까지 들은 시연 곡의 기록이에요."/><MonthSelect month={month} onChange={setMonth}/>{list.length?<div className="cards">{list.map(t=><div className="track-card" key={t.id}><Cover track={t}/><div className="track-body"><strong>{t.title}</strong><small>완청 {t.completed} · 좋아요 {t.liked} · 새김 {t.engraved}</small></div></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감상 기록이 없어요.</p></div>}</>;}
-      case "taste-welcome":return <><Heading title="당신의 음악 취향이 궁금해요" desc="1분 · 12문항. 기분별로 듣고 싶은 노래를 알려 주면 첫 추천부터 맞춰 골라 드려요."/><LP/><div className="actions"><Btn disabled={savingTaste} onClick={()=>startQuiz("welcome")}>시작하기</Btn><Btn variant="secondary" onClick={()=>go("record")}>나중에 할게요</Btn></div><Notice>나중에 하면 처음 감정을 고를 때 한 번 더 권해요. 마이 → Day Type에서 언제든 검사할 수 있어요.</Notice></>;
+      case "taste-welcome":return <><Heading title="당신의 음악 취향이 궁금해요" desc="당신이 좋아하는 음악을 조금씩 알아갈게요."/><LP/><div className="actions"><Btn disabled={savingTaste} onClick={()=>startQuiz("welcome")}>시작하기</Btn><button type="button" className="link" onClick={()=>go("record")}>나중에 할게요</button></div></>;
       case "taste-offer":return <><Heading title="1분 검사로 더 맞는 노래를 골라 드려요" desc="12문항 · 둘 중 하나 고르기"/><LP/><div className="actions"><Btn disabled={busy||savingTaste} onClick={()=>startQuiz("flow")}>검사하기</Btn><Btn disabled={busy} variant="secondary" onClick={()=>recommendFor(draft.mood,{taste:null})}>건너뛰기</Btn></div></>;
-      case "taste-quiz":{if(!quiz)return null;const question=QUESTIONS[QUESTION_ORDER[quiz.pos]];return <><Heading title={question.text} desc={`${quiz.pos+1} / ${QUESTIONS.length}`}/><div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=><Btn key={`${quiz.pos}-${choice}`} variant="secondary" onClick={()=>answerQuiz(choice)}>{text}</Btn>)}</div></>;}
+      case "taste-quiz":return quiz&&<TasteQuestion questionIndex={QUESTION_ORDER[quiz.pos]} position={quiz.pos} onAnswer={answerQuiz}/>;
       case "taste-result":{
         const taste=quiz?.taste??parseTaste(read(TASTE_KEY,null));
         if(!taste)return null;
@@ -962,10 +1040,10 @@ export default function App(){
     }
   }
   const noTabs=restoring||["start","login","signup","risk","audio-library"].includes(page);
-  const pendingMood=!restoring&&!draft.demo&&!recovery&&["record","history","today","my-lp"].includes(page)?readPendingLP():null;
+  const pendingMood=!restoring&&!draft.demo&&!recovery&&["record","history","today"].includes(page)?readPendingLP():null;
   // 나의 LP: 감정별 LP와 그 곡 듣기. 지난 날짜의 LP판은 내역. 오늘의 LP판·기록 흐름은 기록 탭
-  const active=page==="my-lp"||page==="emotion-lp"||(page==="replay"&&replay?.day?.startsWith("lp:"))?"my-lp"
-    :page==="history"||(page==="today"&&viewDay&&viewDay!==today)||(page==="replay"&&replay&&replay.day!==today)?"history":page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
+  const active=page==="history"||page==="emotion-lp"||(page==="replay"&&replay?.origin==="history")?"history"
+    :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
   const banner=bannerFor(page);
   return <div className="layout">
     <div className={`phone${page==="minihome"?" minihome-phone":""}`}>
@@ -982,3 +1060,6 @@ export default function App(){
     </div>
   </div>;
 }
+
+// UI 검증에서도 실제 화면과 같은 컴포넌트를 사용합니다.
+export {DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};

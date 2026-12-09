@@ -60,5 +60,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: node --test
         run: npm test
+      - name: 날짜 토글 브라우저 검사
+        run: npm run test:ui
       - name: 빌드
         run: npm run build

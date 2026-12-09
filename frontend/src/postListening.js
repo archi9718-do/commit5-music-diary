@@ -31,6 +31,17 @@ export function moodDestination(state) {
 
 export const isStaleDraft = error => error?.status === 409 && error.detail?.code === "stale_draft";
 
+// 추천 화면에서 좋아요·완청 저장을 기다린 뒤 호출합니다. 새 기분 질문 화면을 열지 않습니다.
+export async function finishListeningForLP(request, recordId, draftVersion, isCurrent = () => true) {
+  const path = `/records/${recordId}`;
+  await request(`${path}/flow/end`, "POST", {draft_version: draftVersion});
+  if (!isCurrent()) return null;
+  const lp = await request(`${path}/lp`);
+  if (!isCurrent()) return null;
+  if (lp.draft_version !== draftVersion) throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
+  return lp;
+}
+
 export async function saveMoodAnswer(request, path, answer, draftVersion) {
   try {
     return await request(`${path}/mood-after`, "PATCH", {mood_after: answer, draft_version: draftVersion});
