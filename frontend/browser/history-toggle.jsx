@@ -38,7 +38,7 @@ function Preview() {
         onMonthChange={setMonth} onSelect={day => log(`선택:${day}`)} onPlay={(tracks,index,day) => log(`재생:${day}:${index}`)} onOpenEmotion={mood => log(`감정LP:${mood}`)}
         onRewrite={() => log("재기록")} onStart={() => log("새 기록")} onDelete={() => log("삭제 요청")}/>
       <output id="events" className="sr-only">{events.join(",")}</output>
-    </main><nav className="bottom-nav"><button>기록</button><button aria-current="page">내역</button><button>미니홈피</button><button>마이</button></nav></div></div></>;
+    </main></div></div></>;
 }
 
 function Suite() {
