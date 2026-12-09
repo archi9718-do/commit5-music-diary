@@ -18,6 +18,8 @@ test("risk는 같은 기록·곡이고 추천 흐름 화면일 때만 위험 화
   const risky={...data("template"),risk:true};
   assert.deepEqual(reasonsAction(current,7,"recommend",risky),{type:"risk"});
   assert.equal(reasonsAction(current,7,"history",risky),null);
+  assert.equal(reasonsAction(current,7,"react",risky),null);
+  assert.equal(reasonsAction(current,7,"engrave",risky),null);
   assert.equal(reasonsAction({queue,recordId:8},7,"recommend",risky),null);
   assert.equal(reasonsAction(current,7,"recommend",{...data("template",["deam_9","deam_3","deam_4"]),risk:true}),null);
 });

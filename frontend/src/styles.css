@@ -60,8 +60,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .heading.compact{margin:10px 0 9px}
 .section-title{font-family:var(--pixel);font-weight:700;font-size:17px;color:var(--ink);margin:20px 0 10px;line-height:1.3}
 .page-start{padding-top:44px}.page-start .heading h1{font-size:28px}
-.start-kicker{font-family:var(--pixel);color:var(--accent);font-size:11px;letter-spacing:.2em;text-align:center;font-weight:700;margin-bottom:12px}
-.start-kicker span{display:inline-block;width:6px;height:6px;background:var(--pink);margin:0 5px 1px 0}
+.start-signup{justify-self:center}
 
 /* LP판: public/images/lp.png 가 있으면 그 그림 */
 .lp{display:block;position:relative;width:min(70%,210px);aspect-ratio:1;margin:8px auto 16px}
@@ -155,12 +154,11 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .icon{background:var(--card);border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;width:40px;height:40px;flex:0 0 auto;padding:0;color:var(--ink)}
 .icon:hover:not(:disabled){background:var(--selected)}
 .icon.back{width:40px;height:40px;background:none;border-color:transparent}
+.icon.action-icon{width:44px;height:44px;justify-self:center}
 .icon.play{background:#d65a74;border-color:#9e3550;color:#fff;width:40px;height:40px;box-shadow:inset 0 -3px 0 #b8475f}
 .icon.play:hover:not(:disabled){background:#c94462}
 .icon.queue-like{width:36px;height:36px;border-color:transparent;background:transparent;color:#4a3478}
-.icon.liked,.mini-like.liked{color:#b0304e}
-.reaction-card{gap:10px}.reaction-card .cover{width:52px;height:52px}.track-controls{flex:none;display:grid;justify-items:end;min-width:36px}
-.mini-like{border:0;background:none;padding:4px;display:flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
+.icon.liked{color:#b0304e}
 .player-spacer,.icon.player-like{flex:0 0 40px;width:40px;height:40px}
 
 /* 음악 감상 */
@@ -185,7 +183,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .daily-response strong{color:#4a3478}
 .saved-track{padding:8px 10px}
 .saved-track .cover{width:52px;height:52px}
-.saved-body{flex:1;min-width:0}
+.saved-body{flex:1;min-width:0;overflow-wrap:anywhere}
 
 /* 날짜별 기록 */
 .month-picker{display:flex;align-items:center;justify-content:center;gap:6px;width:fit-content;margin:0 auto 16px;background:var(--card);border:2px solid var(--line-strong);border-radius:999px;padding:3px 6px}
@@ -209,7 +207,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .stats{display:grid;grid-template-columns:85px 1fr 25px;gap:8px;align-items:center;margin:9px 0;font-size:11px}.stats>div{background:#f2eaf8;border-radius:2px;height:8px;overflow:hidden}.stats i{display:block;height:100%}
 
 /* 하단 탭 */
-.bottom-nav{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:100%;background:var(--cream);border-top:2px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.bottom-nav{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;width:100%;background:var(--cream);border-top:2px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
 .bottom-nav button{font-family:var(--pixel);display:grid;place-items:center;gap:3px;min-height:54px;background:none;border:2px solid transparent;font-size:12px;font-weight:700;color:var(--ink);padding:6px 1px;border-radius:10px}
 .bottom-nav button[aria-current=page]{color:#a3304b;background:var(--pink-soft);border-color:#f4b3c3}
 .toast{position:fixed;z-index:5;bottom:82px;left:50%;transform:translateX(-50%);font-family:var(--pixel);background:#3b2a5c;color:#fff;border-radius:8px;padding:10px 15px;width:max-content;max-width:85vw;text-align:center;font-size:12px}
@@ -263,6 +261,27 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 시작 화면 그림 */
 .start-hero{position:relative;width:min(78%,260px);aspect-ratio:1;margin:20px auto 26px;border-radius:14px;overflow:hidden;border:3px solid #b9a1d9;box-shadow:0 4px 0 #e3d5f2}
 .start-hero .lp{width:70%;margin:15% auto 0}
+
+/* 실제 취향 이미지가 연결된 경우에만 이 요소가 생깁니다. */
+.taste-artwork{display:block;width:min(100%,220px);aspect-ratio:1;object-fit:contain;margin:16px auto;image-rendering:pixelated}
+.taste-card .taste-artwork{margin-top:0}
+
+/* 기록: 입력 영역 안의 녹음과 입력 영역 아래의 전송 버튼 */
+.record-composer{margin-bottom:0}
+.record-input{position:relative;min-width:0}
+.record-input textarea{display:block;min-height:190px;padding:11px 12px 66px}
+.record-input .record-mic{position:absolute;right:12px;bottom:12px}
+.record-send{color:var(--pink-dark);border-color:var(--pink-dark);background:transparent}
+.record-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}
+.record-tools>span{font-family:var(--pixel);font-size:12px;color:var(--muted)}
+.record-composer+.actions{margin-top:12px}
+
+/* 추천·반응 화면에서 같은 외곽선 하트 버튼을 사용합니다. */
+.track-card .icon.track-like,.page-recommend .icon.play{width:40px;height:40px}
+.track-card .icon.track-like{background:transparent;border:2px solid var(--line-strong);box-shadow:none;color:var(--accent)}
+.track-card .icon.track-like:hover:not(:disabled){background:transparent;border-color:var(--pink-dark)}
+.track-card .icon.track-like.liked{color:var(--pink-dark);border-color:var(--pink-dark)}
+.page-recommend .track-body{overflow-wrap:anywhere}
 /* 픽셀 아이콘 이미지 */
 .px-icon,.mood-icon{display:block;flex:none;user-select:none}
 .bottom-nav .px-icon{width:26px;height:26px}
@@ -270,6 +289,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .month-character>span .mood-icon{width:38px;height:38px}
 /* 확신 높음 결과: 감정 아이콘 + 이름 */
 .analysis-result strong{display:flex;align-items:center;justify-content:center;gap:8px}
+.page-high .analysis-result{padding:14px 16px}
+.page-high .analysis-result strong{min-height:36px;line-height:1.35;gap:10px}
 /* 위기·오류 안내 화면은 들뜬 장식 없이 */
 .page-risk .heading h1:before,.page-risk .heading h1:after,.page-error .heading h1:before,.page-error .heading h1:after,.page-failure .heading h1:before,.page-failure .heading h1:after{display:none}
 
@@ -303,15 +324,10 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .calendar-day.selected{border-color:var(--line-strong);background:var(--selected)}
 .calendar-day:not(:disabled):hover{background:var(--selected)}
 .calendar-day:disabled{opacity:.4}
-/* 날짜를 누르면 이 카드가 보이게 내림: 아래 여백은 하단 탭 높이만큼 */
-.calendar-panel{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;scroll-margin:12px 0 96px}
-.calendar-panel .pet-art{display:block;width:min(140px,42vw);height:auto}
-.calendar-panel.empty .pet-art{width:min(180px,52vw)}
-.calendar-panel .btn{width:100%}
-.calendar-summary{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-width:0}
-/* 긴 기록은 요약에서 3줄까지만, 전체 글은 그날의 LP판에서 */
-.calendar-summary p{margin:0;font-size:14px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
-.calendar-summary small{color:var(--muted);font-size:13px}
+/* 캘린더 아래 선택한 하루의 LP, 그 아래 감정별 LP 모음 */
+.history-selected-lp{margin-top:16px;scroll-margin:12px 0 96px;min-width:0}
+.history-selected-lp>.heading{margin-top:0}
+.history-shelf{margin-top:24px;padding-top:4px;border-top:2px solid var(--line);min-width:0}
 .pet-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .pet-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--pixel);font-size:13px}
 .pet-option img{display:block;width:52px;height:46px;object-fit:contain}
