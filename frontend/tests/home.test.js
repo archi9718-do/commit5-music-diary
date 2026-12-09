@@ -32,7 +32,8 @@ test("이번 주의 기록은 기록한 날의 감정, 지난 빈 날, 아직 �
   assert.ok(markup.includes("월요일 12월 7일 좋음 기록"));
   assert.ok(markup.includes("화요일 12월 8일 기록 없음"));
   assert.ok(markup.includes("수요일 12월 9일 오늘 가라앉음 기록"));
-  assert.ok(markup.includes('aria-label="목요일 12월 10일"'));
+  assert.ok(markup.includes('<span class="sr-only">목요일 12월 10일</span>'));
+  assert.ok(!markup.includes("<li aria-label"), "칸 설명은 aria-label이 아니라 화면 읽기용 숨김 글자로");
   assert.ok(!markup.includes("예민함"));
   assert.ok(markup.includes("weather-good.webp") && markup.includes("weather-low.webp"));
 });

@@ -407,6 +407,17 @@ function Survey({hasTaste,onFlash}){
     </form></>;
 }
 
+// 로그인하면 홈, 가입 직후에만 취향 조사 안내
+const pageAfterSignIn=mode=>mode==="signup"?"taste-welcome":"start";
+// "감상 후 기록 이어서 하기" 버튼을 보여 줄 화면. 로그인 직후 홈으로 오므로 홈에서도 보여 줌
+const showsPendingLP=(page,loggedIn)=>["record","history","today"].includes(page)||(loggedIn&&page==="start");
+// 하단 탭 없이 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
+function AppHeader({page,loggedIn,onBack,onHome,onMe}){
+  const isHome=page==="start"&&loggedIn;
+  return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><Icon name="back"/></button>}</div>
+    <button className="brand" onClick={onHome} aria-label="MoodWave 시작 화면">{isHome?<ArtChain names={["home-logo"]} className="brand-logo">MoodWave</ArtChain>:"MoodWave"}</button>
+    <div className="header-side right">{loggedIn&&page!=="me"&&<button className="icon header-me" aria-label="마이페이지" title="마이페이지" onClick={onMe}><Icon name="user" size={24}/></button>}</div></header>;
+}
 export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
   const [account,setAccount]=useState(null); // {loginId, tasteOffered, pet}. 토큰은 api.js(메모리와 이 탭의 sessionStorage)에 있음
@@ -909,7 +920,7 @@ export default function App(){
       setSession(data.token,()=>endSession(true));
       await enterAccount(data.login_id);
       setDraft(fresh());
-      go(mode==="signup"?"taste-welcome":"start",false); // 로그인하면 홈, 가입 직후에만 취향 조사 안내
+      go(pageAfterSignIn(mode),false);
     }catch(error){logout();throw error;}
     finally{signingIn.current=false;}
   }
@@ -1044,14 +1055,13 @@ export default function App(){
       default:return null;
     }
   }
-  const pendingMood=!restoring&&!draft.demo&&!recovery&&["record","history","today"].includes(page)?readPendingLP():null;
-  // 하단 탭 없이 홈(로고)에서 각 화면으로 가고, 마이페이지는 헤더 오른쪽 버튼으로 갑니다.
-  const showMe=!!account&&!restoring&&page!=="me";
+  const pendingMood=!restoring&&!draft.demo&&!recovery&&showsPendingLP(page,!!account)?readPendingLP():null;
   const banner=bannerFor(page);
   const isHome=page==="start"&&!!account&&!restoring;
   return <div className="layout">
     <div className={`phone${page==="minihome"?" minihome-phone":""}${isHome?" home-phone":""}`}>
-      <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={back}><Icon name="back"/></button>}</div><button className="brand" onClick={()=>{if(!pending.current)go("start");}} aria-label="MoodWave 시작 화면">{isHome?<ArtChain names={["home-logo"]} className="brand-logo">MoodWave</ArtChain>:"MoodWave"}</button><div className="header-side right">{showMe&&<button className="icon header-me" aria-label="마이페이지" title="마이페이지" onClick={()=>{if(!pending.current){setRewriting(false);go("me");}}}><Icon name="user" size={24}/></button>}</div></header>
+      <AppHeader page={page} loggedIn={!!account&&!restoring} onBack={back} onHome={()=>{if(!pending.current)go("start");}}
+        onMe={()=>{if(!pending.current){setRewriting(false);go("me");}}}/>
       <main ref={main} className={`screen page-${page}${isHome?" page-home":""}`} inert={busy?"":undefined} aria-busy={busy}>
         {banner&&<Banner key={banner} name={banner}/>}
         {pendingMood&&<Btn variant="secondary" onClick={()=>{setRecoveryError("");setRecovery(pendingMood);go("complete");}}>감상 후 기록 이어서 하기</Btn>}
@@ -1065,4 +1075,4 @@ export default function App(){
 }
 
 // UI 검증에서도 실제 화면과 같은 컴포넌트를 사용합니다.
-export {DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
+export {AppHeader, pageAfterSignIn, showsPendingLP, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};

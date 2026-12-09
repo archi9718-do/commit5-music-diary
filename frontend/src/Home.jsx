@@ -124,9 +124,11 @@ export function WeekRecords({records=[],today}){
       const record=byDay.get(day),future=day>today,m=record&&moodInfo(record.mood);
       const [,mm,dd]=day.split("-");
       const label=m?m.label:future?"":"기록 없음";
+      // 화면 읽기 프로그램은 아래 숨김 글자를 읽고, 보이는 요일·그림·감정 글자는 건너뜁니다.
+      const spoken=`${WEEK_LABELS[i]}요일 ${Number(mm)}월 ${Number(dd)}일${day===today?" 오늘":""}${label?` ${m?`${label} 기록`:label}`:""}`;
       return <li key={day} className={`home-day${day===today?" today":""}${future?" future":""}${m?"":" no-record"}`}
-        style={m?{"--mood":m.color,"--mood-ink":m.hue}:undefined}
-        aria-label={`${WEEK_LABELS[i]}요일 ${Number(mm)}월 ${Number(dd)}일${day===today?" 오늘":""}${label?` ${m?`${label} 기록`:label}`:""}`}>
+        style={m?{"--mood":m.color,"--mood-ink":m.hue}:undefined}>
+        <span className="sr-only">{spoken}</span>
         <span className="home-day-name" aria-hidden="true">{WEEK_LABELS[i]}</span>
         <span className="home-day-body" aria-hidden="true">
           {m?<WeatherIcon mood={m.id}/>:<span className="home-day-blank"/>}
