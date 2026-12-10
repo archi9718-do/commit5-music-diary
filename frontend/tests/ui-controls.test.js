@@ -23,7 +23,7 @@ test("높은 확신 화면은 설명 없이 감정 이름·이미지를 유지�
     const markup = renderToStaticMarkup(view);
     assert.ok(markup.includes("오늘 이런 기분이었나요?"));
     assert.ok(markup.includes(label));
-    assert.ok(markup.includes(`mood-px-${mood}.webp`), "감정 아이콘은 픽셀 격자 그림");
+    assert.ok(markup.includes(`mood-px-lg-${mood}.webp`), "감정 아이콘은 픽셀 격자 그림(큰 자리는 40칸)");
     assert.ok(!markup.includes("시제품이 짐작한 감정"));
     assert.ok(!markup.includes("Claude API") && !markup.includes("Anthropic"));
     const actions = React.Children.toArray(view.props.children).find(child => child.props.className === "actions");
@@ -222,8 +222,11 @@ test("픽셀 아이콘은 10×10칸 그림을 요청 크기에 가장 가까운 
   }
 });
 
-test("감정 아이콘은 20×20칸 그림을 정수배로: 36px 요청은 2배 40px", () => {
-  const markup = renderToStaticMarkup(ui.EmotionConfirmation({mood: "good", onConfirm() {}, onManual() {}}));
-  assert.ok(markup.includes("mood-px-good.webp"));
-  assert.ok(markup.includes('width="40"') && markup.includes("--px-size:calc(40*var(--pu))"), "36 → 40");
+test("감정 아이콘: 큰 자리(36px)는 40×40칸 그림을 1배 40px로, 작은 자리는 20×20칸 그림 1배", () => {
+  const big = renderToStaticMarkup(ui.EmotionConfirmation({mood: "tender", onConfirm() {}, onManual() {}}));
+  assert.ok(big.includes("mood-px-lg-tender.webp"), "큰 자리는 40칸 그림");
+  assert.ok(big.includes('width="40"') && big.includes("--px-size:calc(40*var(--pu))"), "36 → 40");
+  const small = html(ui.TasteCard, {taste: {sides: {"가라앉음": "머무름", "예민함": "발산", "좋음": "증폭", "무난함": "전환"}, answers: [], takenAt: "2026-12-01T10:00:00+09:00"}, onRetake() {}});
+  assert.ok(small.includes("mood-px-low.webp") && !small.includes("mood-px-lg-"), "작은 자리(20px)는 20칸 그림");
+  assert.ok(small.includes('width="20"') && small.includes("--px-size:calc(20*var(--pu))"));
 });

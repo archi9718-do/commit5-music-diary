@@ -52,7 +52,8 @@
 | 파일 | 내용 | 저장 크기(칸) | 화면 크기 | 없을 때 |
 |---|---|---|---|---|
 | `icon-px-<이름>.webp` (18개: arrow·back·next·check·play·pause·forward·rewind·heart·heart-filled·home·list·disc·user·mic·note·shield·pencil) | 일반 아이콘. 보라 테두리(#582d80)·크림색 속(#fef4e5), 채운 하트는 분홍 | 10×10 | 2배 20px·3배 30px·4배 40px | `icon-<이름>.webp` |
-| `mood-px-<감정>.webp` (good·steady·low·tender) | 감정 아이콘: 웃는 해·평온한 초록 언덕·잠든 초승달과 구름·찡그린 별 | 20×20 | 1배 20px·2배 40px | `mood-<감정>.webp` |
+| `mood-px-<감정>.webp` (good·steady·low·tender) | 감정 아이콘(작은 자리: 감정 직접 고르기 버튼, 취향 결과 목록): 웃는 해·평온한 초록 언덕·잠든 초승달과 구름·찡그린 별 | 20×20 | 1배 20px | `mood-<감정>.webp` |
+| `mood-px-lg-<감정>.webp` (good·steady·low·tender) | 감정 아이콘(큰 자리: 감정 확인 화면, 월간 감정 분석 대표 감정). 원화에서 40칸으로 뽑아 햇살·눈·덤불이 살아 있고, 별의 화난 눈썹·입만 다시 찍음 | 40×40 | 1배 40px | `mood-px-<감정>.webp` 2배 |
 | `pet-<캐릭터>-px-<감정>.webp` | 캐릭터 감정 얼굴(홈 이번 주의 기록·내역 달력 1배, 마이페이지 캐릭터 고르기 2배) | 강아지 36×24, 고양이 30×24, 햄스터 33×24 | 24px·48px | `pet-<캐릭터>-face-<감정>.webp` |
 
 - 감정별 LP판(`lp-record-*.png`)과 감정별 LP 표지는 일러스트라 부드럽게 줄여 보여 줍니다.
