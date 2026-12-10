@@ -346,9 +346,24 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .history-selected-lp>.heading{margin-top:0}
 .my-lp-shelf{min-width:0;display:grid;gap:calc(14*var(--pu))}
 /* 나의 LP 선반: 판 그림 192×24칸을 2배로. 양 끝 24칸(받침 포함)은 그대로, 가운데 판만 가로로 늘려 화면 폭에 맞춤 */
-.shelf-row{position:relative}
-.shelf-row .emotion-shelf{position:relative;z-index:1;padding:0 calc(14*var(--pu));gap:calc(14*var(--pu))}
-.shelf-board{display:block;height:calc(48*var(--pu));margin:calc(-4*var(--pu)) calc(-4*var(--pu)) 0;
+/* 선반에 놓인 느낌. 판 그림은 정면이라 윗면이 3칸뿐이어서, 판 뒤로 안쪽 윗면(깊이 12칸)을 더 그리고 LP를 그 위 가운데쯤에 세움.
+   LP가 닿는 자리엔 판 그늘색 그림자, LP 가장자리엔 연보라 테두리, 판 아래 벽에는 연보라 그림자 두 단(픽셀풍이라 흐림 없이) */
+.shelf-row{position:relative;isolation:isolate}
+.shelf-row:after{content:"";position:absolute;z-index:-1;left:calc(20*var(--pu));right:calc(20*var(--pu));bottom:calc(16*var(--pu));height:calc(12*var(--pu));
+  background:linear-gradient(#e9ddf4 0 50%,#f4ecf7 50% 100%)}
+.shelf-row:before{content:"";position:absolute;z-index:0;left:calc(-2*var(--pu));right:calc(-2*var(--pu));bottom:calc(46*var(--pu));height:calc(12*var(--pu));
+  border:solid #4a3478;border-width:calc(2*var(--pu)) calc(2*var(--pu)) 0;
+  background:linear-gradient(#e2bd80 0 calc(2*var(--pu)),#ecc98a calc(2*var(--pu)) calc(4*var(--pu)),#f6dfae calc(4*var(--pu)))}
+.shelf-row .emotion-shelf{position:relative;z-index:1;padding:0 calc(14*var(--pu));gap:calc(14*var(--pu));align-items:end}
+.emotion-record{position:relative}
+.shelf-row .emotion-record:after{content:"";position:absolute;left:calc(-2*var(--pu));right:3%;bottom:calc(-2*var(--pu));height:calc(2*var(--pu));background:#d5a66d;pointer-events:none}
+.shelf-row .emotion-record img{filter:drop-shadow(calc(2*var(--pu)) 0 0 #b9a1d9) drop-shadow(calc(-2*var(--pu)) 0 0 #b9a1d9) drop-shadow(0 calc(-2*var(--pu)) 0 #b9a1d9) drop-shadow(calc(3*var(--pu)) 0 0 #4a347826)}
+/* 마우스를 올리면 LP 그림만 살짝 들림. 선반 위 그림자는 제자리에 남고, 그림자 띠에는 커서가 반응하지 않음 */
+.shelf-row .emotion-record,.shelf-row .emotion-record:hover{transform:none;transition:none}
+.shelf-row .emotion-record img{transition:transform .15s}
+.shelf-row .emotion-record:hover img{transform:translateY(-2px)}
+@media (prefers-reduced-motion:reduce){.shelf-row .emotion-record img{transition:none}.shelf-row .emotion-record:hover img{transform:none}}
+.shelf-board{display:block;height:calc(48*var(--pu));margin:calc(4*var(--pu)) calc(-4*var(--pu)) 0;
   border:0 solid transparent;border-image:url("/images/lp-shelf.png") 0 24 fill / 0 calc(48*var(--pu)) stretch;image-rendering:pixelated}
 /* 나의 LP 제목은 테두리 이름표 안에 */
 .page-my-lp .heading h1{display:inline-flex;padding:6px 16px;border:3px solid var(--line-strong);border-radius:14px;background:var(--card);box-shadow:inset 0 -3px 0 #ebe0f6,0 3px 0 #7a5fa622}
