@@ -188,7 +188,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .daily-response{font-family:var(--pixel);text-align:center;border-top:2px solid var(--line);padding-top:11px;margin:12px 0 0!important;color:var(--ink)!important;font-size:13px!important}
 .daily-response strong{color:#4a3478}
 .saved-track{padding:8px 10px}
-.saved-track .cover{width:52px;height:52px}
 .saved-body{flex:1;min-width:0;overflow-wrap:anywhere}
 
 /* 날짜별 기록 */

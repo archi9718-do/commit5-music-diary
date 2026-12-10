@@ -212,7 +212,7 @@ function SavedTracks({record,onPlay,hideReactionLabels=false}){
   const playable=tracks.map(([,t])=>t).filter(trackAudioSource); // 다시 듣기 목록에는 재생할 수 있는 곡만
   return <div className="cards">{tracks.map(([id,t])=>{const s=record.tracks[id]??{};
     const status=hideReactionLabels?(s.completed?"완청":""):[s.completed&&"완청",s.liked&&"좋아요",s.engraved&&"LP에 담음"].filter(Boolean).join(" · ")||"반응 없음";
-    return <div className="saved-track" key={id}><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong>{t.artist&&<small>{t.artist}</small>}{status&&<small>{status}</small>}</div>
+    return <div className="saved-track" key={id}><div className="saved-body"><strong>{t.title}</strong>{t.artist&&<small>{t.artist}</small>}{status&&<small>{status}</small>}</div>
       {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</div>;})}</div>;
 }
 // 오늘의 LP판과 내역의 날짜별 LP가 같은 기록·음악 컴포넌트를 사용합니다.

@@ -186,6 +186,12 @@ test("오늘의 LP에서 좋아요·새김 표시는 숨겨도 원본 반응 데
   assert.equal(JSON.stringify(record), before);
 });
 
+test("오늘·그날의 추천 음악 목록에는 앨범 커버를 보여 주지 않는다", () => {
+  const record = {queue: [track], trackIds: [track.id], tracks: {}};
+  const markup = html(ui.SavedTracks, {record});
+  assert.ok(markup.includes(track.title) && !markup.includes('class="cover') && !markup.includes("cover-"));
+});
+
 test("12문항은 표시 순서가 바뀌어도 원래 문항의 이미지 키를 사용하며 현재 이미지는 없다", () => {
   assert.equal(Object.keys(artwork.QUESTION_ARTWORK).length, 12);
   for (const [position, index] of QUESTION_ORDER.entries()) {
