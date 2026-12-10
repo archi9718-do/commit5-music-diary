@@ -326,6 +326,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .emotion-tracks{list-style:none;margin:0;padding:0}
 /* 감정 LP: 내가 담은 곡은 가수 옆 하트 */
 .engraved-heart{display:inline-flex;vertical-align:-2px;margin-left:5px;color:var(--pink-dark)}
+.engraved-heart.alone{margin-left:0}
 .slot-no{flex:none;width:22px;text-align:center;font-family:var(--pixel);font-size:14px;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.emotion-record{transition:none}.emotion-record:hover{transform:none}}
 /* 날짜별 기록 달력 · 내 캐릭터 */
