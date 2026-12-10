@@ -237,3 +237,11 @@ test("LP 그림: 감정 화면은 하트 LP(두근거림), 음악 감상은 원�
   const player = html(ui.Player, {queue: [{id: "t1", title: "곡", artist: "가수", cover: "dusk"}], index: 0, onIndex() {}, onAction() {}, onRecommend() {}});
   assert.ok(player.includes("lp-vinyl.webp") && player.includes("lp-vinyl"), "음악 감상은 원래 레코드판");
 });
+
+test("감정 LP: 내가 담은 곡은 '내가 새긴 곡' 글자 대신 제목 옆 하트", () => {
+  const mine = html(ui.EmotionTrack, {track: {slot: 1, id: "deam_200", title: "담은 곡", artist: "가수", cover: "dusk", engraved: true}, onPlay() {}});
+  assert.ok(mine.includes("engraved-heart") && mine.includes("내가 담은 곡"), "하트와 화면 읽기용 이름");
+  assert.ok(!mine.includes("새긴") && mine.includes("<small>가수</small>"), "가수 줄에는 이름만");
+  const pick = html(ui.EmotionTrack, {track: {slot: 2, id: "custom_163", title: "대표", artist: "", cover: "dusk", engraved: false}, onPlay() {}});
+  assert.ok(!pick.includes("engraved-heart") && pick.includes("<small>대표곡</small>"), "담지 않은 곡은 하트 없음");
+});
