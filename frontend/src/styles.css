@@ -355,7 +355,9 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .page-my-lp .heading h1{display:inline-flex;padding:6px 16px;border:3px solid var(--line-strong);border-radius:14px;background:var(--card);box-shadow:inset 0 -3px 0 #ebe0f6,0 3px 0 #7a5fa622}
 /* 제목과 선반을 화면 세로 가운데로 모음(위 배너는 그대로 위에). 탭 화면의 .with-tabs .heading 여백보다 우선 */
 .screen.page-my-lp{display:flex;flex-direction:column}
-.screen.page-my-lp>.heading{margin:auto 0 18px;padding-top:16px}.screen.page-my-lp>.my-lp-shelf{margin-bottom:auto}
+.screen.page-my-lp>.heading{margin:auto 0 18px;padding-top:16px}
+/* 선반 두 칸은 항상 위아래로(나의 LP에 다른 flex 배치 규칙이 더해져도 가로로 붙지 않게 우선순위를 높임) */
+.screen.page-my-lp>.my-lp-shelf{display:grid;flex:none;padding-block:0;margin-bottom:auto}
 .pet-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .pet-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--pixel);font-size:13px}
 .pet-option img{display:block;width:52px;height:46px;object-fit:contain}
