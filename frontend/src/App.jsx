@@ -277,7 +277,7 @@ function HistoryLPView({owner,month,today,refreshKey,read=request,...props}){
 }
 // 감정 LP의 곡 한 줄. 내가 LP에 담은 곡은 글자 대신 제목 옆 하트로 표시
 function EmotionTrack({track:t,onPlay}){
-  return <li className="saved-track"><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><Cover track={t}/><div className="saved-body"><strong>{t.title}{t.engraved&&<span className="engraved-heart" title="내가 담은 곡"><LineIcon name="heart" size={15} fill="currentColor"/><span className="sr-only">내가 담은 곡</span></span>}</strong>{(t.artist||!t.engraved)&&<small>{t.artist||"대표곡"}</small>}</div>
+  return <li className="saved-track"><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><div className="saved-body"><strong>{t.title}{t.engraved&&<span className="engraved-heart" title="내가 담은 곡"><LineIcon name="heart" size={15} fill="currentColor"/><span className="sr-only">내가 담은 곡</span></span>}</strong>{(t.artist||!t.engraved)&&<small>{t.artist||"대표곡"}</small>}</div>
         {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={onPlay}><Icon name="play" size={17}/></button>}</li>;
 }
 // 감정별 LP 한 장: 표지와 10곡. 재생하면 다시 듣기 화면으로(기록을 바꾸지 않음)
