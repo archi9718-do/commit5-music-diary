@@ -238,10 +238,14 @@ test("LP 그림: 감정 화면은 하트 LP(두근거림), 음악 감상은 원�
   assert.ok(player.includes("lp-vinyl.webp") && player.includes("lp-vinyl"), "음악 감상은 원래 레코드판");
 });
 
-test("감정 LP: 내가 담은 곡은 '내가 새긴 곡' 글자 대신 제목 옆 하트", () => {
+test("감정 LP: 내가 담은 곡은 '내가 새긴 곡' 글자 대신 가수 옆 하트", () => {
   const mine = html(ui.EmotionTrack, {track: {slot: 1, id: "deam_200", title: "담은 곡", artist: "가수", cover: "dusk", engraved: true}, onPlay() {}});
   assert.ok(mine.includes("engraved-heart") && mine.includes("내가 담은 곡"), "하트와 화면 읽기용 이름");
-  assert.ok(!mine.includes("새긴") && mine.includes("<small>가수</small>"), "가수 줄에는 이름만");
+  assert.ok(!mine.includes("새긴") && mine.includes("<strong>담은 곡</strong>"), "제목 줄에는 제목만");
+  assert.ok(mine.includes('<small>가수<span class="engraved-heart"'), "하트는 가수 이름 바로 뒤");
+  const noArtist = html(ui.EmotionTrack, {track: {slot: 3, id: "deam_201", title: "가수 없는 곡", artist: "", cover: "dusk", engraved: true}, onPlay() {}});
+  assert.ok(noArtist.includes('<small><span class="engraved-heart alone"') && !noArtist.includes("대표곡"), "가수가 없으면 하트만(왼쪽 여백 없이)");
+  assert.ok(mine.includes('<span class="sr-only"> 내가 담은 곡</span>'), "화면 읽기에서 가수 이름과 붙어 읽히지 않게 띄어 씀");
   const pick = html(ui.EmotionTrack, {track: {slot: 2, id: "custom_163", title: "대표", artist: "", cover: "dusk", engraved: false}, onPlay() {}});
   assert.ok(!pick.includes("engraved-heart") && pick.includes("<small>대표곡</small>"), "담지 않은 곡은 하트 없음");
 });
