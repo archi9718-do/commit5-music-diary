@@ -20,5 +20,13 @@ def add_frontend_art(app: FastAPI, dist: Path) -> None:
     for name in APP_ICONS:
         if (dist / name).is_file():
             app.add_api_route(f"/{name}", _png(dist / name), methods=["GET"], include_in_schema=False)
+    manifest = dist / "manifest.webmanifest"
+    if manifest.is_file():
+        app.add_api_route(
+            "/manifest.webmanifest",
+            lambda: FileResponse(manifest, media_type="application/manifest+json"),
+            methods=["GET"],
+            include_in_schema=False,
+        )
     if (dist / "images").is_dir():
         app.mount("/images", StaticFiles(directory=dist / "images"))

@@ -122,6 +122,7 @@ def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
     (dist / "images").mkdir()
     (dist / "images" / "lp.webp").write_bytes(b"webp")
     (dist / "apple-touch-icon.png").write_bytes(b"png")
+    (dist / "manifest.webmanifest").write_text('{"name": "MoodWave"}', encoding="utf-8")
     client = TestClient(create_app(dist), base_url="http://localhost", client=("127.0.0.1", 10000))
     assert client.get("/").text == "Audio demo"
     # 로그인 기능이 없는 공개 시연 서버: 승인 음원은 로그인 없이 서명 없는 주소로 들음
@@ -135,6 +136,10 @@ def test_demo_server_only_offers_approved_audio_and_player(catalog, tmp_path):
     assert client.get("/server-config.json").status_code == 404
     assert client.get("/images/lp.webp").content == b"webp"
     assert client.get("/apple-touch-icon.png").content == b"png"
+    manifest = client.get("/manifest.webmanifest")
+    assert manifest.status_code == 200
+    assert manifest.headers["content-type"] == "application/manifest+json"
+    assert manifest.json() == {"name": "MoodWave"}
     assert client.get("/images/../server-config.json").status_code == 404
 
 

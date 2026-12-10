@@ -31,6 +31,7 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
     (dist / "images").mkdir()
     (dist / "images" / "lp.webp").write_bytes(b"webp")
     (dist / "favicon-32.png").write_bytes(b"png")
+    (dist / "manifest.webmanifest").write_text('{"name": "MoodWave"}', encoding="utf-8")
     (dist / "server-config.json").write_text("private", encoding="utf-8")
 
     with TestClient(create_app(dist), base_url="http://127.0.0.1", client=("127.0.0.1", 5000)) as client:
@@ -39,6 +40,10 @@ def test_evaluation_serves_the_full_app_and_only_approved_audio(monkeypatch, tmp
         assert client.get("/audio/sample.wav").status_code == 200
         assert client.get("/images/lp.webp").content == b"webp"
         assert client.get("/favicon-32.png").content == b"png"
+        manifest = client.get("/manifest.webmanifest")
+        assert manifest.status_code == 200
+        assert manifest.headers["content-type"] == "application/manifest+json"
+        assert manifest.json() == {"name": "MoodWave"}
         assert client.get("/server-config.json").status_code == 404
         assert client.get("/openapi.json").status_code == 404
         assert client.get("/api/audio").status_code == 401
