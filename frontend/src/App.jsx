@@ -89,9 +89,10 @@ function Art({src,children}){
   const [state,setState]=useState("loading");
   return <>{state!=="ok"&&children}{state!=="fail"&&<img className="art" src={src} alt="" draggable="false" onLoad={()=>setState("ok")} onError={()=>setState("fail")}/>}</>;
 }
-function LP({small=false,playing=false,done=false}) {
-  return <span className={`lp ${small?"lp-small":""} ${playing?"lp-playing":""}`} aria-hidden="true">
-    <span className="lp-disc"><Art src={`${IMG}lp.webp`}><svg viewBox="0 0 100 100" shapeRendering="crispEdges">
+// LP 그림: 기본은 하트 LP(lp.webp, 재생 중엔 두근거림). 음악 감상 화면은 원래 레코드판(lp-vinyl.webp, 재생 중엔 회전)
+function LP({small=false,playing=false,done=false,vinyl=false}) {
+  return <span className={`lp ${small?"lp-small":""} ${playing?"lp-playing":""} ${vinyl?"lp-vinyl":""}`} aria-hidden="true">
+    <span className="lp-disc"><Art src={`${IMG}${vinyl?"lp-vinyl":"lp"}.webp`}><svg viewBox="0 0 100 100" shapeRendering="crispEdges">
       <circle cx="50" cy="50" r="48" fill="#2b2238"/>
       <circle cx="50" cy="50" r="41" fill="none" stroke="#3f344f" strokeWidth="1.6"/>
       <circle cx="50" cy="50" r="34" fill="none" stroke="#3f344f" strokeWidth="1.6"/>
@@ -319,7 +320,7 @@ function Player({queue,index,onIndex,onAction,onRecommend,states={},autoStart=fa
     else setIssue("건너뛴 구간이 있어요. 전체를 들으면 완청으로 기록돼요.");
   };
   const clock=x=>`${Math.floor(x/60)}:${String(Math.floor(x%60)).padStart(2,"0")}`;
-  return <><Heading title="음악 감상" desc={desc??(source&&!track.audioUrl?"시연용 합성 음원을 재생해요.":undefined)}/><LP playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
+  return <><Heading title="음악 감상" desc={desc??(source&&!track.audioUrl?"시연용 합성 음원을 재생해요.":undefined)}/><LP vinyl playing={playing}/><div className="track-center"><h2>{track.title}</h2><p>{track.artist}</p></div>
     {source&&<audio key={`${trackId}:${source}`} ref={audio} src={source} preload="metadata" onPlay={()=>{setPlaying(true);setIssue("");}} onPause={()=>setPlaying(false)} onLoadedMetadata={e=>{if(Number.isFinite(e.currentTarget.duration))setDuration(e.currentTarget.duration);}} onTimeUpdate={e=>setTime(e.currentTarget.currentTime)} onEnded={end} onError={()=>{setPlaying(false);setIssue("음원을 불러오지 못했어요.");checkSessionAfterAudioError();}}/>}
     <label className="seek"><span className="sr-only">재생 위치</span><input type="range" aria-label="재생 위치" min="0" max={duration} step=".1" disabled={!duration} value={Math.min(time,duration)} onChange={e=>{if(audio.current)audio.current.currentTime=Number(e.target.value);setTime(Number(e.target.value));}}/><span className="seek-time">{clock(time)} / {clock(duration)}</span></label>
     <div className="player-actions">{/* 하트와 같은 너비의 빈칸: 재생 버튼을 가운데에 둠 */}{!replay&&<span className="player-spacer" aria-hidden="true"/>}<button className="icon step" aria-label="이전 곡" disabled={index===0} onClick={()=>move(-1)}><Icon name="rewind"/></button><button className="icon play-main" aria-label={playing?"일시정지":"재생"} disabled={!source} onClick={toggle}><Icon name={playing?"pause":"play"} size={27}/></button><button className="icon step" aria-label={!replay&&index===queue.length-1?"추천 음악으로 돌아가기":"다음 곡"} disabled={replay&&index===queue.length-1} onClick={()=>move(1)}><Icon name="forward"/></button>{!replay&&<>{/* 듣는 중에도 바로 좋아요·좋아요 취소 */}<button className={`icon queue-like player-like ${states[trackId]?.liked?"liked":""}`} aria-label={`${track.title} ${states[trackId]?.liked?"좋아요 취소":"좋아요"}`} aria-pressed={!!states[trackId]?.liked} onClick={()=>onAction(trackId,"like")}><Icon name="heart" size={22} fill={states[trackId]?.liked?"currentColor":"none"}/></button></>}</div>
@@ -1116,4 +1117,4 @@ export default function App(){
 }
 
 // UI 검증에서도 실제 화면과 같은 컴포넌트를 사용합니다.
-export {AppHeader, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
+export {AppHeader, Player, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};

@@ -230,3 +230,10 @@ test("감정 아이콘: 큰 자리(36px)는 40×40칸 그림을 1배 40px로, �
   assert.ok(small.includes("mood-px-low.webp") && !small.includes("mood-px-lg-"), "작은 자리(20px)는 20칸 그림");
   assert.ok(small.includes('width="20"') && small.includes("--px-size:calc(20*var(--pu))"));
 });
+
+test("LP 그림: 감정 화면은 하트 LP(두근거림), 음악 감상은 원래 레코드판(회전)", () => {
+  const confirm = renderToStaticMarkup(ui.EmotionConfirmation({mood: "good", onConfirm() {}, onManual() {}}));
+  assert.ok(confirm.includes("/lp.webp") && !confirm.includes("lp-vinyl"), "감정 확인은 하트 LP");
+  const player = html(ui.Player, {queue: [{id: "t1", title: "곡", artist: "가수", cover: "dusk"}], index: 0, onIndex() {}, onAction() {}, onRecommend() {}});
+  assert.ok(player.includes("lp-vinyl.webp") && player.includes("lp-vinyl"), "음악 감상은 원래 레코드판");
+});
