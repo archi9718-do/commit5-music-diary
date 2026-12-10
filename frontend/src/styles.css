@@ -2,7 +2,7 @@
    다시 만들려면 scripts/subset-font.py 참고 */
 @font-face{font-family:"MoodWave Pixel";src:url("./fonts/MoodWavePixel-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"MoodWave Pixel";src:url("./fonts/MoodWavePixel-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
-:root{
+:root{--pu:1px;--fu:1px;--lu:2px;--su:1px;
   font-family:system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;color:#3b2a5c;background:#f3e9fb;font-synthesis:none;line-height:1.55;
   --pixel:"MoodWave Pixel",system-ui,"Malgun Gothic",sans-serif;
   --ink:#3b2a5c;--muted:#6a5a82;--accent:#6e4aa6;--line:#dccbee;--line-strong:#7a5fa6;
@@ -54,7 +54,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .heading{text-align:center;margin:14px 0 20px}
 .heading h1,.heading h2{margin:0;color:var(--ink);font-family:var(--pixel);font-weight:700;line-height:1.3;font-size:24px;overflow-wrap:break-word;word-break:keep-all}
 .heading h1,.section-title{display:flex;align-items:center;justify-content:center;gap:12px}
-.heading h1:before,.heading h1:after,.section-title:before,.section-title:after{content:"";flex:none;width:14px;height:14px;background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
+.heading h1:before,.heading h1:after,.section-title:before,.section-title:after{content:"";flex:none;width:calc(16*var(--pu));height:calc(16*var(--pu));background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
 .heading h2{font-size:19px}
 .heading p{margin:8px auto 0;font-size:13.5px;color:var(--muted);max-width:306px;word-break:keep-all}
 .heading.compact{margin:10px 0 9px}
@@ -72,7 +72,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .lp-done{position:absolute;left:36%;top:36%;width:28%;height:28%}
 .page-start .lp{width:min(72%,250px);margin:22px auto 28px}
 .page-player .lp{width:min(54%,190px);margin:2px auto 12px}
-.page-player .lp:before,.page-player .lp:after{content:"";position:absolute;width:18px;height:18px;background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
+.page-player .lp:before,.page-player .lp:after{content:"";position:absolute;width:calc(16*var(--pu));height:calc(16*var(--pu));background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
 .page-player .lp:before{left:-16%;top:6%}.page-player .lp:after{right:-14%;bottom:16%;width:14px;height:14px}
 .page-complete .lp,.page-engraved .lp{width:150px;margin-bottom:4px}
 .lp-small{width:56px;height:56px;margin:0;flex:0 0 auto}
@@ -207,7 +207,17 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .stats{display:grid;grid-template-columns:85px 1fr 25px;gap:8px;align-items:center;margin:9px 0;font-size:11px}.stats>div{background:#f2eaf8;border-radius:2px;height:8px;overflow:hidden}.stats i{display:block;height:100%}
 
 /* 헤더 오른쪽 마이페이지 버튼 (하단 탭 대신) */
-.header-me{background:none;border-color:transparent}.header-me .px-icon{width:26px;height:26px}
+/* 하단바: 메인(홈)을 뺀 기능 화면에서 화면 맨 아래에 고정(기록·나의 LP·내역·미니홈피·마이). 본문 아래 여백은 파일 끝 "기능 화면" 부분 */
+.layout{--tab-h:calc(70px + env(safe-area-inset-bottom))}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:min(100%,424px);background:var(--cream);border-top:2px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.bottom-nav button{font-family:var(--pixel);display:grid;place-items:center;gap:3px;min-height:54px;background:none;border:2px solid transparent;font-size:12px;font-weight:700;color:var(--ink);padding:6px 1px;border-radius:10px}
+.bottom-nav button[aria-current=page]{color:#a3304b;background:var(--pink-soft);border-color:#f4b3c3}
+.bottom-nav .px-icon{width:26px;height:26px}
+/* 하단바·뒤로 가기 픽셀 아이콘(nav-*.webp, 13×13칸 → 2배) */
+.nav-icon{display:block;width:calc(26*var(--pu));height:calc(26*var(--pu));image-rendering:pixelated}
+/* 마이페이지 버튼: 흰 동그라미 + 원형 테두리 안에 선 사람(icon-user-ring.webp, 21×21칸 → 2배, 선 색 #4a3478). 버튼 상자는 투명 */
+.header-me{width:auto;height:auto;background:transparent;border-color:transparent}
+.header-me-art{display:block;width:calc(42*var(--pu));height:calc(42*var(--pu));image-rendering:pixelated}
 .toast{position:fixed;z-index:5;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-family:var(--pixel);background:#3b2a5c;color:#fff;border-radius:8px;padding:10px 15px;width:max-content;max-width:85vw;text-align:center;font-size:12px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .audio-library{display:grid;gap:16px}
@@ -283,7 +293,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 픽셀 아이콘 이미지 */
 .px-icon,.mood-icon{display:block;flex:none;user-select:none}
 .mood-choice .mood>span{display:inline-flex}
-.month-character>span .mood-icon{width:38px;height:38px}
+.month-character>span .mood-icon:not(.px-grid){width:38px;height:38px}
 /* 확신 높음 결과: 감정 아이콘 + 이름 */
 .analysis-result strong{display:flex;align-items:center;justify-content:center;gap:8px}
 .page-high .analysis-result{padding:14px 16px}
@@ -324,56 +334,100 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 캘린더 아래 선택한 하루의 LP, 그 아래 감정별 LP 모음 */
 .history-selected-lp{margin-top:16px;scroll-margin:12px 0 96px;min-width:0}
 .history-selected-lp>.heading{margin-top:0}
-.history-shelf{margin-top:24px;padding-top:4px;border-top:2px solid var(--line);min-width:0}
+.my-lp-shelf{min-width:0}
 .pet-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .pet-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--pixel);font-size:13px}
 .pet-option img{display:block;width:52px;height:46px;object-fit:contain}
 .pet-option[aria-pressed="true"]{border-color:var(--line-strong);background:var(--selected);box-shadow:0 3px 0 #ebe0f6}
 
-/* 메인(홈) 화면 — 상단 그림, 기록하기, 바로가기 3개, 이번 주의 기록 */
-.home-phone .header{border-bottom:0;padding-top:18px}
-.home-phone .brand{font-size:24px;padding:6px 26px;border:3px solid #4a3478;border-radius:10px;background:#fbe6f3;box-shadow:inset 0 -3px 0 #efc9e2,0 3px 0 #4a347833}
-/* 로고 판 그림(home-logo.webp)이 있으면 CSS 판 대신 그림만 */
-.home-phone .brand:has(.brand-logo){padding:0;border:0;background:none;box-shadow:none}
-.brand-logo{display:block;width:min(62vw,230px);height:auto;image-rendering:pixelated}
-.page-home{padding-top:6px;padding-bottom:56px;position:relative}
-.home{display:flex;flex-direction:column;gap:18px;position:relative}
-.home-hero{position:relative;margin:0 calc(var(--pad)*-1);aspect-ratio:2056/765;overflow:hidden;background:linear-gradient(#9b7fd8,#f1b4cb 70%,var(--cream))}
-.home-hero::after{content:"";position:absolute;inset:auto 0 0;height:22%;background:linear-gradient(transparent,var(--cream))}
-.home-hero-art{display:block;width:100%;height:100%;object-fit:cover;object-position:center;image-rendering:pixelated}
-.home-record-wrap{position:relative;padding:4px 18px 0}
-.home-record{position:relative;z-index:1;width:100%;min-height:92px;display:flex;align-items:center;justify-content:center;gap:16px;font-family:var(--pixel);font-weight:700;font-size:clamp(24px,7vw,32px);color:#3b2a5c;background:linear-gradient(#fde7f4,#f7c8e6);border:3px solid #4a3478;border-radius:30px;box-shadow:inset 0 4px 0 #fff4fb,inset 0 -6px 0 #ebb3d8,0 5px 0 #4a347840;transition:transform .12s ease}
+/* 메인(홈) 화면 — 레트로 픽셀풍.
+   그림은 모두 원래 픽셀 격자 크기로 저장되어 있고(예: 음표 32×32), 화면에는 "칸 수 × var(--pu)"로 보여 줍니다.
+   --pu(src/pixelUnit.js)는 그림 한 칸이 모니터 점 정수 개가 되는 길이라, 화면 배율·확대와 상관없이 테두리 굵기가 고릅니다.
+   그림을 바꿀 때도 저장 크기를 그대로 두고 여기 칸 수만 맞춰 주세요. */
+.home-phone{--px-ink:#4b1674;--px-cream:#fff9df;--px-shadow:#bf95ec}
+.home-phone img{image-rendering:pixelated}
+.home-phone .header{position:absolute;inset:0 0 auto;z-index:2;border-bottom:0;padding-top:16px;background:none}
+.home-phone .brand{font-size:24px;padding:6px 26px;border:3px solid #4a3478;border-radius:10px;background:#fbe6f3}
+/* 로고 판 그림(home-logo.webp, 192×48칸)이 있으면 CSS 판 대신 그림만 */
+.home-phone .brand:has(.brand-logo){padding:0;border:0;background:none}
+.brand-logo{display:block;width:calc(192*var(--pu));height:calc(48*var(--pu))}
+.screen.page-home{padding-top:0;padding-bottom:48px;position:relative}
+.home{display:flex;flex-direction:column;gap:16px;position:relative}
+/* 상단 그림 430×260칸. 양옆이 잘리지 않게 원본 비율(430:260) 그대로 화면 너비에 맞춤. 남는 곳은 하늘 색 */
+.home-hero{position:relative;aspect-ratio:430/260;margin:0 calc(var(--pad)*-1);overflow:hidden;background:#8b62d7}
+.home-hero-art{display:block;width:100%;height:100%;object-fit:contain}
+.home-record-wrap{position:relative;margin-top:-6px;padding:0 14px}
+/* 기록하기 판 384×96칸. 모서리는 그대로, 가운데만 가로로 늘림. 너비는 줄의 약 66%로 가운데(글자·아이콘이 안 들어가면 그만큼만 넓힘) */
+.home-record{position:relative;z-index:1;width:66%;min-width:max-content;margin:0 auto;height:calc(96*var(--pu));display:flex;align-items:center;justify-content:center;gap:10px;padding:0 24px 4px;font-family:var(--pixel);font-weight:700;font-size:clamp(24px,7.4vw,32px);color:#3b1a5c;
+  border:0 solid transparent;border-image:url("/images/home-btn-record.webp") 36 36 41 fill / calc(36*var(--pu)) calc(36*var(--pu)) calc(41*var(--pu)) stretch;background:none}
 .home-record:active{transform:translateY(3px)}
-.home-record-icon{width:52px;height:52px;object-fit:contain;image-rendering:pixelated}
-.home-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.home-shortcut{display:flex;flex-direction:column;align-items:center;gap:8px;background:none;border:0;padding:0;color:var(--ink);font-family:var(--pixel)}
-.home-shortcut-circle{width:min(100%,104px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 50% 42%,#fff 0 40%,#fbe4f2 75%);border:3px solid #b79be0;box-shadow:inset 0 -5px 0 #f2d6ec,0 4px 0 #b79be055;transition:transform .12s ease}
+.home-record-icon{width:calc(64*var(--pu));height:calc(64*var(--pu));flex:none}
+.home-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.home-shortcut{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;padding:0;color:var(--ink);font-family:var(--pixel)}
+/* 동그라미 판 96×96칸, 아이콘 64×64칸 */
+.home-shortcut-circle{width:calc(96*var(--pu));height:calc(96*var(--pu));flex:none;display:grid;place-items:center;background:url("/images/home-btn-circle.webp") center/100% 100% no-repeat;image-rendering:pixelated}
 .home-shortcut:active .home-shortcut-circle{transform:translateY(2px)}
-.home-shortcut-icon{width:62%;height:62%;object-fit:contain;image-rendering:pixelated}
-.home-shortcut-label{min-width:84%;padding:5px 8px;border:2px solid #b79be0;border-radius:999px;background:#fffaf3;font-size:15px;font-weight:700;text-align:center;white-space:nowrap}
-.home-shortcut:hover .home-shortcut-circle,.home-record:hover{filter:brightness(1.03)}
-.home-week{position:relative;z-index:1;margin-top:4px;padding:14px 10px 16px;border:3px solid #a98bd8;border-radius:22px;background:#fff8f4;box-shadow:0 0 0 4px #f3eafd,0 6px 0 #a98bd833}
-.home-week h2{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 12px;font-family:var(--pixel);font-size:20px;color:#3b2a5c}
-.home-spark{width:18px;height:18px;image-rendering:pixelated}
-.home-week-days{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:2px solid #d9c8f0;border-radius:10px;overflow:hidden;background:#fff}
-.home-day{display:flex;flex-direction:column;min-width:0}
-.home-day+.home-day{border-left:2px solid #e7dcf6}
-.home-day-name{padding:5px 0 4px;text-align:center;font-family:var(--pixel);font-weight:700;font-size:15px;background:#ece0fb;color:#3b2a5c;border-bottom:2px solid #e0d1f5}
-.home-day-body{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 2px 9px;background:linear-gradient(transparent 45%,var(--mood,transparent))}
-.weather-icon{width:min(34px,90%);aspect-ratio:1;object-fit:contain;image-rendering:pixelated}
-.home-day-blank{width:min(26px,70%);aspect-ratio:1;margin:4px 0;border:2px dashed #d9c8f0;border-radius:50%}
-.home-day-mood{font-family:var(--pixel);font-size:clamp(9px,2.7vw,12px);line-height:1.25;color:#4a3478;text-align:center;word-break:keep-all;min-height:1.25em}
-.home-day.no-record .home-day-mood{color:#b4a3cc}
-.home-day.future .home-day-body{opacity:.55}
-.home-day.today .home-day-name{background:#f7c8e6}
-.home-day.today{box-shadow:inset 0 0 0 2px #c94462}
-.home-deco{position:absolute;inset:-6px 0 -10px;pointer-events:none}
+.home-shortcut-icon{width:calc(64*var(--pu));height:calc(64*var(--pu))}
+/* 이름표 판 192×48칸(예전 128×32의 1.5배). 세 이름표는 같은 너비 */
+.home-shortcut-label{width:calc(100% + 8px);max-width:calc(128*var(--pu));height:calc(48*var(--pu));display:flex;align-items:center;justify-content:center;padding:0 calc(6*var(--pu)) 1px;font-size:calc(12*var(--su));line-height:1;font-weight:700;white-space:nowrap;text-align:center;-webkit-font-smoothing:none;font-smooth:never;
+  border:0 solid transparent;border-image:url("/images/home-btn-label.webp") 18 fill / calc(18*var(--pu)) stretch;image-rendering:pixelated}
+.home-shortcut:hover .home-shortcut-circle,.home-record:hover{filter:brightness(1.04)}
+/* 이번 주의 기록: 낮은 가로 한 줄. 칸마다 요일 글자 + 내 캐릭터 감정 얼굴 + 감정 이름, 기록 없는 날은 옅은 빈 동그라미(lp-sticker-blank.webp, 16×16칸 → 2배) */
+.home-week{position:relative;z-index:1;margin:2px 4px 0;padding:4px 8px 4px;background:var(--px-cream);border:3px solid var(--px-ink);border-radius:14px;box-shadow:0 4px 0 var(--px-shadow)}
+.home-week h2{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 2px;font-family:var(--pixel);font-size:calc(12*var(--su));line-height:1;color:#3b1a5c}
+.home-spark{width:calc(16*var(--pu));height:calc(16*var(--pu))}
+.home-week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));list-style:none;margin:0;padding:0}
+.home-day{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.home-day-dow{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--su));line-height:1;color:#3b1a5c}
+.lp-sticker{display:block;width:calc(32*var(--pu));height:calc(32*var(--pu))}
+.home-day.future .home-day-dow{opacity:.55}
+/* 내 캐릭터 감정 얼굴(pet-<캐릭터>-px-<감정>.webp): 높이 16칸 픽셀 그림(강아지 19칸·고양이·햄스터 18칸 너비)을 2배로 또렷하게 */
+.home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(32*var(--pu))}
+.home-phone .home-day-pet{display:block;flex:none;height:calc(32*var(--pu));width:auto;image-rendering:pixelated}
+/* 기록한 날 감정 이름(좋음·무난함·가라앉음·예민함). 감정 색 글자, 픽셀 글꼴 한 칸 = 모니터 점 정수 개(12×--pu) */
+.home-day-mood{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--pu));line-height:1;max-width:100%;text-align:center;word-break:keep-all;letter-spacing:-.04em;color:var(--mood-ink,#3b1a5c);min-height:1em}
+.home-deco{position:absolute;inset:-8px 0 -12px;pointer-events:none}
 .home-deco>*{position:absolute}
-.deco-note{width:36px;height:auto;object-fit:contain;image-rendering:pixelated}.deco-note.n1{left:-12px;top:0}.deco-note.n2{right:-12px;bottom:-2px}
-.home-deco .s1{left:2px;bottom:6px}
-.home-deco .s2{right:0;top:-2px}
-.home-deco .s3{left:34%;top:-14px;width:14px;height:14px}
-.home-clouds{position:absolute;inset:auto calc(var(--pad)*-1) -40px;height:44px;pointer-events:none}
-.deco-cloud{position:absolute;bottom:0;width:64px;height:auto;object-fit:contain;image-rendering:pixelated}.deco-cloud.c1{left:0}.deco-cloud.c2{right:0;width:80px}
-@media (max-width:350px){.home-record{min-height:78px}.home-record-icon{width:40px;height:40px}.home-shortcut-label{font-size:13px}.home-week{padding:12px 6px 14px}.home-day-name{font-size:13px}}
+/* 음표 32×32칸, 반짝이 16×16칸, 구름 64×32칸(오른쪽 구름만 2배) */
+.deco-note{width:calc(32*var(--pu));height:calc(32*var(--pu))}.deco-note.n1{left:-6px;top:-4px}.deco-note.n2{right:-6px;bottom:-4px}
+.home-deco .s1{left:4px;bottom:10px}
+.home-deco .s2{right:4px;top:0}
+.home-deco .s3{left:34%;top:-14px}
+.home-clouds{position:absolute;inset:auto calc(var(--pad)*-1) -40px;height:48px;pointer-events:none}
+.deco-cloud{position:absolute;bottom:0;width:calc(64*var(--pu));height:calc(32*var(--pu))}.deco-cloud.c1{left:2px}.deco-cloud.c2{right:2px;width:calc(128*var(--pu));height:calc(64*var(--pu))}
+@media (max-width:350px),(max-height:700px){.home{gap:10px}}
+@media (max-width:350px){.home-shortcuts{gap:0}.home-record{padding-inline:22px;gap:8px}}
 @media (prefers-reduced-motion:reduce){.home-record,.home-shortcut-circle{transition:none}}
+
+/* 기능 화면(하단바가 있는 화면)을 스크롤 없이 한 화면에: 화면 틀을 화면 높이(100dvh)에 고정하고,
+   하단바 높이만큼 아래를 비운 본문 영역 안에서만 넘치는 내용(긴 목록 등)이 스크롤됩니다. 메인(홈)은 해당 없음 */
+.layout:has(.with-tabs){height:100dvh;min-height:0;overflow:hidden;padding-bottom:0}
+.phone:has(.with-tabs){height:calc(100dvh - 28px);min-height:0;display:flex;flex-direction:column}
+.screen.with-tabs{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;padding-bottom:calc(var(--tab-h) + 12px)}
+/* 큰 여백·그림 줄이기: 상단 그림은 낮게 잘라 보여 주고, 제목 위아래 여백을 줄임 */
+.with-tabs .banner{aspect-ratio:auto;height:clamp(56px,11dvh,96px);margin-bottom:2px}
+.with-tabs .heading{margin:8px 0 10px}
+.with-tabs .heading p{margin-top:4px}
+.with-tabs .surface{padding:12px;margin-bottom:10px}
+/* 기록: 입력 칸 높이를 줄임(글이 길어지면 칸 안에서 스크롤) */
+.with-tabs .record-input textarea{min-height:120px;max-height:30dvh}
+/* 내역: 달력 칸 높이를 줄여 한 달이 한 화면에 */
+.with-tabs .calendar{padding:6px 6px 4px;margin-bottom:10px}
+.with-tabs .calendar-day{min-height:44px;padding:2px 0 1px}
+.with-tabs .calendar-day img{height:26px}
+
+/* 마이페이지: 세로로 길던 메뉴 4개를 2열로 */
+.with-tabs .menu-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
+/* 미니홈피: 방 화면이 하단바 위까지 남은 높이를 채움 */
+.with-tabs.page-minihome{display:flex;flex-direction:column}
+.with-tabs .minihome-frame{flex:1 1 0;height:auto;min-height:280px}
+@media (max-width:480px){.phone:has(.with-tabs){height:100dvh}}
+
+/* 다시 그린 픽셀 그림(정수배로 또렷하게): 아이콘 10×10칸·감정 아이콘 12×12칸은 Icon·MoodIcon이 --px-size(칸 수×배수×--pu)를 정함 */
+.px-grid{width:var(--px-size);height:var(--px-size);image-rendering:pixelated}
+.px-grid.lp-done{width:28%;height:28%}
+/* 캐릭터 감정 얼굴(16칸 높이): 내역 달력은 2배(32칸), 마이페이지 캐릭터 고르기는 3배(48칸) */
+.calendar-day img.pet-px,.with-tabs .calendar-day img.pet-px{width:auto;max-width:none;height:calc(32*var(--pu));object-fit:fill;image-rendering:pixelated}
+.pet-option img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
+/* 감정별 LP판·표지는 일러스트라 픽셀 격자로 줄이면 선이 빠지므로 부드럽게 줄임 */
+.emotion-record img,.emotion-cover img{image-rendering:auto}

@@ -1,71 +1,13 @@
 import React, {useState} from "react";
 import {moodInfo, weekDays} from "./domain.js";
 
-// 메인(홈) 화면: 상단 그림 → 기록하기 → 감정LP·내역·미니홈피 → 이번 주의 기록
-// 그림은 public/images/의 home-*.webp, weather-*.webp를 먼저 쓰고, 없으면 기존 그림이나 아래 픽셀 그림으로 대신합니다.
+// 메인(홈) 화면: 상단 그림 → 기록하기 → 나의 LP·내역·미니홈피 → 이번 주의 기록
+// 그림은 public/images/의 home-*.webp·deco-*.webp를 먼저 쓰고, 없으면 기존 그림이나 아래 픽셀 그림으로 대신합니다.
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
 const WEEK_LABELS=["월","화","수","목","금","토","일"];
 
 // 문자 한 칸 = 픽셀 한 칸. 색이 없는 문자(.)는 투명
 const PIXELS={
-  good:{rows:[
-    "......rr......",
-    ".r....rr....r.",
-    "..r........r..",
-    "....oooooo....",
-    "...oyyyyyyo...",
-    "..oyyyyyyyyo..",
-    "rroyyeyyeyyorr",
-    "rroyyyyyyyyorr",
-    "..oyyyeeyyyo..",
-    "...oyyyyyyo...",
-    "....oooooo....",
-    "..r........r..",
-    ".r....rr....r.",
-    "......rr......",
-  ],colors:{r:"#f5a524",o:"#c9822f",y:"#ffd45c",e:"#5a3d2b"}},
-  steady:{rows:[
-    "......oooo......",
-    ".....owwwwo.....",
-    "..ooowwwwwwooo..",
-    ".owwwwwwwwwwwwo.",
-    "owwwwwwwwwwwwwwo",
-    "owwwwewwwwewwwwo",
-    "owwwwwweewwwwwwo",
-    "owwwwwwwwwwwwwwo",
-    "osssssssssssssso",
-    ".oooooooooooooo.",
-  ],colors:{o:"#8a78c2",w:"#fffdf8",s:"#e6defa",e:"#5b4a86"}},
-  low:{rows:[
-    "......oooo......",
-    ".....owwwwo.....",
-    "..ooowwwwwwooo..",
-    ".owwwwwwwwwwwwo.",
-    "owwwwwwwwwwwwwwo",
-    "owwwwewwwwewwwwo",
-    "owwwwwweewwwwwwo",
-    "osssssssssssssso",
-    ".oooooooooooooo.",
-    "................",
-    "...d....d....d..",
-    "...d....d....d..",
-  ],colors:{o:"#6279ba",w:"#dfe6fb",s:"#c3cff2",e:"#3f4f86",d:"#7d97dc"}},
-  tender:{rows:[
-    "......oo......",
-    "......oo......",
-    ".o...oppo...o.",
-    "..o..oppo..o..",
-    "...ooppppoo...",
-    "oooppppppppooo",
-    ".oppeppppeppo.",
-    "..opppeepppo..",
-    "..oppppppppo..",
-    ".oppppppppppo.",
-    "oopppoooopppoo",
-    "..oppo..oppo..",
-    ".opo......opo.",
-    ".o..........o.",
-  ],colors:{o:"#c4528a",p:"#f7a8d0",e:"#7a2f55"}},
   note:{rows:[
     "..ooooooo",
     "..ooooooo",
@@ -100,40 +42,42 @@ export function ArtChain({names,className,children=null}){
   return <img key={names[index]} className={className} src={`${IMG}${names[index]}.webp`} alt="" draggable="false" onError={()=>setIndex(i=>i+1)}/>;
 }
 
-export function WeatherIcon({mood,className="weather-icon"}){
-  const id=moodInfo(mood).id;
-  return <ArtChain names={[`weather-${id}`]} className={className}><Pixels name={id} className={className}/></ArtChain>;
-}
-
 // 장식(음표·구름): deco-<이름>.webp가 없으면 픽셀 그림
 function Deco({name,className}){
   return <ArtChain names={[`deco-${name}`]} className={className}><Pixels name={name} className={className}/></ArtChain>;
 }
 
 const SHORTCUTS=[
-  ["lp","감정LP",["home-icon-lp","lp"]],
+  ["lp","나의 LP",["home-icon-lp","lp"]],
   ["history","내역",["home-icon-history","icon-list"]],
   ["minihome","미니홈피",["home-icon-minihome","icon-home"]],
 ];
 
-export function WeekRecords({records=[],today}){
+// 네 글자 감정 이름(가라앉음)은 칸이 좁을 때(배율 150%·200%) 옆 칸 글자와 겹치지 않게 가운데에서만 줄을 나눔.
+function moodLabelLines(label) {
+  return label.length >= 4 ? [label.slice(0, 2), <wbr key="wbr"/>, label.slice(2)] : label;
+}
+
+// 이번 주의 기록: 가로 한 줄 7칸. 칸마다 요일 글자 + 내 캐릭터(강아지·고양이·햄스터)의 그날 감정 얼굴 + 감정 이름
+// (기록 없는 날은 옅은 빈 동그라미). 얼굴은 16칸 높이 픽셀 그림(pet-*-px-*), 없으면 원래 얼굴 그림, 그것도 없으면 감정 LP 스티커
+export function WeekRecords({records=[],today,pet="dog"}){
   const byDay=new Map(records.filter(r=>r?.day).map(r=>[r.day,r]));
+  const days=weekDays(today);
   return <section className="home-week" aria-labelledby="home-week-title">
     <h2 id="home-week-title"><Spark/>이번 주의 기록<Spark/></h2>
-    <ol className="home-week-days">{weekDays(today).map((day,i)=>{
+    <ol className="home-week-days">{days.map((day,i)=>{
       const record=byDay.get(day),future=day>today,m=record&&moodInfo(record.mood);
       const [,mm,dd]=day.split("-");
       const label=m?m.label:future?"":"기록 없음";
-      // 화면 읽기 프로그램은 아래 숨김 글자를 읽고, 보이는 요일·그림·감정 글자는 건너뜁니다.
+      // 화면 읽기 프로그램은 아래 숨김 글자를 읽고, 보이는 요일·그림은 건너뜁니다.
       const spoken=`${WEEK_LABELS[i]}요일 ${Number(mm)}월 ${Number(dd)}일${day===today?" 오늘":""}${label?` ${m?`${label} 기록`:label}`:""}`;
-      return <li key={day} className={`home-day${day===today?" today":""}${future?" future":""}${m?"":" no-record"}`}
-        style={m?{"--mood":m.color,"--mood-ink":m.hue}:undefined}>
+      return <li key={day} className={`home-day${day===today?" today":""}${future?" future":""}${m?" has-record":" no-record"}`}
+        style={m?{"--mood-ink":m.hue}:undefined}>
         <span className="sr-only">{spoken}</span>
-        <span className="home-day-name" aria-hidden="true">{WEEK_LABELS[i]}</span>
-        <span className="home-day-body" aria-hidden="true">
-          {m?<WeatherIcon mood={m.id}/>:<span className="home-day-blank"/>}
-          <span className="home-day-mood">{m?m.label:future?"":"–"}</span>
-        </span>
+        <span className="home-day-dow" aria-hidden="true">{WEEK_LABELS[i]}</span>
+        {m?<span className="home-day-face" aria-hidden="true"><ArtChain key={`${pet}-${m.id}`} names={[`pet-${pet}-px-${m.id}`,`pet-${pet}-face-${m.id}`,`lp-sticker-${m.id}`]} className="home-day-pet"/></span>
+          :<img className="lp-sticker home-day-blank" src={`${IMG}lp-sticker-blank.webp`} alt="" aria-hidden="true" draggable="false"/>}
+        <span className="home-day-mood" aria-hidden="true">{m?moodLabelLines(m.label):""}</span>
       </li>;
     })}</ol>
   </section>;
@@ -141,7 +85,7 @@ export function WeekRecords({records=[],today}){
 
 function Spark({className=""}){return <img className={`home-spark ${className}`.trim()} src={`${IMG}sparkle.webp`} alt="" aria-hidden="true" draggable="false"/>;}
 
-export default function Home({records,today,onRecord,onOpen}){
+export default function Home({records,today,pet,onRecord,onOpen}){
   return <div className="home">
     <h1 className="sr-only" tabIndex={-1}>MoodWave 홈</h1>
     <div className="home-hero" aria-hidden="true"><ArtChain names={["home-hero","start-hero"]} className="home-hero-art"/></div>
@@ -161,7 +105,7 @@ export default function Home({records,today,onRecord,onOpen}){
         <span className="home-shortcut-label">{label}</span>
       </button>)}
     </nav>
-    <WeekRecords records={records} today={today}/>
+    <WeekRecords records={records} today={today} pet={pet}/>
     <span className="home-clouds" aria-hidden="true"><Deco name="cloud" className="deco-cloud c1"/><Deco name="cloud" className="deco-cloud c2"/></span>
   </div>;
 }

@@ -23,7 +23,7 @@ test("높은 확신 화면은 설명 없이 감정 이름·이미지를 유지�
     const markup = renderToStaticMarkup(view);
     assert.ok(markup.includes("오늘 이런 기분이었나요?"));
     assert.ok(markup.includes(label));
-    assert.ok(markup.includes(`mood-${mood}.webp`));
+    assert.ok(markup.includes(`mood-px-${mood}.webp`), "감정 아이콘은 픽셀 격자 그림");
     assert.ok(!markup.includes("시제품이 짐작한 감정"));
     assert.ok(!markup.includes("Claude API") && !markup.includes("Anthropic"));
     const actions = React.Children.toArray(view.props.children).find(child => child.props.className === "actions");
@@ -97,8 +97,9 @@ test("삭제된 반응 화면 주소는 추천 화면으로 연결하고 기존 
   assert.equal(ui.ReviewRows, undefined);
 });
 
-test("기존 나의 LP 주소는 통합 내역으로 연결한다", () => {
-  for (const hash of ["#/my-lp", "#my-lp", "#/my-lp?from=old"]) assert.equal(ui.pageFromHash(hash), "history");
+test("나의 LP 주소는 내역과 다른 나의 LP 화면으로 연결한다", () => {
+  for (const hash of ["#/my-lp", "#my-lp", "#/my-lp?from=old"]) assert.equal(ui.pageFromHash(hash), "my-lp");
+  assert.equal(ui.pageFromHash("#/history"), "history");
   assert.equal(ui.pageFromHash("#/emotion-lp"), "emotion-lp");
 });
 
@@ -106,12 +107,11 @@ const historyTrack = {id: "server:custom_history", title: "실제 저장곡", ar
 const historyRecord = day => ({recordId: 7, day, mood: "good", input: `${day} 일기`, queue: [historyTrack], trackIds: [historyTrack.id],
   tracks: {[historyTrack.id]: {liked: true, engraved: true, completed: true}}});
 
-test("OFF에서는 날짜별 LP·음악·안내 공간을 만들지 않고 캘린더와 나의 LP만 유지한다", () => {
+test("OFF에서는 날짜별 LP·음악·안내 공간을 만들지 않고 캘린더만 유지한다(나의 LP는 다른 화면)", () => {
   for (const status of ["ready", "loading", "error"]) {
     const markup = html(ui.HistoryLPContent, {month: "2026-12", records: [historyRecord("2026-12-08")], selected: "", today: "2026-12-08", pet: "dog", status});
     assert.ok(markup.includes('class="calendar"'));
-    assert.ok(markup.includes('id="my-lp-title"'));
-    assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+    assert.ok(!markup.includes("my-lp-shelf") && !markup.includes('class="emotion-record"'), "내역에는 나의 LP 선반 없음");
     for (const text of ['id="selected-day-lp"', "오늘의 LP판", "오늘의 추천 음악", "날짜를 선택해 주세요.", historyTrack.title]) assert.ok(!markup.includes(text));
     assert.ok(!markup.includes('calendar-day selected'));
   }
@@ -119,7 +119,7 @@ test("OFF에서는 날짜별 LP·음악·안내 공간을 만들지 않고 캘�
   assert.ok(!initial.includes('id="selected-day-lp"'));
 });
 
-test("통합 내역은 캘린더·선택일 LP·나의 LP 순서이며 날짜를 바꾸면 그날 저장본만 표시한다", () => {
+test("내역은 캘린더·선택일 LP 순서이며 날짜를 바꾸면 그날 저장본만 표시한다", () => {
   const records = [historyRecord("2026-12-08"), historyRecord("2026-12-07")];
   for (const selected of ["2026-12-08", "2026-12-07"]) {
     const markup = html(ui.HistoryLPContent, {month: "2026-12", records, selected, today: "2026-12-08", pet: "dog"});
@@ -128,9 +128,8 @@ test("통합 내역은 캘린더·선택일 LP·나의 LP 순서이며 날짜를
     assert.ok(!markup.includes(records.find(record => record.day !== selected).input));
     assert.ok(markup.includes(historyTrack.title) && markup.includes(historyTrack.artist));
     assert.ok(markup.indexOf('class="calendar"') < markup.indexOf('id="selected-day-lp"'));
-    assert.ok(markup.indexOf('id="selected-day-lp"') < markup.indexOf('id="my-lp-title"'));
     assert.ok(markup.includes('selected" aria-pressed="true"'));
-    assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+    assert.ok(!markup.includes('class="emotion-record"'));
   }
 });
 
@@ -163,9 +162,16 @@ test("공통 날짜별 LP는 재생 시 선택일을 전달하고 감정별 LP�
   assert.deepEqual(played, [[historyTrack], 0, record.day]);
   let opened;
   const shelf = ui.EmotionShelf({onOpen: mood => opened = mood});
-  const grid = React.Children.toArray(shelf.props.children)[1];
+  const grid = React.Children.toArray(shelf.props.children)[0];
   React.Children.toArray(grid.props.children)[0].props.onClick();
   assert.equal(opened, "good");
+});
+
+test("나의 LP 화면은 내역과 따로, 제목과 감정별 LP 네 장만 보여 준다", () => {
+  const markup = html(ui.MyLPPage, {onOpen: () => {}});
+  assert.match(markup, /<h1[^>]*>나의 LP<\/h1>/);
+  assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+  assert.ok(!markup.includes('class="calendar"') && !markup.includes("날짜별 기록"));
 });
 
 test("오늘의 LP에서 좋아요·새김 표시는 숨겨도 원본 반응 데이터는 유지한다", () => {
@@ -206,4 +212,12 @@ test("16가지 결과 모두 유형 코드에 이미지 매핑이 있고 미연�
   assert.equal(seen.size, 16);
   assert.equal(html(artwork.TasteArtwork, {}), "");
   assert.equal(html(artwork.TasteArtwork, {artwork: {src: null}}), "");
+});
+
+test("픽셀 아이콘은 10×10칸 그림을 요청 크기에 가장 가까운 정수배(2·3·4배)로 보여 준다", () => {
+  for (const [size, px] of [[16, 20], [22, 20], [26, 30], [32, 30], [38, 40]]) {
+    const markup = html(ui.IconAction, {name: "play", label: "재생", size});
+    assert.ok(markup.includes("icon-px-play.webp"), `${size}`);
+    assert.ok(markup.includes(`width="${px}"`) && markup.includes(`--px-size:calc(${px}*var(--pu))`), `${size} → ${px}`);
+  }
 });

@@ -35,7 +35,7 @@ function Preview() {
   return <><button id="switch-account" type="button" className="link" onClick={() => setOwner("account-b")}>검증 계정 전환</button>
     <button id="reenter" type="button" className="link" onClick={() => setEntry(old => old + 1)}>검증 화면 재진입</button><div className="layout"><div className="phone"><header className="header"><div/><span className="brand">MoodWave</span><div/></header><main className="screen page-history">
       <HistoryLPView key={`${owner}:${entry}`} owner={owner} month={month} today="2026-12-08" pet="dog" read={readers[owner]}
-        onMonthChange={setMonth} onSelect={day => log(`선택:${day}`)} onPlay={(tracks,index,day) => log(`재생:${day}:${index}`)} onOpenEmotion={mood => log(`감정LP:${mood}`)}
+        onMonthChange={setMonth} onSelect={day => log(`선택:${day}`)} onPlay={(tracks,index,day) => log(`재생:${day}:${index}`)}
         onRewrite={() => log("재기록")} onStart={() => log("새 기록")} onDelete={() => log("삭제 요청")}/>
       <output id="events" className="sr-only">{events.join(",")}</output>
     </main></div></div></>;
@@ -65,13 +65,13 @@ function Suite() {
         const release = (owner, month) => action(async () => controls.releaseRead(owner, month));
         const selected = () => doc.querySelector("#selected-day-lp");
         const clickDay = day => action(async () => [...doc.querySelectorAll(".calendar-day")].find(button => button.querySelector(".calendar-date").textContent === String(day)).click());
-        const off = () => !selected() && !doc.querySelector(".calendar-day.selected") && doc.querySelector(".calendar").nextElementSibling?.classList.contains("history-shelf");
+        const off = () => !selected() && !doc.querySelector(".calendar-day.selected") && doc.querySelector(".calendar").nextElementSibling?.id === "events";
         const hasDay = day => selected()?.textContent.includes(`${day} 검증용 저장본`) && !!selected()?.querySelector(".saved-track");
         const empty = () => selected()?.textContent.includes("이날은 아직 새겨진 LP가 없어요.") && !selected()?.querySelector(".saved-track");
         await release("account-a", "2026-12");
         await waitFor(() => !!doc.querySelector(".calendar-day img"), "최초 조회 완료");
         check(off(), "최초 진입 OFF·빈 공간 없음", viewport);
-        check(doc.querySelectorAll(".emotion-record").length === 4, "나의 LP 항상 표시", viewport);
+        check(!doc.querySelector(".emotion-record,.my-lp-shelf"), "내역에는 나의 LP 선반 없음(따로 분리)", viewport);
         check(doc.documentElement.scrollWidth <= viewport+1, "가로 넘침 없음", viewport);
         await clickDay(8); await waitFor(() => hasDay("2026-12-08"), "오늘 LP 표시");
         check(selected()?.textContent.includes("2026-12-08 검증용 저장본") && !!selected()?.querySelector(".saved-track"), "날짜 터치 시 LP·음악 ON", viewport);
@@ -89,9 +89,6 @@ function Suite() {
         await action(async () => selected().querySelector(".icon.play").click());
         await waitFor(() => doc.getElementById("events").textContent.includes("재생:2026-12-08:0"), "재생 콜백");
         check(doc.getElementById("events").textContent.includes("재생:2026-12-08:0"), "선택일 음악 재생 연결 유지", viewport);
-        await action(async () => doc.querySelector(".emotion-record").click());
-        await waitFor(() => doc.getElementById("events").textContent.includes("감정LP:good"), "감정 LP 콜백");
-        check(doc.getElementById("events").textContent.includes("감정LP:good"), "감정 LP 열기 유지", viewport);
         await action(async () => doc.getElementById("reenter").click());
         await release("account-a", "2026-12"); await waitFor(off, "재진입 후 숨김");
         check(off(), "페이지 재진입 OFF", viewport);
@@ -110,10 +107,10 @@ function Suite() {
         await release("account-a", "2026-12"); await waitFor(off, "현재 월 복귀 후 숨김");
         check(off(), "오늘 자동 선택 없이 OFF 유지", viewport);
         await clickDay(8); await waitFor(() => hasDay("2026-12-08"), "배치를 검사할 LP 표시");
-        const calendar=doc.querySelector(".calendar").getBoundingClientRect(), lp=selected().getBoundingClientRect(), shelf=doc.querySelector(".history-shelf").getBoundingClientRect();
-        check(calendar.bottom<=lp.top && lp.bottom<=shelf.top, "ON 배치 순서 유지", viewport);
+        const calendar=doc.querySelector(".calendar").getBoundingClientRect(), lp=selected().getBoundingClientRect();
+        check(calendar.bottom<=lp.top, "ON 배치 순서 유지", viewport);
         const main=doc.querySelector("main").getBoundingClientRect();
-        check([...doc.querySelectorAll(".calendar-day,.saved-track,.emotion-record")].every(el=>{const rect=el.getBoundingClientRect();return rect.left>=main.left-1&&rect.right<=main.right+1;}), "모바일·데스크톱 요소 잘림 없음", viewport);
+        check([...doc.querySelectorAll(".calendar-day,.saved-track")].every(el=>{const rect=el.getBoundingClientRect();return rect.left>=main.left-1&&rect.right<=main.right+1;}), "모바일·데스크톱 요소 잘림 없음", viewport);
         await action(async () => doc.querySelector('[aria-label="이전 달"]').click());
         await clickDay(20);
         await action(async () => doc.getElementById("switch-account").click());

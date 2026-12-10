@@ -58,7 +58,7 @@ try {
   await mkdir(directory, {recursive:true});
   await writeFile(join(directory, "ui-validation-history-toggle.json"), JSON.stringify(report, null, 2));
   if (report.error) throw new Error(report.error);
-  if (!Number.isInteger(report.total) || report.total !== 88 || !Array.isArray(report.failed)) throw new Error("검증 결과 형식이 올바르지 않습니다.");
+  if (!Number.isInteger(report.total) || report.total !== 84 || !Array.isArray(report.failed)) throw new Error("검증 결과 형식이 올바르지 않습니다.");
   for (const failure of report.failed) console.error(`${failure.viewport}px: ${failure.name}`);
   console.log(`날짜 토글 브라우저 검사: ${report.total}개 중 ${report.total-report.failed.length}개 통과`);
   if (report.failed.length) process.exitCode = 1;
