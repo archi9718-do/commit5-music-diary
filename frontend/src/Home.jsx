@@ -53,6 +53,11 @@ const SHORTCUTS=[
   ["minihome","미니홈피",["home-icon-minihome","icon-home"]],
 ];
 
+// 네 글자 감정 이름(가라앉음)은 칸이 좁을 때(배율 150%·200%) 옆 칸 글자와 겹치지 않게 가운데에서만 줄을 나눔.
+function moodLabelLines(label) {
+  return label.length >= 4 ? [label.slice(0, 2), <wbr key="wbr"/>, label.slice(2)] : label;
+}
+
 // 이번 주의 기록: 가로 한 줄 7칸. 칸마다 요일 글자 + 내 캐릭터(강아지·고양이·햄스터)의 그날 감정 얼굴 + 감정 이름
 // (기록 없는 날은 옅은 빈 동그라미). 얼굴은 16칸 높이 픽셀 그림(pet-*-px-*), 없으면 원래 얼굴 그림, 그것도 없으면 감정 LP 스티커
 export function WeekRecords({records=[],today,pet="dog"}){
@@ -72,7 +77,7 @@ export function WeekRecords({records=[],today,pet="dog"}){
         <span className="home-day-dow" aria-hidden="true">{WEEK_LABELS[i]}</span>
         {m?<span className="home-day-face" aria-hidden="true"><ArtChain key={`${pet}-${m.id}`} names={[`pet-${pet}-px-${m.id}`,`pet-${pet}-face-${m.id}`,`lp-sticker-${m.id}`]} className="home-day-pet"/></span>
           :<img className="lp-sticker home-day-blank" src={`${IMG}lp-sticker-blank.webp`} alt="" aria-hidden="true" draggable="false"/>}
-        <span className="home-day-mood" aria-hidden="true">{m?m.label:""}</span>
+        <span className="home-day-mood" aria-hidden="true">{m?moodLabelLines(m.label):""}</span>
       </li>;
     })}</ol>
   </section>;

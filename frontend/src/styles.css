@@ -385,7 +385,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(32*var(--pu))}
 .home-phone .home-day-pet{display:block;flex:none;height:calc(32*var(--pu));width:auto;image-rendering:pixelated}
 /* 기록한 날 감정 이름(좋음·무난함·가라앉음·예민함). 감정 색 글자, 픽셀 글꼴 한 칸 = 모니터 점 정수 개(12×--pu) */
-.home-day-mood{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--pu));line-height:1;white-space:nowrap;letter-spacing:-.04em;color:var(--mood-ink,#3b1a5c);min-height:1em}
+.home-day-mood{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--pu));line-height:1;max-width:100%;text-align:center;word-break:keep-all;letter-spacing:-.04em;color:var(--mood-ink,#3b1a5c);min-height:1em}
 .home-deco{position:absolute;inset:-8px 0 -12px;pointer-events:none}
 .home-deco>*{position:absolute}
 /* 음표 32×32칸, 반짝이 16×16칸, 구름 64×32칸(오른쪽 구름만 2배) */
@@ -395,6 +395,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .home-deco .s3{left:34%;top:-14px}
 .home-clouds{position:absolute;inset:auto calc(var(--pad)*-1) -40px;height:48px;pointer-events:none}
 .deco-cloud{position:absolute;bottom:0;width:calc(64*var(--pu));height:calc(32*var(--pu))}.deco-cloud.c1{left:2px}.deco-cloud.c2{right:2px;width:calc(128*var(--pu));height:calc(64*var(--pu))}
+@media (max-width:350px),(max-height:700px){.home{gap:10px}}
 @media (max-width:350px){.home-shortcuts{gap:0}.home-record{padding-inline:22px;gap:8px}}
 @media (prefers-reduced-motion:reduce){.home-record,.home-shortcut-circle{transition:none}}
 
