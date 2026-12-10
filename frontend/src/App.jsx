@@ -156,15 +156,20 @@ function TasteQuestion({questionIndex,position,onAnswer}){
     <div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=>
       <Btn key={`${questionIndex}-${choice}`} variant="secondary" onClick={()=>onAnswer(choice)}>{text}</Btn>)}</div></>;
 }
-// 감정 아이콘: 12×12칸 그림(mood-px-<감정>.webp)을 요청 크기에 가장 가까운 정수배로. 없으면 예전 그림, 그것도 없으면 기호
-function MoodIcon({id,size=22}){
-  const m=moodInfo(id),[failed,setFailed]=useState(0);
-  if(failed>=2)return m.symbol;
-  if(failed===1)return <img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(2)}/>;
-  const k=pxScale(size,12);
-  return <img className="mood-icon px-grid" src={`${IMG}mood-px-${m.id}.webp`} width={k*12} height={k*12} alt="" aria-hidden="true" draggable="false" style={{"--px-size":`calc(${k*12}*var(--pu))`}} onError={()=>setFailed(1)}/>;
+// 감정 아이콘: 작은 자리(30px 미만)는 20×20칸 그림(mood-px-<감정>.webp) 1배 20px,
+// 큰 자리(30px 이상)는 40×40칸 그림(mood-px-lg-<감정>.webp) 1배 40px. 20칸 그림을 2배로 키우면 거칠어서 큰 자리는 따로 둠.
+// 그림이 없으면 다음 후보 → 예전 그림 → 기호
+function moodIconSources(size){
+  return size>=30?[["mood-px-lg-",40],["mood-px-",20]]:[["mood-px-",20]];
 }
-// 캐릭터 감정 얼굴: 16칸 높이 픽셀 그림(pet-<캐릭터>-px-<감정>.webp). 없으면 예전 얼굴 그림
+function MoodIcon({id,size=22}){
+  const m=moodInfo(id),[failed,setFailed]=useState(0),sources=moodIconSources(size);
+  if(failed>sources.length)return m.symbol;
+  if(failed===sources.length)return <img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(f=>f+1)}/>;
+  const [prefix,grid]=sources[failed],px=Math.max(1,Math.round(size/grid))*grid;
+  return <img key={prefix} className="mood-icon px-grid" src={`${IMG}${prefix}${m.id}.webp`} width={px} height={px} alt="" aria-hidden="true" draggable="false" style={{"--px-size":`calc(${px}*var(--pu))`}} onError={()=>setFailed(f=>f+1)}/>;
+}
+// 캐릭터 감정 얼굴: 24칸 높이 픽셀 그림(pet-<캐릭터>-px-<감정>.webp). 없으면 예전 얼굴 그림
 function PetFace({pet,mood,className=""}){
   const [failed,setFailed]=useState(false);
   return <img className={`${failed?"":"pet-px "}${className}`.trim()} src={`${IMG}pet-${pet}-${failed?"face":"px"}-${mood}.webp`} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;
