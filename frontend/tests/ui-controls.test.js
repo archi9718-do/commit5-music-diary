@@ -136,7 +136,7 @@ test("내역은 캘린더·선택일 LP 순서이며 날짜를 바꾸면 그날 
 test("기록 없는 날짜·조회 실패·로딩 때 이전 일기와 LP를 잘못 표시하지 않는다", () => {
   const props = {month: "2026-12", records: [historyRecord("2026-12-07")], selected: "2026-12-06", today: "2026-12-08", pet: "dog"};
   const empty = html(ui.HistoryLPContent, props);
-  assert.ok(empty.includes("이날은 아직 새겨진 LP가 없어요."));
+  assert.ok(empty.includes("이날은 아직 LP에 담은 기록이 없어요."));
   assert.ok(!empty.includes(historyTrack.title) && !empty.includes("2026-12-07 일기"));
   for (const status of ["loading", "error"]) {
     const markup = html(ui.HistoryLPContent, {...props, selected: "2026-12-07", status});
@@ -229,4 +229,11 @@ test("감정 아이콘: 큰 자리(36px)는 40×40칸 그림을 1배 40px로, �
   const small = html(ui.TasteCard, {taste: {sides: {"가라앉음": "머무름", "예민함": "발산", "좋음": "증폭", "무난함": "전환"}, answers: [], takenAt: "2026-12-01T10:00:00+09:00"}, onRetake() {}});
   assert.ok(small.includes("mood-px-low.webp") && !small.includes("mood-px-lg-"), "작은 자리(20px)는 20칸 그림");
   assert.ok(small.includes('width="20"') && small.includes("--px-size:calc(20*var(--pu))"));
+});
+
+test("LP 그림: 감정 화면은 하트 LP(두근거림), 음악 감상은 원래 레코드판(회전)", () => {
+  const confirm = renderToStaticMarkup(ui.EmotionConfirmation({mood: "good", onConfirm() {}, onManual() {}}));
+  assert.ok(confirm.includes("/lp.webp") && !confirm.includes("lp-vinyl"), "감정 확인은 하트 LP");
+  const player = html(ui.Player, {queue: [{id: "t1", title: "곡", artist: "가수", cover: "dusk"}], index: 0, onIndex() {}, onAction() {}, onRecommend() {}});
+  assert.ok(player.includes("lp-vinyl.webp") && player.includes("lp-vinyl"), "음악 감상은 원래 레코드판");
 });

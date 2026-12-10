@@ -29,7 +29,7 @@
 | `home-btn-circle.webp` | 바로가기 분홍 동그라미 | 96×96 | 없음 |
 | `home-btn-label.webp` | 바로가기 이름표 판. 모서리 18칸은 그대로, 가운데만 가로로 늘림 | 192×48 | 없음 |
 | `home-icon-record.webp` | 메모지 + 연필 | 64×64 | `icon-pencil.webp` |
-| `home-icon-lp.webp` | LP판 + 반짝이 | 64×64 | `lp.webp` |
+| `home-icon-lp.webp` | 하트 LP (`lp.webp` 하트 LP를 54칸으로 줄여 가운데에 다시 찍음, 반짝이 없음) | 64×64 | `lp.webp` |
 | `home-icon-history.webp` | 달력 | 64×64 | `icon-list.webp` |
 | `home-icon-minihome.webp` | 집 | 64×64 | `icon-home.webp` |
 | `deco-note.webp` | 음표 장식 | 32×32 | 코드로 그린 픽셀 음표 |

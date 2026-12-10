@@ -67,7 +67,7 @@ function Suite() {
         const clickDay = day => action(async () => [...doc.querySelectorAll(".calendar-day")].find(button => button.querySelector(".calendar-date").textContent === String(day)).click());
         const off = () => !selected() && !doc.querySelector(".calendar-day.selected") && doc.querySelector(".calendar").nextElementSibling?.id === "events";
         const hasDay = day => selected()?.textContent.includes(`${day} 검증용 저장본`) && !!selected()?.querySelector(".saved-track");
-        const empty = () => selected()?.textContent.includes("이날은 아직 새겨진 LP가 없어요.") && !selected()?.querySelector(".saved-track");
+        const empty = () => selected()?.textContent.includes("이날은 아직 LP에 담은 기록이 없어요.") && !selected()?.querySelector(".saved-track");
         await release("account-a", "2026-12");
         await waitFor(() => !!doc.querySelector(".calendar-day img"), "최초 조회 완료");
         check(off(), "최초 진입 OFF·빈 공간 없음", viewport);
@@ -83,7 +83,7 @@ function Suite() {
         check(doc.querySelector(".calendar-day.selected .calendar-date")?.textContent === "7", "선택일 강조", viewport);
         await clickDay(7); await waitFor(off, "다른 날짜 숨김"); check(off(), "다른 날짜도 재터치 OFF", viewport);
         await clickDay(6); await waitFor(empty, "빈 날짜 안내 표시");
-        check(selected()?.textContent.includes("이날은 아직 새겨진 LP가 없어요.") && !selected()?.querySelector(".saved-track"), "기록 없는 날짜 안내", viewport);
+        check(selected()?.textContent.includes("이날은 아직 LP에 담은 기록이 없어요.") && !selected()?.querySelector(".saved-track"), "기록 없는 날짜 안내", viewport);
         await clickDay(6); await waitFor(off, "빈 날짜 안내 숨김"); check(off(), "빈 날짜 안내도 재터치 OFF", viewport);
         await clickDay(8); await waitFor(() => hasDay("2026-12-08"), "재생할 LP 표시");
         await action(async () => selected().querySelector(".icon.play").click());
@@ -120,7 +120,7 @@ function Suite() {
         await waitFor(off, "계정 변경 후 숨김");
         check(off(), "계정 변경·늦은 응답 뒤 OFF", viewport);
         await clickDay(20); await waitFor(empty, "새 계정의 빈 날짜 표시");
-        check(selected()?.textContent.includes("이날은 아직 새겨진 LP가 없어요.")&&!selected()?.textContent.includes("검증용 저장본"), "다른 사용자 기록 표시 없음", viewport);
+        check(selected()?.textContent.includes("이날은 아직 LP에 담은 기록이 없어요.")&&!selected()?.textContent.includes("검증용 저장본"), "다른 사용자 기록 표시 없음", viewport);
       }
       const failed = results.filter(item => !item.ok);
       await fetch("/__ui-results", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({total:results.length,failed,results})});
