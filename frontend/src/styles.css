@@ -211,9 +211,9 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .stats{display:grid;grid-template-columns:85px 1fr 25px;gap:8px;align-items:center;margin:9px 0;font-size:11px}.stats>div{background:#f2eaf8;border-radius:2px;height:8px;overflow:hidden}.stats i{display:block;height:100%}
 
 /* 헤더 오른쪽 마이페이지 버튼 (하단 탭 대신) */
-/* 하단바: 메인(홈)을 뺀 기능 화면에서 화면 맨 아래에 고정(기록·나의 LP·내역·미니홈피·마이). 본문 아래 여백은 파일 끝 "기능 화면" 부분 */
+/* 하단바: 메인(홈)을 뺀 기능 화면에서 화면 맨 아래에 고정(기록·나의 LP·내역·미니홈피). 본문 아래 여백은 파일 끝 "기능 화면" 부분 */
 .layout{--tab-h:calc(70px + env(safe-area-inset-bottom))}
-.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:4;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;width:min(100%,424px);background:var(--cream);border-top:2px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
+.bottom-nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:4;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:min(100%,424px);background:var(--cream);border-top:2px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
 .bottom-nav button{font-family:var(--pixel);display:grid;place-items:center;gap:3px;min-height:54px;background:none;border:2px solid transparent;font-size:12px;font-weight:700;color:var(--ink);padding:6px 1px;border-radius:10px}
 .bottom-nav button[aria-current=page]{color:#a3304b;background:var(--pink-soft);border-color:#f4b3c3}
 .bottom-nav .px-icon{width:26px;height:26px}

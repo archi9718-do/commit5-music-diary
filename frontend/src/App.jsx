@@ -29,14 +29,14 @@ const PAGES={
 };
 const PUBLIC_PAGES=["start","login","signup"]; // 로그인 없이 볼 수 있는 화면 (등록 음원은 상용 곡이라 로그인 필요)
 // 하단바: 메인(홈, #/start)과 로그인 전·위기 안내 화면을 뺀 기능 화면에서만 보여 줌. 나의 LP와 내역은 서로 다른 칸
-const TABS=[["record","기록","pencil"],["my-lp","나의 LP","disc"],["history","내역","list"],["minihome","미니홈피","home"],["me","마이","user"]];
+const TABS=[["record","기록","pencil"],["my-lp","나의 LP","disc"],["history","내역","list"],["minihome","미니홈피","home"]];
 const NO_TAB_PAGES=["start","login","signup","risk","audio-library"];
 const showsTabs=(page,loggedIn)=>loggedIn&&!NO_TAB_PAGES.includes(page);
 // 하단바에서 강조할 칸. 나의 LP·감정별 LP(와 거기서 연 다시 듣기)는 나의 LP, 내역(과 거기서 연 다시 듣기)은 내역,
-// 마이페이지 계열은 마이, 나머지 기록 흐름은 기록
+// 마이페이지 계열은 강조할 칸 없음, 나머지 기록 흐름은 기록
 const activeTab=(page,replayOrigin)=>page==="my-lp"||page==="emotion-lp"||(page==="replay"&&replayOrigin==="my-lp")?"my-lp"
   :page==="history"||(page==="replay"&&replayOrigin==="history")?"history"
-  :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
+  :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?null:"record";
 const STORE="moodwave.mvp.records.v1";
 const MAX_RECORDING_SECONDS=10;
 const DAY_NAMES={"가라앉음":"가라앉은 날","예민함":"예민한 날","좋음":"좋은 날","무난함":"무난한 날"};
@@ -455,7 +455,7 @@ function Survey({hasTaste,onFlash}){
 const pageAfterSignIn=mode=>mode==="signup"?"taste-welcome":"start";
 // "감상 후 기록 이어서 하기" 버튼을 보여 줄 화면. 로그인 직후 홈으로 오므로 홈에서도 보여 줌
 const showsPendingLP=(page,loggedIn)=>["record","history","today"].includes(page)||(loggedIn&&page==="start");
-// 하단 탭 없이 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
+// 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
 function AppHeader({page,loggedIn,onBack,onHome,onMe}){
   const isHome=page==="start"&&loggedIn;
   return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><NavIcon name="back"/></button>}</div>

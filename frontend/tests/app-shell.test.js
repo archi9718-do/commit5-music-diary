@@ -57,7 +57,7 @@ test("하단바는 지금 보는 화면의 칸을 강조한다", () => {
   assert.equal(ui.activeTab("replay", "history"), "history");
   assert.equal(ui.activeTab("replay", "record"), "record");
   assert.equal(ui.activeTab("minihome"), "minihome");
-  assert.equal(ui.activeTab("me"), "me");
+  assert.equal(ui.activeTab("me"), null);
 });
 
 test("첫 화면 설정은 다시 생기지 않는다", () => {
