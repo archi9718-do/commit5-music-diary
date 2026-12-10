@@ -57,11 +57,21 @@ const savedTrack=(record,id)=>record?.queue?.find(track=>track.id===id)??getTrac
 
 // 픽셀 아이콘 이미지(public/images/icon-<이름>.webp)가 있으면 그것을, 없으면 아래 선 아이콘을 그림
 const PIXEL_ICONS=new Set(["pencil","list","disc","user","mic","play","pause","rewind","forward","back","next","note","check","shield","arrow","home"]);
-function Icon({name,size=19,fill,...props}){
+// 픽셀 아이콘은 10×10칸 그림(icon-px-<이름>.webp)을 요청 크기에 가장 가까운 정수배(2배 20px·3배 30px·4배 40px, --pu 단위)로
+// 또렷하게 보여 줍니다. 그 그림이 없으면 예전 그림(icon-<이름>.webp), 그것도 없으면 선 아이콘
+const pxScale=(size,grid)=>Math.max(2,Math.round(size/grid));
+function Icon({name,size=19,fill,className="",style,...props}){
   const file=name==="heart"?(fill&&fill!=="none"?"heart-filled":"heart"):name==="prev"?"next":PIXEL_ICONS.has(name)?name:null;
-  const [failed,setFailed]=useState(null); // 실패한 파일만 기억해, 재생↔일시정지처럼 바뀌면 다시 시도
-  if(file&&failed!==file)return <img className="px-icon" src={`${IMG}icon-${file}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(file)} {...props} style={name==="prev"?{transform:"scaleX(-1)",...props.style}:props.style}/>;
-  return <LineIcon name={name} size={size} fill={fill} {...props}/>;
+  const [failed,setFailed]=useState(null); // {file,stage} 실패한 파일만 기억해, 재생↔일시정지처럼 바뀌면 다시 시도
+  const stage=failed?.file===file?failed.stage:0;
+  const flip=name==="prev"?{transform:"scaleX(-1)"}:null;
+  if(file&&stage===0){
+    const k=pxScale(size,10);
+    return <img className={`px-icon px-grid ${className}`.trim()} src={`${IMG}icon-px-${file}.webp`} width={k*10} height={k*10} alt="" aria-hidden="true" draggable="false"
+      onError={()=>setFailed({file,stage:1})} {...props} style={{"--px-size":`calc(${k*10}*var(--pu))`,...flip,...style}}/>;
+  }
+  if(file&&stage===1)return <img className={`px-icon ${className}`.trim()} src={`${IMG}icon-${file}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed({file,stage:2})} {...props} style={{...flip,...style}}/>;
+  return <LineIcon name={name} size={size} fill={fill} className={className||undefined} style={style} {...props}/>;
 }
 function LineIcon({name,size,fill="none",...props}){
   const paths={send:<><path d="m21 3-7 18-4-7-7-4 18-7Z"/><path d="m10 14 6-6"/></>,note:<><rect x="5" y="4" width="14" height="16" rx="3"/><path d="M8 8h8M8 12h8m-8 4h5"/></>,history:<><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></>,pencil:<path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/>,list:<><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h1M4 12h1M4 18h1" strokeWidth="2.6"/></>,disc:<><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/></>,user:<><circle cx="12" cy="8" r="3"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></>,back:<path d="m14 6-6 6 6 6"/>,prev:<path d="m14 6-6 6 6 6"/>,next:<path d="m10 6 6 6-6 6"/>,arrow:<path d="M4 12h15m-6-5 6 5-6 5"/>,play:<path d="m8 5 12 7-12 7z" fill="currentColor" stroke="none"/>,rewind:<path d="M11.5 6 4 12l7.5 6zm8.5 0-7.5 6 7.5 6z" fill="currentColor" stroke="none"/>,forward:<path d="M12.5 6 20 12l-7.5 6zM4 6l7.5 6L4 18z" fill="currentColor" stroke="none"/>,pause:<path d="M9 6v12M15 6v12" strokeWidth="3.5"/>,heart:<path d="M20 9c0 4-8 9-8 9s-8-5-8-9a4 4 0 0 1 8-1 4 4 0 0 1 8 1Z"/>,check:<path d="m5 12 4 4 10-10"/>,home:<><path d="M3 11 12 4l9 7M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></>,mic:<><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></>,shield:<><path d="M12 3 5 6v5c0 4 3 7 7 10 4-3 7-6 7-10V6z"/><path d="m9 12 2 2 4-4"/></>};
@@ -146,7 +156,19 @@ function TasteQuestion({questionIndex,position,onAnswer}){
     <div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=>
       <Btn key={`${questionIndex}-${choice}`} variant="secondary" onClick={()=>onAnswer(choice)}>{text}</Btn>)}</div></>;
 }
-function MoodIcon({id,size=22}){const m=moodInfo(id),[failed,setFailed]=useState(false);return failed?m.symbol:<img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;}
+// 감정 아이콘: 12×12칸 그림(mood-px-<감정>.webp)을 요청 크기에 가장 가까운 정수배로. 없으면 예전 그림, 그것도 없으면 기호
+function MoodIcon({id,size=22}){
+  const m=moodInfo(id),[failed,setFailed]=useState(0);
+  if(failed>=2)return m.symbol;
+  if(failed===1)return <img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(2)}/>;
+  const k=pxScale(size,12);
+  return <img className="mood-icon px-grid" src={`${IMG}mood-px-${m.id}.webp`} width={k*12} height={k*12} alt="" aria-hidden="true" draggable="false" style={{"--px-size":`calc(${k*12}*var(--pu))`}} onError={()=>setFailed(1)}/>;
+}
+// 캐릭터 감정 얼굴: 16칸 높이 픽셀 그림(pet-<캐릭터>-px-<감정>.webp). 없으면 예전 얼굴 그림
+function PetFace({pet,mood,className=""}){
+  const [failed,setFailed]=useState(false);
+  return <img className={`${failed?"":"pet-px "}${className}`.trim()} src={`${IMG}pet-${pet}-${failed?"face":"px"}-${mood}.webp`} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;
+}
 function Mood({id}){const m=moodInfo(id); return <span className="mood" style={{"--mood":m.color,"--mood-ink":m.hue}}><span><MoodIcon id={id}/></span>{m.label}</span>;}
 function MoodSelect({ids=MOODS.map(x=>x.id),active=null,onPick,stack=false}){
   return <div className={stack?"mood-grid stack":"mood-grid"}>{ids.map(id=><button key={id} type="button" className={`mood-choice ${active===id?"is-selected":""}`} aria-pressed={active===id} onClick={()=>onPick(id)}><Mood id={id}/>{active===id&&<Icon name="check" size={17}/>}</button>)}</div>;
@@ -169,7 +191,7 @@ function HistoryCalendar({month,records,today,pet,selected,onSelect}){
     {calendarWeeks(month,records).map((week,i)=><div className="calendar-week" key={i}>{week.map((c,j)=>!c?<span key={`blank${j}`} className="calendar-blank"/>
       :<button key={c.day} type="button" className={`calendar-day${c.day===today?" today":""}${c.day===selected?" selected":""}`} aria-pressed={c.day===selected} disabled={c.day>today}
         aria-label={`${dateLabel(c.day)}${c.day===today?" 오늘":""} ${c.record?`${moodInfo(c.record.mood).label} 기록`:"기록 없음"}`} onClick={()=>onSelect(c.day)}>
-        <span className="calendar-date">{c.date}</span>{c.record&&<img src={`${IMG}pet-${pet}-face-${moodInfo(c.record.mood).id}.webp`} alt="" draggable="false"/>}</button>)}</div>)}</div>;
+        <span className="calendar-date">{c.date}</span>{c.record&&<PetFace key={`${pet}-${c.record.mood}`} pet={pet} mood={moodInfo(c.record.mood).id}/>}</button>)}</div>)}</div>;
 }
 // 날짜를 직접 선택했을 때만 선택한 LP 영역으로 스크롤합니다.
 function revealCalendarDay(){
@@ -1037,7 +1059,7 @@ export default function App(){
         onMonthChange={setMonth} onSelect={day=>{if(day)revealCalendarDay();}} onPlay={replayTracks}
         onRewrite={startRewrite} onStart={startNew} onDelete={deleteRecord} busy={busy}
         rewardFor={record=><MinihomeReward key={`${account.loginId}:${record.day}`} day={record.day}/>}/>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><img src={`${IMG}pet-${p.id}-face-good.webp`} alt="" draggable="false"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
+      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><PetFace pet={p.id} mood="good"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 확정 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;

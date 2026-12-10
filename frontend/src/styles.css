@@ -293,7 +293,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 픽셀 아이콘 이미지 */
 .px-icon,.mood-icon{display:block;flex:none;user-select:none}
 .mood-choice .mood>span{display:inline-flex}
-.month-character>span .mood-icon{width:38px;height:38px}
+.month-character>span .mood-icon:not(.px-grid){width:38px;height:38px}
 /* 확신 높음 결과: 감정 아이콘 + 이름 */
 .analysis-result strong{display:flex;align-items:center;justify-content:center;gap:8px}
 .page-high .analysis-result{padding:14px 16px}
@@ -421,3 +421,12 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .with-tabs.page-minihome{display:flex;flex-direction:column}
 .with-tabs .minihome-frame{flex:1 1 0;height:auto;min-height:280px}
 @media (max-width:480px){.phone:has(.with-tabs){height:100dvh}}
+
+/* 다시 그린 픽셀 그림(정수배로 또렷하게): 아이콘 10×10칸·감정 아이콘 12×12칸은 Icon·MoodIcon이 --px-size(칸 수×배수×--pu)를 정함 */
+.px-grid{width:var(--px-size);height:var(--px-size);image-rendering:pixelated}
+.px-grid.lp-done{width:28%;height:28%}
+/* 캐릭터 감정 얼굴(16칸 높이): 내역 달력은 2배(32칸), 마이페이지 캐릭터 고르기는 3배(48칸) */
+.calendar-day img.pet-px,.with-tabs .calendar-day img.pet-px{width:auto;max-width:none;height:calc(32*var(--pu));object-fit:fill;image-rendering:pixelated}
+.pet-option img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
+/* 감정별 LP판·표지는 일러스트라 픽셀 격자로 줄이면 선이 빠지므로 부드럽게 줄임 */
+.emotion-record img,.emotion-cover img{image-rendering:auto}

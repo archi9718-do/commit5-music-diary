@@ -23,7 +23,7 @@ test("높은 확신 화면은 설명 없이 감정 이름·이미지를 유지�
     const markup = renderToStaticMarkup(view);
     assert.ok(markup.includes("오늘 이런 기분이었나요?"));
     assert.ok(markup.includes(label));
-    assert.ok(markup.includes(`mood-${mood}.webp`));
+    assert.ok(markup.includes(`mood-px-${mood}.webp`), "감정 아이콘은 픽셀 격자 그림");
     assert.ok(!markup.includes("시제품이 짐작한 감정"));
     assert.ok(!markup.includes("Claude API") && !markup.includes("Anthropic"));
     const actions = React.Children.toArray(view.props.children).find(child => child.props.className === "actions");
@@ -212,4 +212,12 @@ test("16가지 결과 모두 유형 코드에 이미지 매핑이 있고 미연�
   assert.equal(seen.size, 16);
   assert.equal(html(artwork.TasteArtwork, {}), "");
   assert.equal(html(artwork.TasteArtwork, {artwork: {src: null}}), "");
+});
+
+test("픽셀 아이콘은 10×10칸 그림을 요청 크기에 가장 가까운 정수배(2·3·4배)로 보여 준다", () => {
+  for (const [size, px] of [[16, 20], [22, 20], [26, 30], [32, 30], [38, 40]]) {
+    const markup = html(ui.IconAction, {name: "play", label: "재생", size});
+    assert.ok(markup.includes("icon-px-play.webp"), `${size}`);
+    assert.ok(markup.includes(`width="${px}"`) && markup.includes(`--px-size:calc(${px}*var(--pu))`), `${size} → ${px}`);
+  }
 });
