@@ -221,3 +221,9 @@ test("픽셀 아이콘은 10×10칸 그림을 요청 크기에 가장 가까운 
     assert.ok(markup.includes(`width="${px}"`) && markup.includes(`--px-size:calc(${px}*var(--pu))`), `${size} → ${px}`);
   }
 });
+
+test("감정 아이콘은 20×20칸 그림을 정수배로: 36px 요청은 2배 40px", () => {
+  const markup = renderToStaticMarkup(ui.EmotionConfirmation({mood: "good", onConfirm() {}, onManual() {}}));
+  assert.ok(markup.includes("mood-px-good.webp"));
+  assert.ok(markup.includes('width="40"') && markup.includes("--px-size:calc(40*var(--pu))"), "36 → 40");
+});

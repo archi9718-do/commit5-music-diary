@@ -59,7 +59,7 @@ function moodLabelLines(label) {
 }
 
 // 이번 주의 기록: 가로 한 줄 7칸. 칸마다 요일 글자 + 내 캐릭터(강아지·고양이·햄스터)의 그날 감정 얼굴 + 감정 이름
-// (기록 없는 날은 옅은 빈 동그라미). 얼굴은 16칸 높이 픽셀 그림(pet-*-px-*), 없으면 원래 얼굴 그림, 그것도 없으면 감정 LP 스티커
+// (기록 없는 날은 옅은 빈 동그라미). 얼굴은 24칸 높이 픽셀 그림(pet-*-px-*, 1배), 없으면 원래 얼굴 그림, 그것도 없으면 감정 LP 스티커
 export function WeekRecords({records=[],today,pet="dog"}){
   const byDay=new Map(records.filter(r=>r?.day).map(r=>[r.day,r]));
   const days=weekDays(today);
@@ -76,7 +76,7 @@ export function WeekRecords({records=[],today,pet="dog"}){
         <span className="sr-only">{spoken}</span>
         <span className="home-day-dow" aria-hidden="true">{WEEK_LABELS[i]}</span>
         {m?<span className="home-day-face" aria-hidden="true"><ArtChain key={`${pet}-${m.id}`} names={[`pet-${pet}-px-${m.id}`,`pet-${pet}-face-${m.id}`,`lp-sticker-${m.id}`]} className="home-day-pet"/></span>
-          :<img className="lp-sticker home-day-blank" src={`${IMG}lp-sticker-blank.webp`} alt="" aria-hidden="true" draggable="false"/>}
+          :<span className="home-day-face" aria-hidden="true"><ArtChain names={["week-blank","lp-sticker-blank"]} className="home-day-blank"/></span>}
         <span className="home-day-mood" aria-hidden="true">{m?moodLabelLines(m.label):""}</span>
       </li>;
     })}</ol>

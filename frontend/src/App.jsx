@@ -156,15 +156,16 @@ function TasteQuestion({questionIndex,position,onAnswer}){
     <div className="actions">{[["가",question.a],["나",question.b]].map(([choice,text])=>
       <Btn key={`${questionIndex}-${choice}`} variant="secondary" onClick={()=>onAnswer(choice)}>{text}</Btn>)}</div></>;
 }
-// 감정 아이콘: 12×12칸 그림(mood-px-<감정>.webp)을 요청 크기에 가장 가까운 정수배로. 없으면 예전 그림, 그것도 없으면 기호
+// 감정 아이콘: 20×20칸 그림(mood-px-<감정>.webp)을 요청 크기에 가장 가까운 정수배(1배 20px·2배 40px)로. 없으면 예전 그림, 그것도 없으면 기호
+const MOOD_GRID=20;
 function MoodIcon({id,size=22}){
   const m=moodInfo(id),[failed,setFailed]=useState(0);
   if(failed>=2)return m.symbol;
   if(failed===1)return <img className="mood-icon" src={`${IMG}mood-${m.id}.webp`} width={size} height={size} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(2)}/>;
-  const k=pxScale(size,12);
-  return <img className="mood-icon px-grid" src={`${IMG}mood-px-${m.id}.webp`} width={k*12} height={k*12} alt="" aria-hidden="true" draggable="false" style={{"--px-size":`calc(${k*12}*var(--pu))`}} onError={()=>setFailed(1)}/>;
+  const k=Math.max(1,Math.round(size/MOOD_GRID)),px=k*MOOD_GRID;
+  return <img className="mood-icon px-grid" src={`${IMG}mood-px-${m.id}.webp`} width={px} height={px} alt="" aria-hidden="true" draggable="false" style={{"--px-size":`calc(${px}*var(--pu))`}} onError={()=>setFailed(1)}/>;
 }
-// 캐릭터 감정 얼굴: 16칸 높이 픽셀 그림(pet-<캐릭터>-px-<감정>.webp). 없으면 예전 얼굴 그림
+// 캐릭터 감정 얼굴: 24칸 높이 픽셀 그림(pet-<캐릭터>-px-<감정>.webp). 없으면 예전 얼굴 그림
 function PetFace({pet,mood,className=""}){
   const [failed,setFailed]=useState(false);
   return <img className={`${failed?"":"pet-px "}${className}`.trim()} src={`${IMG}pet-${pet}-${failed?"face":"px"}-${mood}.webp`} alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;

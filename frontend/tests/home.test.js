@@ -41,6 +41,7 @@ test("이번 주의 기록은 기록한 날의 감정, 지난 빈 날, 아직 �
   const hamster = html(home.WeekRecords, {records: [{day: "2026-12-08", mood: "tender"}], today: "2026-12-09", pet: "hamster"});
   assert.ok(hamster.includes("pet-hamster-px-tender.webp"));
   assert.equal((markup.match(/home-day-blank/g) ?? []).length, 5, "기록 없는 날은 빈 동그라미");
+  assert.equal((markup.match(/week-blank\.webp/g) ?? []).length, 5, "빈 동그라미는 얼굴 높이(24칸)에 맞춘 12×12칸 그림");
   assert.ok(markup.includes('class="home-day-mood" aria-hidden="true">좋음<') && markup.includes(">가라<wbr/>앉음<"), "기록한 날은 감정 이름도 보임");
   assert.equal((markup.match(/class="home-day-dow"/g) ?? []).length, 7, "칸마다 요일 글자");
   for (const gone of ["주차", "cal-ring", "cal-head", "home-day-date", '"sat"', '"sun"'])

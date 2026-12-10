@@ -372,7 +372,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .home-shortcut-label{width:calc(100% + 8px);max-width:calc(128*var(--pu));height:calc(48*var(--pu));display:flex;align-items:center;justify-content:center;padding:0 calc(6*var(--pu)) 1px;font-size:calc(12*var(--su));line-height:1;font-weight:700;white-space:nowrap;text-align:center;-webkit-font-smoothing:none;font-smooth:never;
   border:0 solid transparent;border-image:url("/images/home-btn-label.webp") 18 fill / calc(18*var(--pu)) stretch;image-rendering:pixelated}
 .home-shortcut:hover .home-shortcut-circle,.home-record:hover{filter:brightness(1.04)}
-/* 이번 주의 기록: 낮은 가로 한 줄. 칸마다 요일 글자 + 내 캐릭터 감정 얼굴 + 감정 이름, 기록 없는 날은 옅은 빈 동그라미(lp-sticker-blank.webp, 16×16칸 → 2배) */
+/* 이번 주의 기록: 낮은 가로 한 줄. 칸마다 요일 글자 + 내 캐릭터 감정 얼굴 + 감정 이름, 기록 없는 날은 옅은 빈 동그라미(week-blank.webp, 12×12칸 → 2배 = 얼굴 높이 24칸) */
+.home-phone .home-day-blank{display:block;width:calc(24*var(--pu));height:calc(24*var(--pu));image-rendering:pixelated}
 .home-week{position:relative;z-index:1;margin:2px 4px 0;padding:4px 8px 4px;background:var(--px-cream);border:3px solid var(--px-ink);border-radius:14px;box-shadow:0 4px 0 var(--px-shadow)}
 .home-week h2{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 2px;font-family:var(--pixel);font-size:calc(12*var(--su));line-height:1;color:#3b1a5c}
 .home-spark{width:calc(16*var(--pu));height:calc(16*var(--pu))}
@@ -382,8 +383,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .lp-sticker{display:block;width:calc(32*var(--pu));height:calc(32*var(--pu))}
 .home-day.future .home-day-dow{opacity:.55}
 /* 내 캐릭터 감정 얼굴(pet-<캐릭터>-px-<감정>.webp): 높이 16칸 픽셀 그림(강아지 19칸·고양이·햄스터 18칸 너비)을 2배로 또렷하게 */
-.home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(32*var(--pu))}
-.home-phone .home-day-pet{display:block;flex:none;height:calc(32*var(--pu));width:auto;image-rendering:pixelated}
+.home-day-face{display:flex;justify-content:center;align-items:center;width:100%;height:calc(24*var(--pu))}
+.home-phone .home-day-pet{display:block;flex:none;height:calc(24*var(--pu));width:auto;image-rendering:pixelated}
 /* 기록한 날 감정 이름(좋음·무난함·가라앉음·예민함). 감정 색 글자, 픽셀 글꼴 한 칸 = 모니터 점 정수 개(12×--pu) */
 .home-day-mood{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--pu));line-height:1;max-width:100%;text-align:center;word-break:keep-all;letter-spacing:-.04em;color:var(--mood-ink,#3b1a5c);min-height:1em}
 .home-deco{position:absolute;inset:-8px 0 -12px;pointer-events:none}
@@ -427,7 +428,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .px-grid{width:var(--px-size);height:var(--px-size);image-rendering:pixelated}
 .px-grid.lp-done{width:28%;height:28%}
 /* 캐릭터 감정 얼굴(16칸 높이): 내역 달력은 2배(32칸), 마이페이지 캐릭터 고르기는 3배(48칸) */
-.calendar-day img.pet-px,.with-tabs .calendar-day img.pet-px{width:auto;max-width:none;height:calc(32*var(--pu));object-fit:fill;image-rendering:pixelated}
+.calendar-day img.pet-px,.with-tabs .calendar-day img.pet-px{width:auto;max-width:none;height:calc(24*var(--pu));object-fit:fill;image-rendering:pixelated}
 .pet-option img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
 /* 감정별 LP판·표지는 일러스트라 픽셀 격자로 줄이면 선이 빠지므로 부드럽게 줄임 */
 .emotion-record img,.emotion-cover img{image-rendering:auto}
