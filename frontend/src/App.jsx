@@ -487,7 +487,7 @@ export default function App(){
   },[requestedPage]);
   useEffect(()=>{if(redirect)go(redirect,false);},[redirect]);
   useEffect(()=>{if(!flash)return;const t=setTimeout(()=>setFlash(""),3700);return ()=>clearTimeout(t);},[flash]);
-  useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]);
+  useEffect(()=>{window.scrollTo({top:0,behavior:"instant"});if(main.current)main.current.scrollTop=0;main.current?.querySelector("h1")?.focus({preventScroll:true});},[page]); // 기능 화면은 본문(main) 안에서 스크롤하므로 본문도 맨 위로
   function go(to, remember=true){
     if(!Object.hasOwn(PAGES,to))return;
     if(page==="complete"&&to!=="complete")patch({askMood:false});

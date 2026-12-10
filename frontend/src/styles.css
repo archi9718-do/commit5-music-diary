@@ -402,7 +402,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
    하단바 높이만큼 아래를 비운 본문 영역 안에서만 넘치는 내용(긴 목록 등)이 스크롤됩니다. 메인(홈)은 해당 없음 */
 .layout:has(.with-tabs){height:100dvh;min-height:0;overflow:hidden;padding-bottom:0}
 .phone:has(.with-tabs){height:calc(100dvh - 28px);min-height:0;display:flex;flex-direction:column}
-.screen.with-tabs{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(var(--tab-h) + 12px)}
+.screen.with-tabs{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;padding-bottom:calc(var(--tab-h) + 12px)}
 /* 큰 여백·그림 줄이기: 상단 그림은 낮게 잘라 보여 주고, 제목 위아래 여백을 줄임 */
 .with-tabs .banner{aspect-ratio:auto;height:clamp(56px,11dvh,96px);margin-bottom:2px}
 .with-tabs .heading{margin:8px 0 10px}
