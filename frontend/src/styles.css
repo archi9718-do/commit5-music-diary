@@ -418,6 +418,11 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .with-tabs .heading{margin:8px 0 10px}
 .with-tabs .heading p{margin-top:4px}
 .with-tabs .surface{padding:12px;margin-bottom:10px}
+/* 나의 LP: 남는 높이를 두 행 주변에 나눠 아래쪽에만 빈 공간이 쌓이지 않도록 함 */
+.screen.with-tabs.page-my-lp{display:flex;flex-direction:column}
+.page-my-lp .banner,.page-my-lp .heading{flex-shrink:0}
+.page-my-lp .my-lp-shelf{display:flex;flex:1 0 auto;padding-block:clamp(12px,3dvh,28px)}
+.page-my-lp .emotion-shelf{flex:1;align-content:space-evenly;row-gap:clamp(16px,3dvh,28px)}
 /* 기록: 입력 칸 높이를 줄임(글이 길어지면 칸 안에서 스크롤) */
 .with-tabs .record-input textarea{min-height:120px;max-height:30dvh}
 /* 내역: 달력 칸 높이를 줄여 한 달이 한 화면에 */
