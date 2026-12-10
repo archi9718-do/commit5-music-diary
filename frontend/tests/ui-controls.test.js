@@ -162,7 +162,8 @@ test("공통 날짜별 LP는 재생 시 선택일을 전달하고 감정별 LP�
   assert.deepEqual(played, [[historyTrack], 0, record.day]);
   let opened;
   const shelf = ui.EmotionShelf({onOpen: mood => opened = mood});
-  const grid = React.Children.toArray(shelf.props.children)[0];
+  const firstRow = React.Children.toArray(shelf.props.children)[0];
+  const grid = React.Children.toArray(firstRow.props.children)[0];
   React.Children.toArray(grid.props.children)[0].props.onClick();
   assert.equal(opened, "good");
 });
@@ -171,6 +172,7 @@ test("나의 LP 화면은 내역과 따로, 제목과 감정별 LP 네 장만 �
   const markup = html(ui.MyLPPage, {onOpen: () => {}});
   assert.match(markup, /<h1[^>]*>나의 LP<\/h1>/);
   assert.equal((markup.match(/class="emotion-record"/g) || []).length, 4);
+  assert.equal((markup.match(/class="shelf-board"/g) || []).length, 2, "선반 두 칸에 두 장씩");
   assert.ok(!markup.includes('class="calendar"') && !markup.includes("날짜별 기록"));
 });
 
