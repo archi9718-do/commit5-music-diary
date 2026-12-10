@@ -435,6 +435,22 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .with-tabs .minihome-frame{flex:1 1 0;height:auto;min-height:280px}
 @media (max-width:480px){.phone:has(.with-tabs){height:100dvh}}
 
+/* 태블릿(터치 화면 + 폭 600px 이상): PC용 폰 틀 대신 테두리 없는 본문 열(최대 600px)을 가운데에, 높이는 화면 전체.
+   양옆은 본문과 같은 바탕색. 글자·버튼 크기는 폰과 같음(화면 전체 확대·축소 안 함). 마우스로 쓰는 PC 브라우저는 폰 틀 그대로 */
+@media (min-width:600px) and (pointer:coarse){
+  .layout{padding:0;background:var(--cream)}
+  .phone{width:min(100%,600px);min-height:100dvh;border:0;border-radius:0;box-shadow:none;overflow:visible;padding-top:env(safe-area-inset-top)}
+  .phone:has(.with-tabs){height:100dvh}
+  .bottom-nav{width:min(100%,600px)}
+  /* 홈: 넓어진 열에서 아래쪽만 비지 않게 남는 높이를 나눔. 상단 그림은 맨 위에 두고, 기록하기·바로가기·이번 주의 기록은
+     사이 간격만 조금 넓힌 한 묶음으로 남은 높이 가운데에 둠(칸마다 똑같이 나누면 너무 벌어져 따로 놀아 보임).
+     간격은 높이 850px 언저리까지 16px 그대로(가로 아이패드·폴드에서 스크롤이 안 생기게), 1180px에서 약 42px, 최대 48px */
+  .screen.page-home{display:flex;flex-direction:column}
+  .page-home .home{flex:1 0 auto;gap:clamp(16px,calc(8dvh - 52px),48px)}
+  .home>.home-record-wrap{margin-top:auto}
+  .home>.home-week{margin-bottom:auto}
+}
+
 /* 다시 그린 픽셀 그림(정수배로 또렷하게): 아이콘 10×10칸·감정 아이콘 12×12칸은 Icon·MoodIcon이 --px-size(칸 수×배수×--pu)를 정함 */
 .px-grid{width:var(--px-size);height:var(--px-size);image-rendering:pixelated}
 .px-grid.lp-done{width:28%;height:28%}
