@@ -47,12 +47,12 @@ test("이번 주의 기록은 기록한 날의 감정, 지난 빈 날, 아직 �
     assert.ok(!markup.includes(gone), `달력 요소 없음: ${gone}`);
 });
 
-test("홈은 기록하기와 감정LP·내역·미니홈피 바로가기를 연결한다", () => {
+test("홈은 기록하기와 나의 LP·내역·미니홈피 바로가기를 연결한다", () => {
   const opened = [];
   let recorded = 0;
   const view = home.default({records: [], today: "2026-12-09", onRecord: () => recorded++, onOpen: to => opened.push(to)});
   const markup = renderToStaticMarkup(view);
-  for (const label of ["기록하기", "감정LP", "내역", "미니홈피", "이번 주의 기록"]) assert.ok(markup.includes(label), label);
+  for (const label of ["기록하기", "나의 LP", "내역", "미니홈피", "이번 주의 기록"]) assert.ok(markup.includes(label), label);
   for (const art of ["home-hero", "home-icon-record", "home-icon-lp", "home-icon-history", "home-icon-minihome", "deco-note", "deco-cloud"])
     assert.ok(markup.includes(`${art}.webp`), art);
   const buttons = [];

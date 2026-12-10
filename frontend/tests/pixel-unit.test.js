@@ -26,12 +26,12 @@ test("labelFontUnit: 이름표 글자는 --fu보다 크고, 글꼴 한 칸이 �
   assert.equal(Math.round(12 * labelFontUnit(2) * 1e9) / 1e9, 24);
 });
 
-test("shortcutFontUnit: 이름표 글자는 --lu의 약 0.8배(배율 1에서는 12px), 글꼴 한 칸이 모니터 점 정수 개", () => {
-  for (const [dpr, px] of [[1, 12], [1.25, 19.2], [1.5, 16], [2, 18], [3, 20]]) assert.equal(Math.round(12 * shortcutFontUnit(dpr) * 1e9) / 1e9, px, `배율 ${dpr}`);
+test("shortcutFontUnit: 홈 이름표·이번 주의 기록 글자는 20px에 가장 가까운 선명한 크기", () => {
+  for (const [dpr, px] of [[1, 24], [1.25, 19.2], [1.5, 24], [2, 18], [3, 20]]) assert.equal(Math.round(12 * shortcutFontUnit(dpr) * 1e9) / 1e9, px, `배율 ${dpr}`);
   for (const dpr of [1, 1.25, 1.5, 1.75, 2, 2.625, 3]) {
     const dots = 12 * shortcutFontUnit(dpr) * dpr / 12;
     assert.equal(Math.abs(dots - Math.round(dots)) < 1e-9, true, `배율 ${dpr}`);
-    assert.ok(shortcutFontUnit(dpr) < labelFontUnit(dpr), `배율 ${dpr}`);
+    assert.ok(Math.abs(12 * shortcutFontUnit(dpr) - 20) <= 4, `배율 ${dpr}: 20px 근처`);
   }
 });
 

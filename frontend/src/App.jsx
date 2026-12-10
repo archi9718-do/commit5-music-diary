@@ -807,7 +807,7 @@ export default function App(){
   // 나의 LP·내역에서 저장한 곡 다시 듣기: 오늘 기록과 따로 두어 좋아요·완청을 바꾸지 않음
   function replayTracks(queue,i,day,desc=`${dateLabel(day)} 기록의 곡을 다시 들어요.`){setReplay({queue,index:i,day,desc,origin:page==="history"?"history":page==="my-lp"||page==="emotion-lp"?"my-lp":"record"});setAutoStart(true);go("replay");}
   function openEmotionLP(mood){setLpMood(mood);go("emotion-lp");}
-  // 홈 바로가기. 감정LP는 나의 LP 화면, 내역은 날짜별 기록 화면으로 갑니다.
+  // 홈 바로가기. 나의 LP는 나의 LP 화면, 내역은 날짜별 기록 화면으로 갑니다.
   function openFromHome(to){
     if(pending.current)return;
     setRewriting(false);

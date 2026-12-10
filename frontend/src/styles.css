@@ -351,7 +351,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 로고 판 그림(home-logo.webp, 192×48칸)이 있으면 CSS 판 대신 그림만 */
 .home-phone .brand:has(.brand-logo){padding:0;border:0;background:none}
 .brand-logo{display:block;width:calc(192*var(--pu));height:calc(48*var(--pu))}
-.screen.page-home{padding-top:0;padding-bottom:64px;position:relative}
+.screen.page-home{padding-top:0;padding-bottom:48px;position:relative}
 .home{display:flex;flex-direction:column;gap:16px;position:relative}
 /* 상단 그림 430×260칸. 양옆이 잘리지 않게 원본 비율(430:260) 그대로 화면 너비에 맞춤. 남는 곳은 하늘 색 */
 .home-hero{position:relative;aspect-ratio:430/260;margin:0 calc(var(--pad)*-1);overflow:hidden;background:#8b62d7}
@@ -373,12 +373,12 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
   border:0 solid transparent;border-image:url("/images/home-btn-label.webp") 18 fill / calc(18*var(--pu)) stretch;image-rendering:pixelated}
 .home-shortcut:hover .home-shortcut-circle,.home-record:hover{filter:brightness(1.04)}
 /* 이번 주의 기록: 낮은 가로 한 줄. 칸마다 요일 글자 + 내 캐릭터 감정 얼굴 + 감정 이름, 기록 없는 날은 옅은 빈 동그라미(lp-sticker-blank.webp, 16×16칸 → 2배) */
-.home-week{position:relative;z-index:1;margin:2px 4px 0;padding:6px 8px 5px;background:var(--px-cream);border:3px solid var(--px-ink);border-radius:14px;box-shadow:0 4px 0 var(--px-shadow)}
-.home-week h2{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 2px;font-family:var(--pixel);font-size:calc(12*var(--fu));line-height:1;color:#3b1a5c}
+.home-week{position:relative;z-index:1;margin:2px 4px 0;padding:4px 8px 4px;background:var(--px-cream);border:3px solid var(--px-ink);border-radius:14px;box-shadow:0 4px 0 var(--px-shadow)}
+.home-week h2{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 0 2px;font-family:var(--pixel);font-size:calc(12*var(--su));line-height:1;color:#3b1a5c}
 .home-spark{width:calc(16*var(--pu));height:calc(16*var(--pu))}
 .home-week-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));list-style:none;margin:0;padding:0}
 .home-day{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
-.home-day-dow{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--fu));line-height:1;color:#3b1a5c}
+.home-day-dow{font-family:var(--pixel);font-weight:700;font-size:calc(12*var(--su));line-height:1;color:#3b1a5c}
 .lp-sticker{display:block;width:calc(32*var(--pu));height:calc(32*var(--pu))}
 .home-day.future .home-day-dow{opacity:.55}
 /* 내 캐릭터 감정 얼굴(pet-<캐릭터>-px-<감정>.webp): 높이 16칸 픽셀 그림(강아지 19칸·고양이·햄스터 18칸 너비)을 2배로 또렷하게 */
@@ -393,7 +393,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .home-deco .s1{left:4px;bottom:10px}
 .home-deco .s2{right:4px;top:0}
 .home-deco .s3{left:34%;top:-14px}
-.home-clouds{position:absolute;inset:auto calc(var(--pad)*-1) -46px;height:48px;pointer-events:none}
+.home-clouds{position:absolute;inset:auto calc(var(--pad)*-1) -40px;height:48px;pointer-events:none}
 .deco-cloud{position:absolute;bottom:0;width:calc(64*var(--pu));height:calc(32*var(--pu))}.deco-cloud.c1{left:2px}.deco-cloud.c2{right:2px;width:calc(128*var(--pu));height:calc(64*var(--pu))}
 @media (max-width:350px){.home-shortcuts{gap:0}.home-record{padding-inline:22px;gap:8px}}
 @media (prefers-reduced-motion:reduce){.home-record,.home-shortcut-circle{transition:none}}

@@ -1,7 +1,7 @@
 import React, {useState} from "react";
 import {moodInfo, weekDays} from "./domain.js";
 
-// 메인(홈) 화면: 상단 그림 → 기록하기 → 감정LP·내역·미니홈피 → 이번 주의 기록
+// 메인(홈) 화면: 상단 그림 → 기록하기 → 나의 LP·내역·미니홈피 → 이번 주의 기록
 // 그림은 public/images/의 home-*.webp·deco-*.webp를 먼저 쓰고, 없으면 기존 그림이나 아래 픽셀 그림으로 대신합니다.
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
 const WEEK_LABELS=["월","화","수","목","금","토","일"];
@@ -48,7 +48,7 @@ function Deco({name,className}){
 }
 
 const SHORTCUTS=[
-  ["lp","감정LP",["home-icon-lp","lp"]],
+  ["lp","나의 LP",["home-icon-lp","lp"]],
   ["history","내역",["home-icon-history","icon-list"]],
   ["minihome","미니홈피",["home-icon-minihome","icon-home"]],
 ];

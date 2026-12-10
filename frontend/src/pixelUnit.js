@@ -23,13 +23,12 @@ export function labelFontUnit(dpr) {
   return Math.max(Math.round(ratio * 1.25) + 1, Math.floor(ratio * 2)) / ratio;
 }
 
-// 바로가기 이름표(감정LP·내역·미니홈피) 글자용 단위(--su). --lu(24px)의 약 0.8배를 목표로 하되 글꼴 한 칸 = 모니터 점 정수 개.
-// 배율 1에서는 24px의 0.8배(19px)가 격자에 맞지 않아 12px(한 칸 = 점 1개)로 둡니다.
-//   배율 1 → 12px, 1.25 → 19.2px, 1.5 → 16px, 2 → 18px, 3 → 20px
+// 홈 이름표(나의 LP·내역·미니홈피)와 이번 주의 기록 글자용 단위(--su). 20px에 가장 가까우면서
+// 글꼴 한 칸 = 모니터 점 정수 개인 크기를 고릅니다(20px 그대로는 배율 100%에서 획이 들쭉날쭉).
+//   배율 1 → 24px, 1.25 → 19.2px, 1.5 → 24px, 1.75 → 20.6px, 2 → 18px, 3 → 20px
 export function shortcutFontUnit(dpr) {
   const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
-  const label = Math.round(labelFontUnit(ratio) * ratio); // 이름표 글자의 한 칸 = 모니터 점 몇 개
-  return Math.max(1, Math.floor(label * 0.8 + 0.3)) / ratio;
+  return Math.max(1, Math.round(20 * ratio / 12)) / ratio;
 }
 
 // <html>에 --pu·--fu·--lu·--su를 넣고, 창을 다른 모니터로 옮기거나 확대·축소하면 다시 계산합니다.
