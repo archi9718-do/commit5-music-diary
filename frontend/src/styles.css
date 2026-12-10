@@ -69,7 +69,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .lp-disc .art{object-fit:contain}
 .lp-playing .lp-disc{animation:spin 3.6s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-.lp-done{position:absolute;left:36%;top:36%;width:28%;height:28%}
+.lp-done{position:absolute;right:0;bottom:2%;width:28%;height:28%;box-sizing:border-box;padding:5%;background:#fff9df;border:3px solid #4b1674;border-radius:50%;box-shadow:0 3px 0 #bf95ec}
 .page-start .lp{width:min(72%,250px);margin:22px auto 28px}
 .page-player .lp{width:min(54%,190px);margin:2px auto 12px}
 .page-player .lp:before,.page-player .lp:after{content:"";position:absolute;width:calc(16*var(--pu));height:calc(16*var(--pu));background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}

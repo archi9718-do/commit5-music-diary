@@ -224,7 +224,7 @@ function DailyLP({record,day,today,onPlay,embedded=false,reward=null,children}){
       {record.response&&<p className="daily-response">감상 후 기분 · <strong>{record.response}</strong></p>}</div>
       <MusicTitle className="section-title">{isToday?"오늘의 추천 음악":"그날의 추천 음악"}</MusicTitle>
       <SavedTracks record={record} hideReactionLabels={isToday} onPlay={(tracks,index)=>onPlay(tracks,index,record.day)}/>
-    </>:<div className="empty"><p>이날은 아직 새겨진 LP가 없어요.</p></div>}
+    </>:<div className="empty"><p>이날은 아직 LP에 담은 기록이 없어요.</p></div>}
     {children}
   </>;
 }

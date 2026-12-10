@@ -136,7 +136,7 @@ test("내역은 캘린더·선택일 LP 순서이며 날짜를 바꾸면 그날 
 test("기록 없는 날짜·조회 실패·로딩 때 이전 일기와 LP를 잘못 표시하지 않는다", () => {
   const props = {month: "2026-12", records: [historyRecord("2026-12-07")], selected: "2026-12-06", today: "2026-12-08", pet: "dog"};
   const empty = html(ui.HistoryLPContent, props);
-  assert.ok(empty.includes("이날은 아직 새겨진 LP가 없어요."));
+  assert.ok(empty.includes("이날은 아직 LP에 담은 기록이 없어요."));
   assert.ok(!empty.includes(historyTrack.title) && !empty.includes("2026-12-07 일기"));
   for (const status of ["loading", "error"]) {
     const markup = html(ui.HistoryLPContent, {...props, selected: "2026-12-07", status});
