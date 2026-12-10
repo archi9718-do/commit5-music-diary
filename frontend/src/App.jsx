@@ -408,7 +408,7 @@ function Withdraw({onDone,onCancel}){
     }
   }
   return <><Heading title="회원 탈퇴" desc="탈퇴하면 계정과 저장한 모든 내용이 바로 지워지고 되돌릴 수 없어요."/>
-    <div className="surface"><h2>함께 지워지는 것</h2><p>날짜별 감정 기록과 글, 추천곡과 반응, 감정 LP에 새긴 곡, 음악 취향 유형, 미니홈피 아이템과 방, 평가 설문</p><p className="small">같은 아이디로 다시 가입하면 빈 계정으로 시작해요.</p></div>
+    <div className="surface"><h2>함께 지워지는 것</h2><p>날짜별 감정 기록과 글, 추천곡과 반응, 감정 LP에 담은 곡, 음악 취향 유형, 미니홈피 아이템과 방, 평가 설문</p><p className="small">같은 아이디로 다시 가입하면 빈 계정으로 시작해요.</p></div>
     <form className="surface auth-form" onSubmit={submit} noValidate>
       <label className="field">비밀번호 확인<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/></label>
       {error&&<p className="notice warn" role="alert">{error}</p>}
@@ -544,7 +544,7 @@ export default function App(){
   const startRewrite=()=>{if(pending.current)return;writePendingLP(null);setDraft({...fresh(),replacing:true});setResult(emptyResult);setPick(null);setRewriting(true);go("record");};
   // 그날 기록 지우기: 서버에서 먼저 지우고(이미 지워졌으면 그대로 진행), 이 탭의 사본과 이어 하던 기록도 정리
   function deleteRecord(record){
-    if(!window.confirm(`${dateLabel(record.day)} 기록을 지울까요? 글·감정·추천곡과 이 기록으로 LP에 새긴 곡이 함께 지워지고 되돌릴 수 없어요. 미니홈피에서 받은 아이템은 남아요.`))return;
+    if(!window.confirm(`${dateLabel(record.day)} 기록을 지울까요? 글·감정·추천곡과 이 기록으로 LP에 담은 곡이 함께 지워지고 되돌릴 수 없어요. 미니홈피에서 받은 아이템은 남아요.`))return;
     return run(async()=>{
       if(record.recordId){
         try{await request(`/me/records/${record.recordId}`,"DELETE");}
