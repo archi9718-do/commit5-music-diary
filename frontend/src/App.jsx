@@ -229,10 +229,14 @@ function DailyLP({record,day,today,onPlay,embedded=false,reward=null,children}){
     {children}
   </>;
 }
-// 나의 LP 화면: 내가 모은 감정별 LP 네 장. 누르면 그 감정의 LP(감정별 LP 화면)를 엽니다. 날짜별 기록(내역)과는 다른 화면
+// 나의 LP 화면: 내가 모은 감정별 LP 네 장을 선반 두 칸에 두 장씩. 누르면 그 감정의 LP(감정별 LP 화면)를 엽니다. 날짜별 기록(내역)과는 다른 화면
+const SHELF_ROWS=[MOODS.slice(0,2),MOODS.slice(2,4)];
 function EmotionShelf({onOpen}){
   return <section className="my-lp-shelf" aria-label="감정별 LP">
-    <div className="emotion-shelf">{MOODS.map(m=><button key={m.id} type="button" className="emotion-record" aria-label={`${m.label} LP 열기`} onClick={()=>onOpen(m.id)}><img src={`${IMG}lp-record-${m.id}.png`} alt="" width="252" height="160" draggable="false"/></button>)}</div></section>;
+    {SHELF_ROWS.map((row,i)=><div key={i} className="shelf-row">
+      <div className="emotion-shelf">{row.map(m=><button key={m.id} type="button" className="emotion-record" aria-label={`${m.label} LP 열기`} onClick={()=>onOpen(m.id)}><img src={`${IMG}lp-record-${m.id}.png`} alt="" width="252" height="160" draggable="false"/></button>)}</div>
+      <span className="shelf-board" aria-hidden="true"/>
+    </div>)}</section>;
 }
 function MyLPPage({onOpen}){
   return <><Heading title="나의 LP" desc="감정마다 모인 LP를 골라 다시 들어 보세요."/><EmotionShelf onOpen={onOpen}/></>;

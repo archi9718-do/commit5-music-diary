@@ -345,7 +345,19 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 캘린더 아래 선택한 하루의 LP, 그 아래 감정별 LP 모음 */
 .history-selected-lp{margin-top:16px;scroll-margin:12px 0 96px;min-width:0}
 .history-selected-lp>.heading{margin-top:0}
-.my-lp-shelf{min-width:0}
+.my-lp-shelf{min-width:0;display:grid;gap:calc(14*var(--pu))}
+/* 나의 LP 선반: 판 그림 192×24칸을 2배로. 양 끝 24칸(받침 포함)은 그대로, 가운데 판만 가로로 늘려 화면 폭에 맞춤 */
+.shelf-row{position:relative}
+.shelf-row .emotion-shelf{position:relative;z-index:1;padding:0 calc(14*var(--pu));gap:calc(14*var(--pu))}
+.shelf-board{display:block;height:calc(48*var(--pu));margin:calc(-4*var(--pu)) calc(-4*var(--pu)) 0;
+  border:0 solid transparent;border-image:url("/images/lp-shelf.png") 0 24 fill / 0 calc(48*var(--pu)) stretch;image-rendering:pixelated}
+/* 나의 LP 제목은 테두리 이름표 안에 */
+.page-my-lp .heading h1{display:inline-flex;padding:6px 16px;border:3px solid var(--line-strong);border-radius:14px;background:var(--card);box-shadow:inset 0 -3px 0 #ebe0f6,0 3px 0 #7a5fa622}
+/* 제목과 선반을 화면 세로 가운데로 모음(위 배너는 그대로 위에). 탭 화면의 .with-tabs .heading 여백보다 우선 */
+.screen.page-my-lp{display:flex;flex-direction:column}
+.screen.page-my-lp>.heading{margin:auto 0 18px;padding-top:16px}
+/* 선반 두 칸은 항상 위아래로(나의 LP에 다른 flex 배치 규칙이 더해져도 가로로 붙지 않게 우선순위를 높임) */
+.screen.page-my-lp>.my-lp-shelf{display:grid;flex:none;padding-block:0;margin-bottom:auto}
 .pet-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .pet-option{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px 8px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-family:var(--pixel);font-size:13px}
 .pet-option img{display:block;width:52px;height:46px;object-fit:contain}
