@@ -275,6 +275,11 @@ function HistoryLPView({owner,month,today,refreshKey,read=request,...props}){
   return <HistoryLPContent {...props} month={month} selected={selected} today={today} records={current.records}
     onSelect={selectDay} status={current.status} onRetry={()=>setAttempt(old=>old+1)}/>;
 }
+// 감정 LP의 곡 한 줄. 내가 LP에 담은 곡은 글자 대신 제목 옆 하트로 표시
+function EmotionTrack({track:t,onPlay}){
+  return <li className="saved-track"><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><Cover track={t}/><div className="saved-body"><strong>{t.title}{t.engraved&&<span className="engraved-heart" title="내가 담은 곡"><LineIcon name="heart" size={15} fill="currentColor"/><span className="sr-only">내가 담은 곡</span></span>}</strong>{(t.artist||!t.engraved)&&<small>{t.artist||"대표곡"}</small>}</div>
+        {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={onPlay}><Icon name="play" size={17}/></button>}</li>;
+}
 // 감정별 LP 한 장: 표지와 10곡. 재생하면 다시 듣기 화면으로(기록을 바꾸지 않음)
 function EmotionLP({mood,onPlay}){
   const info=moodInfo(mood);
@@ -288,13 +293,12 @@ function EmotionLP({mood,onPlay}){
   },[mood,attempt]);
   const playable=(tracks??[]).filter(trackAudioSource);
   const engraved=(tracks??[]).filter(t=>t.engraved).length;
-  return <><Heading title={`${info.label} LP`} desc={tracks===null?undefined:engraved?`${tracks.length}곡 중 ${engraved}곡은 내가 새긴 곡이에요.`:"아직 새긴 곡이 없어 대표곡으로 채워져 있어요."}/>
+  return <><Heading title={`${info.label} LP`} desc={tracks===null?undefined:engraved?`${tracks.length}곡 중 하트 표시한 ${engraved}곡은 내가 LP에 담은 곡이에요.`:"아직 담은 곡이 없어 대표곡으로 채워져 있어요."}/>
     <div className="emotion-cover"><img src={`${IMG}lp-cover-${mood}.png`} alt={`${info.label} LP 표지`} width="160" height="160" draggable="false"/></div>
     {failed?<div className="empty"><p role="alert">LP를 불러오지 못했어요.</p><Btn variant="secondary" onClick={()=>setAttempt(a=>a+1)}>다시 시도</Btn></div>
       :tracks===null?<p className="notice" role="status">LP를 불러오고 있어요.</p>
       :tracks.length===0?<div className="empty"><SpotArt name="empty-crate"/><p>아직 이 LP에 담긴 곡이 없어요.</p></div>
-      :<ol className="cards emotion-tracks">{tracks.map(t=><li className="saved-track" key={t.slot}><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><Cover track={t}/><div className="saved-body"><strong>{t.title}</strong><small>{[t.artist,t.engraved&&"내가 새긴 곡"].filter(Boolean).join(" · ")||"대표곡"}</small></div>
-        {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</li>)}</ol>}</>;
+      :<ol className="cards emotion-tracks">{tracks.map(t=><EmotionTrack key={t.slot} track={t} onPlay={()=>onPlay(playable,playable.indexOf(t))}/>)}</ol>}</>;
 }
 function Player({queue,index,onIndex,onAction,onRecommend,states={},autoStart=false,onAutoStarted,replay=false,desc}){
   const audio=useRef(null),track=queue[index],trackId=track?.id;
@@ -404,7 +408,7 @@ function Withdraw({onDone,onCancel}){
     }
   }
   return <><Heading title="회원 탈퇴" desc="탈퇴하면 계정과 저장한 모든 내용이 바로 지워지고 되돌릴 수 없어요."/>
-    <div className="surface"><h2>함께 지워지는 것</h2><p>날짜별 감정 기록과 글, 추천곡과 반응, 감정 LP에 새긴 곡, 음악 취향 유형, 미니홈피 아이템과 방, 평가 설문</p><p className="small">같은 아이디로 다시 가입하면 빈 계정으로 시작해요.</p></div>
+    <div className="surface"><h2>함께 지워지는 것</h2><p>날짜별 감정 기록과 글, 추천곡과 반응, 감정 LP에 담은 곡, 음악 취향 유형, 미니홈피 아이템과 방, 평가 설문</p><p className="small">같은 아이디로 다시 가입하면 빈 계정으로 시작해요.</p></div>
     <form className="surface auth-form" onSubmit={submit} noValidate>
       <label className="field">비밀번호 확인<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/></label>
       {error&&<p className="notice warn" role="alert">{error}</p>}
@@ -540,7 +544,7 @@ export default function App(){
   const startRewrite=()=>{if(pending.current)return;writePendingLP(null);setDraft({...fresh(),replacing:true});setResult(emptyResult);setPick(null);setRewriting(true);go("record");};
   // 그날 기록 지우기: 서버에서 먼저 지우고(이미 지워졌으면 그대로 진행), 이 탭의 사본과 이어 하던 기록도 정리
   function deleteRecord(record){
-    if(!window.confirm(`${dateLabel(record.day)} 기록을 지울까요? 글·감정·추천곡과 이 기록으로 LP에 새긴 곡이 함께 지워지고 되돌릴 수 없어요. 미니홈피에서 받은 아이템은 남아요.`))return;
+    if(!window.confirm(`${dateLabel(record.day)} 기록을 지울까요? 글·감정·추천곡과 이 기록으로 LP에 담은 곡이 함께 지워지고 되돌릴 수 없어요. 미니홈피에서 받은 아이템은 남아요.`))return;
     return run(async()=>{
       if(record.recordId){
         try{await request(`/me/records/${record.recordId}`,"DELETE");}
@@ -1117,4 +1121,4 @@ export default function App(){
 }
 
 // UI 검증에서도 실제 화면과 같은 컴포넌트를 사용합니다.
-export {AppHeader, Player, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
+export {AppHeader, Player, EmotionTrack, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
