@@ -179,8 +179,8 @@ test("오늘의 LP에서 좋아요·새김 표시는 숨겨도 원본 반응 데
   const before = JSON.stringify(record);
   const markup = html(ui.SavedTracks, {record, hideReactionLabels: true});
   assert.ok(markup.includes(track.title) && markup.includes(track.artist));
-  assert.ok(!markup.includes("좋아요") && !markup.includes("새김") && !markup.includes("반응 없음"));
-  assert.ok(html(ui.SavedTracks, {record}).includes("좋아요 · 새김"));
+  assert.ok(!markup.includes("좋아요") && !markup.includes("LP에 담음") && !markup.includes("반응 없음"));
+  assert.ok(html(ui.SavedTracks, {record}).includes("좋아요 · LP에 담음"));
   assert.equal(JSON.stringify(record), before);
 });
 
