@@ -29,14 +29,14 @@ const PAGES={
 };
 const PUBLIC_PAGES=["start","login","signup"]; // 로그인 없이 볼 수 있는 화면 (등록 음원은 상용 곡이라 로그인 필요)
 // 하단바: 메인(홈, #/start)과 로그인 전·위기 안내 화면을 뺀 기능 화면에서만 보여 줌. 나의 LP와 내역은 서로 다른 칸
-const TABS=[["record","기록","pencil"],["my-lp","나의 LP","disc"],["history","내역","list"],["minihome","미니홈피","home"],["me","마이","user"]];
+const TABS=[["record","기록","pencil"],["my-lp","나의 LP","disc"],["history","내역","list"],["minihome","미니홈피","home"]];
 const NO_TAB_PAGES=["start","login","signup","risk","audio-library"];
 const showsTabs=(page,loggedIn)=>loggedIn&&!NO_TAB_PAGES.includes(page);
 // 하단바에서 강조할 칸. 나의 LP·감정별 LP(와 거기서 연 다시 듣기)는 나의 LP, 내역(과 거기서 연 다시 듣기)은 내역,
-// 마이페이지 계열은 마이, 나머지 기록 흐름은 기록
+// 마이페이지 계열은 강조할 칸 없음, 나머지 기록 흐름은 기록
 const activeTab=(page,replayOrigin)=>page==="my-lp"||page==="emotion-lp"||(page==="replay"&&replayOrigin==="my-lp")?"my-lp"
   :page==="history"||(page==="replay"&&replayOrigin==="history")?"history"
-  :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?"me":"record";
+  :page==="minihome"?"minihome":PAGES[page]?.[1]==="나의 기록"?null:"record";
 const STORE="moodwave.mvp.records.v1";
 const MAX_RECORDING_SECONDS=10;
 const DAY_NAMES={"가라앉음":"가라앉은 날","예민함":"예민한 날","좋음":"좋은 날","무난함":"무난한 날"};
@@ -277,7 +277,7 @@ function HistoryLPView({owner,month,today,refreshKey,read=request,...props}){
 }
 // 감정 LP의 곡 한 줄. 내가 LP에 담은 곡은 글자 대신 제목 옆 하트로 표시
 function EmotionTrack({track:t,onPlay}){
-  return <li className="saved-track"><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><Cover track={t}/><div className="saved-body"><strong>{t.title}{t.engraved&&<span className="engraved-heart" title="내가 담은 곡"><LineIcon name="heart" size={15} fill="currentColor"/><span className="sr-only">내가 담은 곡</span></span>}</strong>{(t.artist||!t.engraved)&&<small>{t.artist||"대표곡"}</small>}</div>
+  return <li className="saved-track"><span className="slot-no" aria-label={`${t.slot}번`}>{t.slot}</span><div className="saved-body"><strong>{t.title}{t.engraved&&<span className="engraved-heart" title="내가 담은 곡"><LineIcon name="heart" size={15} fill="currentColor"/><span className="sr-only">내가 담은 곡</span></span>}</strong>{(t.artist||!t.engraved)&&<small>{t.artist||"대표곡"}</small>}</div>
         {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={onPlay}><Icon name="play" size={17}/></button>}</li>;
 }
 // 감정별 LP 한 장: 표지와 10곡. 재생하면 다시 듣기 화면으로(기록을 바꾸지 않음)
@@ -394,7 +394,7 @@ function Auth({mode,onSignedIn,onSwitch}){
     {!signup&&<Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice>}</>;
 }
 // 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
-function Withdraw({onDone,onCancel}){
+function Withdraw({onDone}){
   const [password,setPassword]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
   async function submit(e){
     e.preventDefault();
@@ -413,8 +413,7 @@ function Withdraw({onDone,onCancel}){
       <label className="field">비밀번호 확인<input type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/></label>
       {error&&<p className="notice warn" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>{busy?"탈퇴하는 중":"탈퇴하기"}</button>
-    </form>
-    <div className="actions"><button className="link" type="button" disabled={busy} onClick={onCancel}>돌아가기</button></div></>;
+    </form></>;
 }
 function Survey({hasTaste,onFlash}){
   const [answers,setAnswers]=useState({}),[submittedAt,setSubmittedAt]=useState(null),[status,setStatus]=useState("loading"),[error,setError]=useState("");
@@ -459,7 +458,7 @@ function Survey({hasTaste,onFlash}){
 const pageAfterSignIn=mode=>mode==="signup"?"taste-welcome":"start";
 // "감상 후 기록 이어서 하기" 버튼을 보여 줄 화면. 로그인 직후 홈으로 오므로 홈에서도 보여 줌
 const showsPendingLP=(page,loggedIn)=>["record","history","today"].includes(page)||(loggedIn&&page==="start");
-// 하단 탭 없이 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
+// 로고로 홈, 오른쪽 버튼으로 마이페이지에 갑니다. 홈에서는 로고 판 그림을 씁니다.
 function AppHeader({page,loggedIn,onBack,onHome,onMe}){
   const isHome=page==="start"&&loggedIn;
   return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><NavIcon name="back"/></button>}</div>
@@ -1036,7 +1035,7 @@ export default function App(){
       case "start":if(account)return <Home records={records} today={today} pet={pet} onRecord={()=>openFromHome("record")} onOpen={openFromHome}/>;
         return <><Heading title="오늘의 마음을 음악으로"/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions"><Btn onClick={()=>go("login")}>로그인</Btn><a className="link start-signup" href="#/signup" onClick={event=>{event.preventDefault();go("signup");}}>회원가입</a></div></>;
       case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
-      case "withdraw":return <Withdraw onCancel={back} onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
+      case "withdraw":return <Withdraw onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":if(showTodayLP)return dayLP(dayRecord,today);
         return <><Heading title={rewriting?"오늘 다시 기록하기":"오늘의 기록"} desc={rewriting?"새로 기록을 마치면 오늘의 LP판이 이 기록으로 바뀌어요.":undefined}/>
@@ -1060,7 +1059,7 @@ export default function App(){
       case "replay":return replay&&<Player key={`${replay.day}:${replay.queue[0]?.id}`} replay desc={replay.desc} queue={replay.queue} index={replay.index} onIndex={i=>setReplay(r=>({...r,index:i}))} onAction={()=>{}} onRecommend={()=>{}} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
       case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onRecommend={()=>go("recommend")} states={draft.tracks} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
       case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{if(!draft.demo)rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
-      case "engrave":return <><Heading title={liked.length?"LP에 담을 곡 고르기":"오늘 기록 저장하기"} desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"today")}>고른 곡 LP에 담기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn><IconAction name="back" size={24} className="back" label="돌아가기" onClick={back}/></div></>;
+      case "engrave":return <><Heading title={liked.length?"LP에 담을 곡 고르기":"오늘 기록 저장하기"} desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"today")}>고른 곡 LP에 담기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn></div></>;
       case "engraved":return <><Heading title="LP에 담기 완료" desc={`${Object.values(viewRecord?.tracks??{}).filter(t=>t.engraved).length}곡을 LP판에 담았어요.`}/>{rewardCard}<LP done/><div className="surface mini-list">{(viewRecord?.trackIds??[]).filter(id=>viewRecord?.tracks[id]?.engraved).map(id=><p key={id}><Icon name="check" size={16}/>{savedTrack(viewRecord,id)?.title}</p>)}</div><div className="actions"><Btn onClick={()=>goToday(viewDay||today)}>LP판 보기</Btn></div></>;
       case "today":return dayLP(viewRecord,viewDay||today);
       case "emotion-lp":return lpMood&&<EmotionLP key={`${account.loginId}:${lpMood}`} mood={lpMood} onPlay={(tracks,i)=>replayTracks(tracks,i,`lp:${lpMood}`,`${moodInfo(lpMood).label} LP의 곡을 들어요.`)}/>;
