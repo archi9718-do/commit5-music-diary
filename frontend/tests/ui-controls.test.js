@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import React from "react";
@@ -100,6 +101,7 @@ test("추천은 가수명과 공통 하트를 표시하고 곡별 좋아요·재
   assert.ok(cards.includes(track.artist));
   assert.ok(cards.includes('class="icon track-like '));
   assert.ok(!cards.includes(track.reason));
+  assert.ok(!cards.includes('class="cover') && !cards.includes("cover-"), "오늘의 추천 음악 카드에는 앨범 커버가 없다");
 });
 
 test("삭제된 반응 화면 주소는 추천 화면으로 연결하고 기존 화면 경로는 유지한다", () => {
@@ -217,6 +219,12 @@ test("내역의 추천 음악은 좋아요한 곡만 가수 옆 하트로 표시
   const row = React.Children.toArray(tree.props.children)[0];
   React.Children.toArray(row.props.children).find(child => child.type === "button").props.onClick();
   assert.deepEqual(played, [[record.queue[0]], 0]);
+});
+
+test("앨범 커버 부품은 없다(추천 카드·월간 음악 취향 모두 커버 없이)", () => {
+  assert.equal(ui.Cover, undefined);
+  const source = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.ok(!source.includes("<Cover") && !source.includes("}cover-"), "앨범 커버(images/cover-*.webp)를 쓰지 않는다");
 });
 
 test("오늘·그날의 추천 음악 목록에는 앨범 커버를 보여 주지 않는다", () => {
