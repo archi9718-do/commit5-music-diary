@@ -220,3 +220,10 @@ def test_direction_claim_is_checked_against_tool_songs():
     texts = [GOOD[0], "에너지를 낮춰 더 차분하게 이어가요.", GOOD[2]]  # FACTS 2번 곡은 에너지가 0.30→0.32로 오름
     result = write_reasons(FACTS, client=FakeClient([final_json(texts)]))
     assert result["stop"] == "checker" and "direction:에너지" in result["problems"]
+
+
+def test_unscored_song_scores_are_sent_as_null():
+    from ai.agent.service import _song_for_claude
+    song = {"recommend_order": 1, "step": "예민한 분위기 1", "brightness": 0.5, "energy": 0.5}
+    assert _song_for_claude({**song, "scored": False}) == {**song, "brightness": None, "energy": None}
+    assert _song_for_claude(song) == song  # 표시가 없으면(기존 곡·평가 스크립트) 그대로

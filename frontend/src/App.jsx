@@ -10,7 +10,7 @@ import {createPetSaver} from "./pet.js";
 import {selectedHistoryDay, toggleHistoryDay, watchHistoryMonth} from "./historyLP.js";
 import {claimTab, clearAppData, readTabData as read, writeTabData as write} from "./account.js";
 import {COMMENT_MAX, METHODS, SCALE, surveyBody, visibleQuestions} from "./survey.js";
-import {NICKNAMES, QUESTIONS, QUESTION_ORDER, SIDE_COPY, TASTE_KEY, parseTaste, scoreTaste, tasteSideFor, typeCode} from "./taste.js";
+import {NICKNAMES, QUESTIONS, QUESTION_ORDER, TASTE_KEY, parseTaste, scoreTaste, sideCopy, tasteSideFor, typeCode} from "./taste.js";
 import {isStaleDraft, finishListeningForLP, moodDestination, queueCompletion, readPendingLP, retryCompletions, runAfterReactions, saveMoodAnswer, writePendingLP} from "./postListening.js";
 
 const PAGES={
@@ -45,7 +45,7 @@ const DAY_NAMES={"가라앉음":"가라앉은 날","예민함":"예민한 날","
 function TasteCard({taste,pet="dog"}){
   const type=getEmotionType(typeCode(taste.sides),pet);
   return <div className="surface center taste-card"><TasteArtwork key={type.image} artwork={{src:type.image,alt:type.alt}} className="taste-artwork taste-type-art"/><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
-    <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {SIDE_COPY[side]}</span></li>)}</ul></div>;
+    <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {sideCopy(emotion,side)}</span></li>)}</ul></div>;
 }
 function pageFromHash(hash){
   const key=hash.replace(/^#\/?/,"").split("?")[0];

@@ -42,6 +42,7 @@ from .owner import (
 from .post_listening import router as post_listening_router
 from .reasons import router as reasons_router
 from .recommender import (
+    RANDOM_FOLDER_EMOTIONS,
     ScoreDataError,
     load_folder_candidates,
     load_recommendation_candidates,
@@ -402,6 +403,13 @@ def create_recommendations(payload: RecommendationRequest, session: CurrentSessi
             )
             folder_songs = [song for song in folder_songs if song.song_id in folder_audio]
             use_folder = len(folder_songs) >= 3
+            if not use_folder and payload.confirmed_emotion in RANDOM_FOLDER_EMOTIONS:
+                # 폴더 이름이 다르거나 MP3가 없는 PC에서 조용히 점수 추천으로 바뀌면 원인을 찾기 어려워 남깁니다.
+                logger.warning(
+                    "%s 무작위 추천 후보(분노·불안 폴더 곡)가 %d곡이라 점수 추천으로 대신합니다. "
+                    "음원 폴더(MOODWAVE_AUDIO_DIR)와 폴더 이름을 확인하세요.",
+                    payload.confirmed_emotion, len(folder_songs),
+                )
             if use_folder:
                 candidates, available_audio, pick = folder_songs, folder_audio, recommend_random
             else:

@@ -46,6 +46,9 @@ export const SIDE_COPY = {
   "유지": "좋은 기분 그대로 가요", "증폭": "텐션을 더 올려요",
   "잔잔": "편하게 틀어 둬요", "전환": "분위기를 확 바꿔요",
 };
+// 쪽과 상관없이 추천하는 감정의 한 줄. 예민함은 분노·불안 폴더 곡을 무작위로 추천합니다(서버 recommender.py RANDOM_FOLDER_EMOTIONS)
+export const EMOTION_COPY = {"예민함": "분노·불안 곡을 골고루 들어요"};
+export const sideCopy = (emotion, side) => EMOTION_COPY[emotion] ?? SIDE_COPY[side];
 
 export function scoreTaste(answers) {
   return Object.fromEntries(Object.entries(SIDES).map(([emotion, [first, second]]) => {

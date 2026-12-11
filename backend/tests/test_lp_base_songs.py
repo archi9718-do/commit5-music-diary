@@ -8,6 +8,7 @@ from hashlib import sha256
 import pytest
 import test_login
 from ai.agent.rules import TEMPLATES
+from ai.agent.service import _song_for_claude
 from conftest import sign_in
 from fastapi.testclient import TestClient
 from test_login import emotion_lp, engrave, recommend_for_lp
@@ -151,6 +152,13 @@ def test_tense_recommends_random_folder_songs_and_engraves_them(client, monkeypa
     assert [reason["text"] for reason in reasons.json()["reasons"]] == [
         TEMPLATES[("예민함", step)] for step in recommender.RANDOM_STEPS
     ]
+    # 에이전트에는 점수 없는 곡이라고 알리고(scored=False), Claude에게 보내는 밝기·에너지는 null
+    sent = []
+    monkeypatch.setattr(main.reasons, "agent_ready", lambda: True)
+    monkeypatch.setattr(main.reasons, "write_reasons", lambda facts: sent.append(facts) or {"texts": None})
+    assert client.post(f"/api/records/{record_id}/reasons", headers=owner).status_code == 200
+    assert [song["scored"] for song in sent[0]["songs"]] == [False] * 3
+    assert {(song["brightness"], song["energy"]) for song in map(_song_for_claude, sent[0]["songs"])} == {(None, None)}
     with closing(db.connect()) as con:
         rows = con.execute(
             f"SELECT song_id, title, label_type FROM tb_song WHERE song_id IN ({', '.join('?' * 3)})", ids,
@@ -176,3 +184,11 @@ def test_random_folder_pick_avoids_recent_songs_until_needed():
     assert {"custom_153", "custom_154"} <= set(picked)
     with pytest.raises(recommender.ScoreDataError):
         recommender.recommend_random("예민함", candidates=candidates[:2])
+
+
+def test_tense_without_folder_songs_falls_back_to_scores_with_a_warning(client, monkeypatch, caplog):
+    owner = sign_in(client, "eval01")
+    with caplog.at_level("WARNING", logger="moodwave"):
+        record_id, _ = recommend_for_lp(client, monkeypatch, owner, "예민함", ["deam_200", "deam_201", "deam_202"])
+    assert record_id
+    assert any("점수 추천으로 대신합니다" in message for message in caplog.messages)

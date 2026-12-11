@@ -15,6 +15,7 @@ from fastapi import Path as PathParam
 
 from .db import connect
 from .owner import owned_record
+from .recommender import RANDOM_STEPS
 from .schemas import ReasonsResponse
 
 REPO_ROOT = Path(__file__).resolve().parents[2]  # main.py와 같은 이유: 저장소 최상위의 ai/를 찾기 위함
@@ -75,7 +76,8 @@ def create_reasons(record_id: int = PathParam(gt=0)):
     # DB 연결을 닫은 뒤 에이전트를 부릅니다 (최대 10초 동안 잠금을 잡지 않게).
 
     emotion = record["emotion_final"]
-    songs = [dict(row) for row in songs]
+    # 무작위 추천곡의 밝기·에너지는 점수가 아닌 임시값이라 에이전트에는 null로 보냅니다(ai/agent/service.py).
+    songs = [{**dict(row), "scored": row["step"] not in RANDOM_STEPS} for row in songs]
     texts = template_reasons(emotion, songs)
     source, risk = "template", is_risk(record["record_text"])
     if not risk and agent_ready():

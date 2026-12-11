@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {MOODS} from "../src/domain.js";
 import {
-  NICKNAMES, QUESTION_ORDER, QUESTIONS, SIDES, SIDE_COPY, parseTaste, scoreTaste, tasteSideFor, typeCode,
+  NICKNAMES, QUESTION_ORDER, QUESTIONS, SIDES, SIDE_COPY, parseTaste, sideCopy, scoreTaste, tasteSideFor, typeCode,
 } from "../src/taste.js";
 
 test("문항 번호 순 답으로 축마다 많이 고른 쪽", () => {
@@ -42,4 +42,9 @@ test("그 감정의 쪽이 아니면 taste_side를 보내지 않는다", () => {
   assert.equal(tasteSideFor(t, "예민함"), "발산");
   assert.equal(tasteSideFor(t, "좋음"), undefined);
   assert.equal(tasteSideFor(null, "좋음"), undefined);
+});
+
+test("예민함 결과 줄은 쪽과 상관없이 무작위 추천 설명, 다른 감정은 쪽 설명", () => {
+  for (const side of SIDES["예민함"]) assert.equal(sideCopy("예민함", side), "분노·불안 곡을 골고루 들어요");
+  assert.equal(sideCopy("가라앉음", "머무름"), SIDE_COPY["머무름"]);
 });
