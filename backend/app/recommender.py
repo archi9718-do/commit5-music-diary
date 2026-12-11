@@ -7,6 +7,7 @@ import csv
 import math
 import os
 import random
+import re
 from collections.abc import Set
 from contextlib import closing
 from dataclasses import dataclass
@@ -231,6 +232,50 @@ def recommend_three(
     if len(selected) != 3:
         raise ScoreDataError("감정·쪽별 3곡 흐름을 만족하는 후보가 부족합니다.")
 
+    return [
+        Song(song_id=song.song_id, brightness=song.valence, energy=song.arousal, step=step)
+        for song, (_, _, step) in zip(selected, SIDE_TARGETS[side], strict=True)
+    ]
+
+
+# 예민함은 모델 점수 대신 분노·불안 폴더 곡 중에서 무작위로 3곡을 고릅니다.
+# 이 폴더 곡은 분류표에 없어(점수 없음) 밝기·에너지를 중간값으로 둡니다.
+RANDOM_FOLDER_EMOTIONS: dict[str, frozenset[str]] = {"예민함": frozenset({"분노", "불안", "분노,불안"})}
+UNSCORED_VALUE = 0.5
+
+
+def load_folder_candidates(con, emotion: str) -> list[ScoredSong]:
+    """감정에 정해진 음원 폴더의 등록곡을 후보로 읽습니다. 정해진 폴더가 없으면 빈 목록입니다."""
+    folders = RANDOM_FOLDER_EMOTIONS.get(emotion)
+    if not folders:
+        return []
+    rows = con.execute("SELECT audio_id, relative_path FROM tb_audio ORDER BY audio_id")
+    return [
+        ScoredSong(row["audio_id"], "CUSTOM", UNSCORED_VALUE, UNSCORED_VALUE, MUSIC_EMOTIONS[emotion])
+        for row in rows
+        if re.sub(r"\s+", "", re.split(r"[\\/]", row["relative_path"], maxsplit=1)[0]) in folders
+    ]
+
+
+def recommend_random(
+    emotion: Emotion,
+    recent_song_ids: Set[str] = frozenset(),
+    *,
+    side: TasteSide | None = None,
+    candidates: list[ScoredSong],
+    rng: random.Random | None = None,
+) -> list[Song]:
+    """후보 중 3곡을 무작위로 고릅니다. 최근 추천곡은 새 곡이 모자랄 때만 고릅니다."""
+    if side is None:
+        side = SIDES[emotion][0]
+    rng = rng or random.Random()
+    fresh = [song for song in candidates if song.song_id not in recent_song_ids]
+    stale = [song for song in candidates if song.song_id in recent_song_ids]
+    rng.shuffle(fresh)
+    rng.shuffle(stale)
+    selected = (fresh + stale)[:3]
+    if len(selected) != 3:
+        raise ScoreDataError("무작위로 추천할 곡이 3곡 미만입니다.")
     return [
         Song(song_id=song.song_id, brightness=song.valence, energy=song.arousal, step=step)
         for song, (_, _, step) in zip(selected, SIDE_TARGETS[side], strict=True)
