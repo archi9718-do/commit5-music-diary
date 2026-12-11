@@ -75,6 +75,7 @@ test("날짜 이동과 월별 요약을 로컬 날짜 기준으로 계산한다"
 
 test("Day Type은 확정 감정만 요약하고 기록이 없는 경우를 구분한다",()=>{
   assert.match(dayType("steady").title,/잔잔/);
+  assert.deepEqual(Object.keys(dayType("low")),["title"]); // 한 줄 설명 문구는 화면에서 뺌
   assert.equal(dayType(null),null);
 });
 

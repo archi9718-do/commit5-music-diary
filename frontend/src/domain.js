@@ -130,9 +130,9 @@ export function makeRecord({day,input,mood,mode,response,tracks,queue,engrave}) 
 
 export function dayType(mood) {
   return ({
-    good:{title:"기분 좋은 순간이 있던 날",copy:"오늘 기록에 남긴 좋았던 순간을 한 번 더 떠올려보세요."},
-    steady:{title:"잔잔하게 지나간 날",copy:"큰 일이 없던 날의 작은 장면도 한 줄로 기억해둘 수 있어요."},
-    low:{title:"마음이 가라앉았던 날",copy:"오늘 기록에 남겨둔 마음을 서두르지 않고 돌아봐도 좋아요."},
-    tender:{title:"감각이 예민했던 날",copy:"오늘 무엇에 마음이 쓰였는지 기록에서 천천히 살펴보세요."},
+    good:{title:"기분 좋은 순간이 있던 날"},
+    steady:{title:"잔잔하게 지나간 날"},
+    low:{title:"마음이 가라앉았던 날"},
+    tender:{title:"감각이 예민했던 날"},
   })[mood]??null;
 }
