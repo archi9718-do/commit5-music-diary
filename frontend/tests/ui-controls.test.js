@@ -76,6 +76,18 @@ test("전송 아이콘은 빈 글·저장 중 제출을 막고 기존 완료 콜
 });
 
 const track = {id: "server:custom_test", title: "검증용 곡", artist: "검증용 가수", reason: "숨길 설명"};
+test("기록 입력의 추가 동작이 없으면 빈 여백을 만들지 않고, 재기록 복귀 동작은 유지한다", () => {
+  for (const children of [undefined, null, false]) {
+    assert.ok(!html(ui.RecordComposer, {value: "", children}).includes('class="actions"'));
+  }
+  let returned = false;
+  const back = React.createElement("button", {onClick: () => { returned = true; }}, "오늘의 LP판으로 돌아가기");
+  const form = ui.RecordComposer({value: "", children: back});
+  const actions = React.Children.toArray(form.props.children).find(child => child.props.className === "actions");
+  actions.props.children.props.onClick();
+  assert.equal(returned, true);
+  assert.ok(renderToStaticMarkup(form).includes("오늘의 LP판으로 돌아가기"));
+});
 test("추천은 가수명과 공통 하트를 표시하고 곡별 좋아요·재생 콜백을 유지한다", () => {
   let likes = 0;
   const button = ui.LikeButton({track, liked: true, onClick: () => likes++});

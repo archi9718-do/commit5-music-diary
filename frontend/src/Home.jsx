@@ -4,6 +4,8 @@ import {moodInfo, weekDays} from "./domain.js";
 // 메인(홈) 화면: 상단 그림 → 기록하기 → 나의 LP·내역·미니홈피 → 이번 주의 기록
 // 그림은 public/images/의 home-*.webp·deco-*.webp를 먼저 쓰고, 없으면 기존 그림이나 아래 픽셀 그림으로 대신합니다.
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
+const HERO_SOURCES=[430,860,1290].map(width=>`${IMG}home-hero-${width}.webp ${width}w`).concat(`${IMG}home-hero.webp 1670w`).join(", ");
+const HERO_SIZES="(min-width:600px) and (pointer:coarse) 600px, (max-width:480px) 100vw, 424px";
 const WEEK_LABELS=["월","화","수","목","금","토","일"];
 
 // 문자 한 칸 = 픽셀 한 칸. 색이 없는 문자(.)는 투명
@@ -35,11 +37,14 @@ function Pixels({name,className}){
   </svg>;
 }
 
-// 앞의 그림이 없으면 다음 그림, 모두 없으면 children을 보여 줍니다.
-export function ArtChain({names,className,children=null}){
+// 반응형 그림이 실패하면 먼저 원본을 시도하고, 원본도 없으면 다음 그림으로 넘어갑니다.
+// sizes·srcSet을 src보다 먼저 설정해 WebKit에서 큰 원본까지 중복 요청하지 않게 합니다.
+export function ArtChain({names,className,srcSet,sizes,children=null}){
   const [index,setIndex]=useState(0);
+  const [useSources,setUseSources]=useState(true);
   if(index>=names.length)return children;
-  return <img key={names[index]} className={className} src={`${IMG}${names[index]}.webp`} alt="" draggable="false" onError={()=>setIndex(i=>i+1)}/>;
+  const sources=index===0&&useSources?srcSet:undefined;
+  return <img key={`${index}-${sources?"responsive":"single"}`} className={className} sizes={sources?sizes:undefined} srcSet={sources} src={`${IMG}${names[index]}.webp`} alt="" draggable="false" onError={()=>sources?setUseSources(false):setIndex(i=>i+1)}/>;
 }
 
 // 장식(음표·구름): deco-<이름>.webp가 없으면 픽셀 그림
@@ -88,7 +93,7 @@ function Spark({className=""}){return <img className={`home-spark ${className}`.
 export default function Home({records,today,pet,onRecord,onOpen}){
   return <div className="home">
     <h1 className="sr-only" tabIndex={-1}>MoodWave 홈</h1>
-    <div className="home-hero" aria-hidden="true"><ArtChain names={["home-hero","start-hero"]} className="home-hero-art"/></div>
+    <div className="home-hero" aria-hidden="true"><ArtChain names={["home-hero","start-hero"]} className="home-hero-art" srcSet={HERO_SOURCES} sizes={HERO_SIZES}/></div>
     <div className="home-record-wrap">
       <span className="home-deco" aria-hidden="true">
         <Deco name="note" className="deco-note n1"/><Deco name="note" className="deco-note n2"/>

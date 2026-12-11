@@ -143,7 +143,7 @@ function RecordComposer({value,busy=false,onChange,onComplete,onVoice,children})
         <IconAction type="submit" name="send" label={busy?"기록을 저장하는 중":"기록 완료"} className="record-send" disabled={busy||!value.trim()}/>
       </div>
     </div>
-    <div className="actions">{children}</div>
+    {children&&<div className="actions">{children}</div>}
   </form>;
 }
 function RecommendationCards({items,states,onLike,onPlay}){
@@ -1048,7 +1048,6 @@ export default function App(){
         return <><Heading title={rewriting?"오늘 다시 기록하기":"오늘의 기록"} desc={rewriting?"새로 기록을 마치면 오늘의 LP판이 이 기록으로 바뀌어요.":undefined}/>
           <RecordComposer value={draft.input} busy={busy} onChange={value=>patch({input:value,mode:"text",recordId:null,demo:false})}
             onComplete={value=>analyze(value,"text")} onVoice={optionalVoice}>
-            <button type="button" className="link" onClick={manual}>감정 직접 선택</button>
             {rewriting&&records.some(record=>record.day===today)&&<button type="button" className="link" onClick={()=>{setRewriting(false);setDraft(fresh());}}>오늘의 LP판으로 돌아가기</button>}
           </RecordComposer></>;
       case "consent":return <><Heading title="음성 녹음 동의" desc="녹음을 시작하기 전에 확인해주세요."/><div className="surface consent"><Icon name="shield" size={32}/><h2>원본 음성은 저장하지 않아요</h2><p>녹음은 받아쓰기와 감정 추정을 위해 서버로 한 번 보내요. 서버는 받아쓴 글과 감정 결과를 저장해요. 녹음을 종료하거나 화면에서 나가면 마이크를 닫아요.</p><label className="checkline"><input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/> 안내를 읽고 마이크 사용에 동의해요.</label></div><div className="actions"><Btn disabled={!agreed} onClick={()=>go("voice")}>녹음 화면으로</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 기록하기</Btn></div></>;
