@@ -196,8 +196,29 @@ test("오늘의 LP에서 좋아요·새김 표시는 숨겨도 원본 반응 데
   const markup = html(ui.SavedTracks, {record, hideReactionLabels: true});
   assert.ok(markup.includes(track.title) && markup.includes(track.artist));
   assert.ok(!markup.includes("좋아요") && !markup.includes("LP에 담음") && !markup.includes("반응 없음"));
-  assert.ok(html(ui.SavedTracks, {record}).includes("좋아요 · LP에 담음"));
+  assert.ok(html(ui.SavedTracks, {record}).includes('class="saved-heart"'));
   assert.equal(JSON.stringify(record), before);
+});
+
+test("내역의 추천 음악은 좋아요한 곡만 가수 옆 하트로 표시하고 재생과 완청을 유지한다", () => {
+  const record = historyRecord("2026-12-07");
+  const markup = html(ui.DailyLP, {record, day: record.day, today: "2026-12-08"});
+  assert.ok(markup.includes("그날의 추천 음악"));
+  assert.ok(markup.includes(`<small>${historyTrack.artist}<span class="saved-heart"`));
+  assert.ok(markup.includes('fill="currentColor"') && markup.includes("좋아요한 곡"));
+  assert.ok(markup.includes("<small>완청</small>"));
+  for (const label of ["<small>좋아요", "LP에 담음", "반응 없음"]) assert.ok(!markup.includes(label));
+  assert.ok(html(ui.DailyLP, {record, day: record.day, today: record.day, embedded: true}).includes('class="saved-heart"'), "내역에서 오늘을 선택해도 하트 표시");
+  record.tracks[historyTrack.id].liked = false;
+  assert.ok(!html(ui.SavedTracks, {record}).includes("saved-heart"), "LP에 담았어도 좋아요가 없으면 하트 없음");
+  record.tracks[historyTrack.id].liked = true;
+  record.queue = [{...historyTrack, artist: ""}];
+  assert.ok(html(ui.SavedTracks, {record}).includes('<small><span class="saved-heart alone"'));
+  let played;
+  const tree = ui.SavedTracks({record, onPlay: (...args) => played = args});
+  const row = React.Children.toArray(tree.props.children)[0];
+  React.Children.toArray(row.props.children).find(child => child.type === "button").props.onClick();
+  assert.deepEqual(played, [[record.queue[0]], 0]);
 });
 
 test("앨범 커버 부품은 없다(추천 카드·월간 음악 취향 모두 커버 없이)", () => {

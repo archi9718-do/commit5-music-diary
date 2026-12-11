@@ -212,8 +212,8 @@ function SavedTracks({record,onPlay,hideReactionLabels=false}){
   const tracks=(record.trackIds??[]).map(id=>[id,savedTrack(record,id)]).filter(([,t])=>t);
   const playable=tracks.map(([,t])=>t).filter(trackAudioSource); // 다시 듣기 목록에는 재생할 수 있는 곡만
   return <div className="cards">{tracks.map(([id,t])=>{const s=record.tracks[id]??{};
-    const status=hideReactionLabels?(s.completed?"완청":""):[s.completed&&"완청",s.liked&&"좋아요",s.engraved&&"LP에 담음"].filter(Boolean).join(" · ")||"반응 없음";
-    return <div className="saved-track" key={id}><div className="saved-body"><strong>{t.title}</strong>{t.artist&&<small>{t.artist}</small>}{status&&<small>{status}</small>}</div>
+    const liked=!hideReactionLabels&&s.liked;
+    return <div className="saved-track" key={id}><div className="saved-body"><strong>{t.title}</strong>{(t.artist||liked)&&<small>{t.artist}{liked&&<span className={`saved-heart${t.artist?"":" alone"}`} title="좋아요한 곡"><LineIcon name="heart" size={13} fill="currentColor"/><span className="sr-only"> 좋아요한 곡</span></span>}</small>}{s.completed&&<small>완청</small>}</div>
       {trackAudioSource(t)&&<button className="icon play" aria-label={`${t.title} 재생 화면`} onClick={()=>onPlay(playable,playable.indexOf(t))}><Icon name="play" size={17}/></button>}</div>;})}</div>;
 }
 // 오늘의 LP판과 내역의 날짜별 LP가 같은 기록·음악 컴포넌트를 사용합니다.
@@ -225,7 +225,7 @@ function DailyLP({record,day,today,onPlay,embedded=false,reward=null,children}){
     {record?<><div className="surface daily-card"><div className="daily-top"><LP small/><div><Mood id={record.mood}/><p>{record.input||"감정만 기록했어요."}</p></div></div>
       {record.response&&<p className="daily-response">감상 후 기분 · <strong>{record.response}</strong></p>}</div>
       <MusicTitle className="section-title">{isToday?"오늘의 추천 음악":"그날의 추천 음악"}</MusicTitle>
-      <SavedTracks record={record} hideReactionLabels={isToday} onPlay={(tracks,index)=>onPlay(tracks,index,record.day)}/>
+      <SavedTracks record={record} hideReactionLabels={isToday&&!embedded} onPlay={(tracks,index)=>onPlay(tracks,index,record.day)}/>
     </>:<div className="empty"><p>이날은 아직 LP에 담은 기록이 없어요.</p></div>}
     {children}
   </>;
