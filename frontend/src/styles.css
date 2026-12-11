@@ -59,8 +59,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .heading p{margin:8px auto 0;font-size:13.5px;color:var(--muted);max-width:306px;word-break:keep-all}
 .heading.compact{margin:10px 0 9px}
 .section-title{font-family:var(--pixel);font-weight:700;font-size:17px;color:var(--ink);margin:20px 0 10px;line-height:1.3}
-.page-start{padding-top:44px}.page-start .heading h1{font-size:28px}
-.start-signup{justify-self:center}
 
 /* LP판: public/images/lp.png 가 있으면 그 그림 */
 .lp{display:block;position:relative;width:min(70%,210px);aspect-ratio:1;margin:8px auto 16px}
@@ -74,7 +72,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes lp-beat{0%,40%,100%{transform:scale(1)}12%{transform:scale(1.06)}22%{transform:scale(1.01)}30%{transform:scale(1.04)}}
 .lp-done{position:absolute;right:0;bottom:2%;width:28%;height:28%;box-sizing:border-box;padding:5%;background:#fff9df;border:3px solid #4b1674;border-radius:50%;box-shadow:0 3px 0 #bf95ec}
-.page-start .lp{width:min(72%,250px);margin:22px auto 28px}
 .page-player .lp,.page-replay .lp{width:min(54%,190px);margin:2px auto 12px}
 .page-player .lp:before,.page-player .lp:after{content:"";position:absolute;width:calc(16*var(--pu));height:calc(16*var(--pu));background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
 .page-player .lp:before{left:-16%;top:6%}.page-player .lp:after{right:-14%;bottom:16%;width:14px;height:14px}
@@ -219,7 +216,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .audio-library select{font-size:16px;min-height:44px;padding:11px;color:var(--ink);background:#fffdfa;border:2px solid var(--line);border-radius:8px}
 
 /* 모바일 기준: 480px 이하에서는 휴대폰 틀 없이 화면을 꽉 채움 */
-@media (max-width:480px){.layout{padding:0;background:var(--cream)}.phone{width:100%;min-height:100svh;border:0;border-radius:0;overflow:visible;box-shadow:none;padding-top:env(safe-area-inset-top)}.bottom-nav{width:100%}.screen{--pad:18px}.page-start{padding-top:40px}}
+@media (max-width:480px){.layout{padding:0;background:var(--cream)}.phone{width:100%;min-height:100svh;border:0;border-radius:0;overflow:visible;box-shadow:none;padding-top:env(safe-area-inset-top)}.bottom-nav{width:100%}.screen{--pad:18px}}
 @media (max-width:600px){
   .layout:has(.minihome-phone){padding:0}
   /* 위 그림 아래 남은 높이를 방 화면이 채움. clip이라 방 안에서 스크롤해도 바깥 틀(하단 탭)이 밀리지 않음 */
@@ -262,8 +259,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .survey .actions .small{margin:0;text-align:center;color:var(--muted)}
 @media (max-width:350px){.scale-row span{width:40px}}
 /* 시작 화면 그림 */
-.start-hero{position:relative;width:min(78%,260px);aspect-ratio:1;margin:20px auto 26px;border-radius:14px;overflow:hidden;border:3px solid #b9a1d9;box-shadow:0 4px 0 #e3d5f2}
-.start-hero .lp{width:70%;margin:15% auto 0}
 
 /* 실제 취향 이미지가 연결된 경우에만 이 요소가 생깁니다. */
 .taste-artwork{display:block;width:min(100%,220px);aspect-ratio:1;object-fit:contain;margin:16px auto;image-rendering:pixelated}
@@ -480,3 +475,126 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .pet-option img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
 /* 감정별 LP판·표지는 일러스트라 픽셀 격자로 줄이면 선이 빠지므로 부드럽게 줄임 */
 .emotion-record img,.emotion-cover img{image-rendering:auto}
+
+/* 로그인 전 첫 화면(Start.jsx). 픽셀 그림은 원래 칸 크기 그대로, --pu 정수배로만 키움
+   login-bg 80×144칸: 6배(480px), 화면이 480px보다 넓으면 8배 · cloud-bottom 186×48칸: 3배, 480px보다 넓으면 4배
+   login-orb 98×77칸: 3배(좁거나 낮은 화면 2배) · cloud-side 84×38칸: 2배·1배 · sparkle 16×16칸: 1·2배
+   색은 홈 화면과 같은 파스텔 톤: 진보라 선 #4b1674, 크림 #fff9df, 연보라 그림자 #bf95ec, 연분홍 버튼 #f7c3e3 */
+.start-phone .header{display:none}
+.sky-phone .screen{padding:0;display:flex}
+/* 하늘 무대(Sky): 첫 화면과 로그인·회원가입이 같이 씀 */
+.sky{--k:6;--kb:3;--cream:#fff9df;--edge:#4b1674;--ink:#3b1a5c;--shade:#bf95ec;--btn:#f7c3e3;
+  flex:1;position:relative;overflow:hidden;isolation:isolate;container-type:inline-size;min-height:min(860px,calc(100svh - 56px));
+  /* login-bg.webp가 없을 때: 보라→분홍 하늘 + 체크무늬 디더링 */
+  background:conic-gradient(#ffffff12 25%,transparent 0 50%,#ffffff12 0 75%,transparent 0) 0 0/calc(6*var(--pu)) calc(6*var(--pu)),
+    linear-gradient(#c79dfd,#daadfd 25%,#f7c4f2 50%,#fcd6e6 75%,#fef3e2) #fef3e2}
+.start{--orb:3;display:flex;flex-direction:column;align-items:center;padding:calc(64*var(--pu)) 20px calc(150*var(--pu))}
+@media (max-width:480px){.sky{min-height:calc(100svh - env(safe-area-inset-top))}}
+.sky img{image-rendering:pixelated;-webkit-user-drag:none;user-select:none}
+.start-bg{position:absolute;z-index:-2;top:0;left:50%;transform:translateX(-50%);
+  width:calc(80*var(--k)*var(--pu));height:calc(144*var(--k)*var(--pu));max-width:none}
+.start-deco{position:absolute;inset:0;z-index:-1;pointer-events:none}
+
+/* 테두리와 네 모서리 장식 */
+.start-frame{position:absolute;inset:calc(9*var(--pu));border:calc(3*var(--pu)) solid var(--cream);box-shadow:0 0 0 calc(3*var(--pu)) #a984f266}
+.start-frame i{position:absolute;width:calc(9*var(--pu));height:calc(9*var(--pu));background:var(--cream);
+  box-shadow:calc(9*var(--pu)) calc(9*var(--pu)) 0 calc(-3*var(--pu)) var(--cream)}
+.start-frame .tl{left:calc(3*var(--pu));top:calc(3*var(--pu))}
+.start-frame .tr{right:calc(3*var(--pu));top:calc(3*var(--pu));transform:scaleX(-1)}
+.start-frame .bl{left:calc(3*var(--pu));bottom:calc(3*var(--pu));transform:scaleY(-1)}
+.start-frame .br{right:calc(3*var(--pu));bottom:calc(3*var(--pu));transform:scale(-1)}
+
+/* 반짝이: 기존 sparkle.webp(16×16칸) */
+.start-spark{position:absolute;width:calc(16*var(--pu));height:calc(16*var(--pu));animation:start-twinkle 3s steps(1) infinite}
+.start-spark.x2{width:calc(32*var(--pu));height:calc(32*var(--pu))}
+@keyframes start-twinkle{0%,100%{opacity:1}50%{opacity:.35}75%{opacity:.7}}
+
+/* 구름: cloud-side는 오른쪽이 잘린 모양이라 오른쪽 구름은 그대로, 왼쪽 구름은 뒤집어 화면 가장자리에 붙임 */
+.start-cloud.side{position:absolute;width:calc(84*2*var(--pu));height:calc(38*2*var(--pu))}
+.start-cloud.l1{left:calc(-30*var(--pu));top:39%;transform:scaleX(-1)}
+.start-cloud.r1{right:calc(-24*var(--pu));top:24%}
+.start-cloud.l2{left:calc(-20*var(--pu));top:61%;transform:scaleX(-1);width:calc(84*var(--pu));height:calc(38*var(--pu))}
+.start-cloud.r2{right:calc(-14*var(--pu));top:50%;width:calc(84*var(--pu));height:calc(38*var(--pu))}
+.start-cloud.bottom{position:absolute;bottom:0;left:50%;transform:translateX(-50%);
+  width:calc(186*var(--kb)*var(--pu));height:calc(48*var(--kb)*var(--pu));max-width:none}
+
+/* 로고와 부제목: 글꼴 한 칸(12px 격자)이 모니터 점 정수 개가 되도록 12의 배수 × --pu */
+.start-title{text-align:center}
+.start-title h1{margin:0;display:flex;flex-direction:column;align-items:center;gap:calc(12*var(--pu));font-family:var(--pixel);font-weight:700;line-height:1}
+.start-logo{--o:calc(3*var(--pu));font-size:calc(48*var(--pu));color:var(--cream);letter-spacing:.02em;
+  text-shadow:var(--o) 0 var(--edge),calc(-1*var(--o)) 0 var(--edge),0 var(--o) var(--edge),0 calc(-1*var(--o)) var(--edge),
+    var(--o) var(--o) var(--edge),calc(-1*var(--o)) var(--o) var(--edge),var(--o) calc(-1*var(--o)) var(--edge),calc(-1*var(--o)) calc(-1*var(--o)) var(--edge),
+    0 calc(2*var(--o)) #f08cc8,var(--o) calc(2*var(--o)) #f08cc8,calc(-1*var(--o)) calc(2*var(--o)) #f08cc8}
+.start-tagline{display:flex;align-items:center;gap:calc(8*var(--pu));font-size:calc(24*var(--pu));color:var(--ink);
+  text-shadow:calc(2*var(--pu)) 0 #fff3fb,calc(-2*var(--pu)) 0 #fff3fb,0 calc(2*var(--pu)) #fff3fb,0 calc(-2*var(--pu)) #fff3fb;white-space:nowrap}
+.start-flower{flex:none;width:calc(21*var(--pu));height:calc(21*var(--pu))}
+
+/* 음악 행성: login-orb(98×77칸) 정수배. 없으면 start-hero 그림을 같은 칸에 맞춰 */
+.start-orb-wrap{margin-top:calc(30*var(--pu));animation:start-float 4s steps(4) infinite}
+.start-orb{display:block;width:calc(98*var(--orb)*var(--pu));height:calc(77*var(--orb)*var(--pu));object-fit:contain}
+@keyframes start-float{0%,100%{transform:translateY(0)}50%{transform:translateY(calc(-6*var(--pu)))}}
+
+/* 음파 막대: 한 칸 = 6×6 --pu. 칸 단위로 오르내림 */
+.start-wave{display:flex;align-items:center;gap:calc(6*var(--pu));height:calc(48*var(--pu));margin-top:calc(14*var(--pu))}
+.start-wave i{width:calc(6*var(--pu));height:calc(var(--h)*6*var(--pu));background:var(--cream);box-shadow:0 0 0 calc(2*var(--pu)) #a984f2,0 calc(4*var(--pu)) 0 #a984f266;
+  transform-origin:center;animation:start-wave 1.2s steps(3) infinite alternate}
+@keyframes start-wave{to{transform:scaleY(.5)}}
+
+/* 로그인 버튼: 진보라 테두리 칸 + 분홍 면, 모서리는 2칸 계단 */
+.start-actions{margin-top:auto;padding-top:calc(30*var(--pu));width:min(100%,calc(330*var(--pu)));display:flex;flex-direction:column;align-items:center;gap:calc(18*var(--pu));position:relative;z-index:1}
+.start-login{--s:calc(3*var(--pu));width:100%;padding:0;border:0;background:none;filter:drop-shadow(0 calc(4*var(--pu)) 0 var(--shade))}
+.start-login-edge,.start-login-face{display:block;clip-path:polygon(0 calc(2*var(--s)),var(--s) calc(2*var(--s)),var(--s) var(--s),calc(2*var(--s)) var(--s),calc(2*var(--s)) 0,
+  calc(100% - 2*var(--s)) 0,calc(100% - 2*var(--s)) var(--s),calc(100% - var(--s)) var(--s),calc(100% - var(--s)) calc(2*var(--s)),100% calc(2*var(--s)),
+  100% calc(100% - 2*var(--s)),calc(100% - var(--s)) calc(100% - 2*var(--s)),calc(100% - var(--s)) calc(100% - var(--s)),calc(100% - 2*var(--s)) calc(100% - var(--s)),calc(100% - 2*var(--s)) 100%,
+  calc(2*var(--s)) 100%,calc(2*var(--s)) calc(100% - var(--s)),var(--s) calc(100% - var(--s)),var(--s) calc(100% - 2*var(--s)),0 calc(100% - 2*var(--s)))}
+.start-login-edge{background:var(--edge);padding:var(--s)}
+.start-login-face{position:relative;min-height:calc(54*var(--pu));display:flex;align-items:center;justify-content:center;
+  font-family:var(--pixel);font-weight:700;font-size:calc(24*var(--pu));line-height:1;color:var(--ink);background:var(--btn);
+  box-shadow:inset 0 calc(4*var(--pu)) 0 var(--cream),inset 0 calc(-5*var(--pu)) 0 #eba6d3}
+.start-login-face:before{content:"";position:absolute;left:calc(9*var(--pu));top:calc(8*var(--pu));width:calc(9*var(--pu));height:calc(3*var(--pu));background:#fff;
+  box-shadow:calc(12*var(--pu)) 0 0 #fff,0 calc(3*var(--pu)) 0 #fff}
+.start-login:hover .start-login-face{background:#f9cfe9}
+.start-login:active{transform:translateY(calc(3*var(--pu)));filter:drop-shadow(0 var(--pu) 0 var(--shade))}
+.start-login:focus-visible{outline:calc(3*var(--pu)) solid var(--edge);outline-offset:calc(4*var(--pu))}
+.start-signup{font-family:var(--pixel);font-weight:700;font-size:calc(24*var(--pu));line-height:1;color:var(--ink);
+  padding:calc(8*var(--pu)) calc(4*var(--pu));border-bottom:calc(3*var(--pu)) solid var(--ink);min-height:44px;display:inline-flex;align-items:flex-end}
+.start-signup:hover{color:#5b2ab0;border-color:#5b2ab0}
+.start-signup:focus-visible{outline-color:var(--edge)}
+
+@container (min-width:481px){.start-bg{--k:8}}
+@container (min-width:481px){.start-cloud.bottom{--kb:4}}
+@media (max-width:360px),(max-height:700px){.start{--orb:2}}
+@media (max-height:660px){.start{padding-top:calc(40*var(--pu))}}
+@media (max-width:360px){.start-logo{font-size:calc(36*var(--pu))}.start-tagline{font-size:calc(12*var(--pu))}}
+@media (prefers-reduced-motion:reduce){.start-spark,.start-orb-wrap,.start-wave i{animation:none}}
+
+/* 낮은 화면: 아래쪽 작은 옆 구름이 버튼과 겹치지 않게 숨김 */
+@media (max-height:820px){.start-cloud.l2,.start-cloud.r2{display:none}}
+
+/* 로그인·회원가입: 하늘 위에 머리줄(뒤로·로고)을 띄우고, 입력 상자는 크림색 픽셀 판 */
+.sky-phone .header{position:absolute;inset:0 0 auto;z-index:3;background:none;border-bottom:0;padding-top:calc(18*var(--pu) + env(safe-area-inset-top))}
+.sky-phone .brand{color:#fff9df;text-shadow:calc(2*var(--pu)) 0 #4b1674,calc(-2*var(--pu)) 0 #4b1674,0 calc(2*var(--pu)) #4b1674,0 calc(-2*var(--pu)) #4b1674,0 calc(4*var(--pu)) #f08cc8}
+.sky-phone .icon.back{background:#fff9df;border:calc(3*var(--pu)) solid #4b1674;border-radius:0;box-shadow:0 calc(3*var(--pu)) 0 #bf95ec}
+.auth-sky{display:flex;flex-direction:column;padding:calc(84*var(--pu)) 22px calc(170*var(--pu))}
+.auth-sky>:not(.start-bg,.start-deco){width:min(100%,360px);margin-inline:auto}
+.auth-sky .heading{margin:8px auto 18px}
+.auth-sky .heading h1{font-size:calc(24*var(--pu));color:var(--cream);
+  text-shadow:calc(3*var(--pu)) 0 var(--edge),calc(-3*var(--pu)) 0 var(--edge),0 calc(3*var(--pu)) var(--edge),0 calc(-3*var(--pu)) var(--edge),
+    calc(3*var(--pu)) calc(3*var(--pu)) var(--edge),calc(-3*var(--pu)) calc(3*var(--pu)) var(--edge),calc(3*var(--pu)) calc(-3*var(--pu)) var(--edge),calc(-3*var(--pu)) calc(-3*var(--pu)) var(--edge),0 calc(6*var(--pu)) #f08cc8}
+.auth-sky .heading p{color:var(--ink);font-weight:700}
+.auth-sky>.notice{color:var(--ink);font-weight:700}
+.auth-sky .auth-form{position:relative;z-index:1;background:var(--cream);border:calc(3*var(--pu)) solid var(--edge);border-radius:0;padding:20px 18px 22px;
+  box-shadow:inset 0 calc(4*var(--pu)) 0 #fffaf0,inset 0 calc(-4*var(--pu)) 0 #f4d9ef,0 0 0 calc(3*var(--pu)) #fff9df88,0 calc(6*var(--pu)) 0 var(--shade)}
+.auth-sky .field{font-family:var(--pixel);font-size:14px;color:var(--ink);gap:8px}
+.auth-sky .field input{border:calc(3*var(--pu)) solid #a984f2;border-radius:0;background:#fffdf8;box-shadow:inset 0 calc(3*var(--pu)) 0 #ecdff7}
+.auth-sky .field input:focus{border-color:var(--edge);box-shadow:inset 0 calc(3*var(--pu)) 0 #ecdff7,0 0 0 calc(3*var(--pu)) #f7c3e3}
+.auth-sky .auth-form .small{color:#6a4a92}
+.auth-sky .auth-form .notice.warn{color:#b0245f;font-weight:700}
+.auth-sky .btn.primary{min-height:calc(54*var(--pu));border:calc(3*var(--pu)) solid var(--edge);border-radius:0;background:var(--btn);color:var(--ink);
+  font-size:calc(24*var(--pu));line-height:1;
+  box-shadow:inset 0 calc(4*var(--pu)) 0 var(--cream),inset 0 calc(-5*var(--pu)) 0 #eba6d3,0 calc(4*var(--pu)) 0 var(--shade)}
+.auth-sky .btn.primary:not(:disabled):hover{background:#f9cfe9}
+.auth-sky .btn.primary:not(:disabled):active{transform:translateY(calc(3*var(--pu)));box-shadow:inset 0 calc(4*var(--pu)) 0 var(--cream),inset 0 calc(-5*var(--pu)) 0 #eba6d3,0 var(--pu) 0 var(--shade)}
+.auth-sky .actions{position:relative;z-index:1;justify-items:center;margin-top:16px}
+.auth-sky .link{color:var(--ink);text-decoration:none;border-bottom:calc(3*var(--pu)) solid var(--ink);padding:calc(6*var(--pu)) calc(4*var(--pu));min-height:44px}
+.auth-sky .link:focus-visible{outline-color:var(--edge)}
