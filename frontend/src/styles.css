@@ -80,6 +80,9 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .page-player .lp:before{left:-16%;top:6%}.page-player .lp:after{right:-14%;bottom:16%;width:14px;height:14px}
 /* 낮은 화면(iPhone SE 375×667 등): 레코드판을 줄여 '1 / 3'과 안내 문구 한 줄까지 스크롤 없이 보이게. 다시 듣기도 같은 Player */
 @media (max-height:700px){.page-player .lp,.page-replay .lp{width:min(54%,140px)}.page-player .seek,.page-replay .seek{margin-bottom:8px}.page-player .counter,.page-replay .counter{margin-top:6px}}
+/* 감정 확인 화면(높음·중간·낮음·직접 선택): 감정 버튼이 탭바에 가리지 않게 레코드판을 줄임(360×780에서 중간 화면 버튼 3개, 375×667에서도) */
+.page-high .lp,.page-medium .lp,.page-low .lp,.page-manual .lp{width:min(54%,170px)}
+@media (max-height:700px){.page-high .lp,.page-medium .lp,.page-low .lp,.page-manual .lp{width:min(40%,80px);margin:2px auto 6px}}
 .page-complete .lp,.page-engraved .lp{width:150px;margin-bottom:4px}
 .lp-small{width:56px;height:56px;margin:0;flex:0 0 auto}
 .dots{display:flex;justify-content:center;gap:9px;margin:22px 0 19px}

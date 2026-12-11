@@ -1016,7 +1016,7 @@ export default function App(){
       case "voice":return <Voice onAnalyze={analyzeVoice} onFail={failed} onBack={()=>go("record")}/>;
       case "loading":return <><Heading title="감정 분석 중" desc="오늘의 마음을 살펴보고 있어요."/><LP playing/><div className="dots" role="status" aria-label="분석 중"><i/><i/><i/></div><Notice>서버에서 입력한 글을 분석하고 있어요.</Notice></>;
       case "high":return <EmotionConfirmation mood={result.candidates[0]} onConfirm={accept} onManual={manual}/>;
-      case "medium":return <><Heading title={PAGES.medium[0]} desc="기록에서 가까운 두 가지 감정을 골랐어요."/><LP/>{claudeNotice}<MoodSelect ids={result.candidates.length?result.candidates:["steady","low"]} stack onPick={accept}/><div className="actions"><button className="link" onClick={manual}>다른 감정 선택</button></div></>;
+      case "medium":return <><Heading title={PAGES.medium[0]} desc="기록에서 가까운 감정을 골랐어요."/><LP/>{claudeNotice}<MoodSelect ids={result.candidates.length?result.candidates:["steady","low"]} stack onPick={accept}/><div className="actions"><button className="link" onClick={manual}>다른 감정 선택</button></div></>;
       case "low":case "manual":return <><Heading title={PAGES[page][0]} desc={page==="low"?"기록만으로는 판단하기 어려워요. 가까운 감정을 골라주세요.":"지금 마음에 가까운 감정을 하나 골라주세요."}/><LP/>{claudeNotice}<MoodSelect active={pick} onPick={id=>page==="low"?accept(id):setPick(id)}/>{page==="manual"&&<div className="actions"><Btn disabled={!pick} onClick={()=>accept(pick)}>선택 완료</Btn></div>}</>;
       case "recommend":return <><Heading title="오늘의 추천 음악"/><div className="center mood-row"><MoodConfirm id={draft.mood}/></div>
         <RecommendationCards items={queue} states={draft.tracks} onLike={id=>setReaction(id,"like")} onPlay={selectTrack}/>

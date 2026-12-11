@@ -110,8 +110,10 @@ export const moodId = label => MOODS.find(mood => mood.label === label)?.id;
 export function analysisResult(data) {
   const kind = {"높음": "high", "중간": "medium", "낮음": "low"}[data.confidence];
   const ranked = Object.entries(data.probs).sort((a, b) => b[1] - a[1]);
+  const top2 = ranked.slice(0, 2).map(([label]) => moodId(label));
+  // 담담한 글이 가라앉음·예민함 두 후보로만 나오는 일이 많아서, 무난함이 없으면 세 번째로 붙임
   const candidates = kind === "high" ? [moodId(data.emotion)]
-    : kind === "medium" ? ranked.slice(0, 2).map(([label]) => moodId(label)) : [];
+    : kind === "medium" ? (top2.includes("steady") ? top2 : [...top2, "steady"]) : [];
   return {kind, candidates};
 }
 
