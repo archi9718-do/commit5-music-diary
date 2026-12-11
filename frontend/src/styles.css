@@ -227,7 +227,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .audio-library{display:grid;gap:16px}
 .audio-library select,.audio-library audio{width:100%;min-width:0}
-.audio-library select{font-size:16px} /* 16px보다 작으면 iOS Safari가 포커스할 때 화면을 확대함 */
+/* 16px보다 작으면 iOS Safari가 포커스할 때 화면을 확대함. 모양은 기록 화면 입력칸(.field)과 맞춤 */
+.audio-library select{font-size:16px;min-height:44px;padding:11px;color:var(--ink);background:#fffdfa;border:2px solid var(--line);border-radius:8px}
 
 /* 모바일 기준: 480px 이하에서는 휴대폰 틀 없이 화면을 꽉 채움 */
 @media (max-width:480px){.layout{padding:0;background:var(--cream)}.phone{width:100%;min-height:100svh;border:0;border-radius:0;overflow:visible;box-shadow:none;padding-top:env(safe-area-inset-top)}.bottom-nav{width:100%}.screen{--pad:18px}.page-start{padding-top:40px}}
