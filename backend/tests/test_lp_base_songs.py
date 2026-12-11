@@ -7,11 +7,11 @@ from hashlib import sha256
 
 import pytest
 import test_login
+from ai.agent.rules import TEMPLATES
 from conftest import sign_in
 from fastapi.testclient import TestClient
 from test_login import emotion_lp, engrave, recommend_for_lp
 
-from ai.agent.rules import TEMPLATES
 from app import db, lp_base_songs, main, recommender
 from app.lp_base_songs import (
     CATALOG,
