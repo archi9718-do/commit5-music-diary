@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import {after, before, test} from "node:test";
 import React from "react";
+import {readFileSync} from "node:fs";
 import {renderToStaticMarkup} from "react-dom/server";
 import {createServer} from "vite";
 import {weekDays} from "../src/domain.js";
+import {imageSize} from "./image-size.js";
 
 let server, home;
 before(async () => {
@@ -13,6 +15,18 @@ before(async () => {
 });
 after(async () => { await server?.close(); });
 const html = (component, props) => renderToStaticMarkup(React.createElement(component, props));
+
+test("홈 반응형 배너의 후보 파일은 선언한 너비와 원본 비율을 유지한다", () => {
+  const markup=html(home.default,{records:[],today:"2026-12-09"});
+  const source=imageSize(readFileSync(new URL("../public/images/home-hero.webp",import.meta.url)));
+  const candidates=[...markup.matchAll(/images\/(home-hero(?:-\d+)?\.webp) (\d+)w/g)];
+  assert.equal(candidates.length,4);
+  for(const [,name,width] of candidates){
+    const [w,h]=imageSize(readFileSync(new URL(`../public/images/${name}`,import.meta.url)));
+    assert.equal(w,Number(width),name);
+    assert.ok(Math.abs(h-w*source[1]/source[0])<=.5,`${name} 비율`);
+  }
+});
 
 test("이번 주는 월요일부터 일요일까지이고 달·해가 바뀌어도 이어진다", () => {
   assert.deepEqual(weekDays("2026-12-09"), ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12", "2026-12-13"]);
