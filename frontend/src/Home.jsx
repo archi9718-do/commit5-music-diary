@@ -4,7 +4,7 @@ import {moodInfo, weekDays} from "./domain.js";
 // 메인(홈) 화면: 상단 그림 → 기록하기 → 나의 LP·내역·미니홈피 → 이번 주의 기록
 // 그림은 public/images/의 home-*.webp·deco-*.webp를 먼저 쓰고, 없으면 기존 그림이나 아래 픽셀 그림으로 대신합니다.
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
-const HERO_SOURCES=[430,860,1290].map(width=>`${IMG}home-hero-${width}.webp ${width}w`).concat(`${IMG}home-hero.webp 1670w`).join(", ");
+const HERO_SOURCES=[430,860,1290].map(width=>`${IMG}home-hero-${width}.webp ${width}w`).concat(`${IMG}home-hero.webp 1671w`).join(", ");
 const HERO_SIZES="(min-width:600px) and (pointer:coarse) 600px, (max-width:480px) 100vw, 424px";
 const WEEK_LABELS=["월","화","수","목","금","토","일"];
 
