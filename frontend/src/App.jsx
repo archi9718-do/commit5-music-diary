@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import Home, {ArtChain} from "./Home.jsx";
+import Start, {Sky} from "./Start.jsx";
 import {TasteArtwork, QUESTION_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
 import {getEmotionType} from "./tasteTypes.js";
 import {MOODS, moodInfo, classify, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
@@ -110,9 +111,9 @@ function LP({small=false,playing=false,done=false,vinyl=false}) {
     {done&&<Icon name="check" className="lp-done"/>}
   </span>;
 }
-const BANNER_BY_PAGE={login:"record",signup:"record",player:"player",replay:"player",today:"today","my-lp":"today","emotion-lp":"today",engrave:"today",engraved:"today",history:"history"};
+const BANNER_BY_PAGE={player:"player",replay:"player",today:"today","my-lp":"today","emotion-lp":"today",engrave:"today",engraved:"today",history:"history"};
 const BANNER_BY_GROUP={"감정 기록":"record","감정 확인":"record","음악 감상":"recommend","LP 기록":"today","나의 기록":"history","예외 및 안내":"recommend"};
-const bannerFor=page=>page==="start"||page==="minihome"?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
+const bannerFor=page=>["start","minihome","login","signup"].includes(page)?null:BANNER_BY_PAGE[page]??BANNER_BY_GROUP[PAGES[page]?.[1]]??null;
 function Banner({name}){return <div className={`banner banner-${name}`} aria-hidden="true"><Art src={`${IMG}banner-${name}.webp`}/></div>;}
 function Btn({children,variant="primary",className="",...props}){return <button type="button" className={`btn ${variant} ${className}`} {...props}>{children}</button>;}
 function IconAction({name,label,size=22,className="",type="button",...props}){
@@ -395,8 +396,7 @@ function Auth({mode,onSignedIn,onSwitch}){
       {error&&<p className="notice warn" role="alert">{error}</p>}
       <button className="btn primary" type="submit" disabled={busy}>{busy?(signup?"가입하는 중":"로그인하는 중"):(signup?"가입하기":"로그인")}</button>
     </form>
-    <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div>
-    {!signup&&<Notice>비밀번호는 원문으로 저장하지 않아요. 새로고침해도 로그인이 유지돼요. 탭을 닫거나 다른 곳으로 간 지 10분이 지나면 다시 로그인해야 해요. 여러 사람이 쓰는 기기에서는 다 쓰고 로그아웃해 주세요.</Notice>}</>;
+    <div className="actions"><button className="link" type="button" disabled={busy} onClick={onSwitch}>{signup?"이미 가입했다면 로그인":"처음이라면 회원가입"}</button></div></>;
 }
 // 회원 탈퇴: 비밀번호를 다시 확인하고 계정과 모든 기록을 지웁니다.
 function Withdraw({onDone}){
@@ -1002,8 +1002,10 @@ export default function App(){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
       case "start":if(account)return <Home records={records} today={today} pet={pet} onRecord={()=>openFromHome("record")} onOpen={openFromHome}/>;
-        return <><Heading title="오늘의 마음을 음악으로"/><div className="start-hero" aria-hidden="true"><Art src={`${IMG}start-hero.webp`}><LP/></Art></div><div className="actions"><Btn onClick={()=>go("login")}>로그인</Btn><a className="link start-signup" href="#/signup" onClick={event=>{event.preventDefault();go("signup");}}>회원가입</a></div></>;
-      case "login":case "signup":return <Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/>;
+        // 새로고침 후 계정을 다시 불러오는 동안은 버튼 없이 하늘만(로그인 버튼이 잠깐 보였다 사라지지 않게)
+        if(restoring)return <Sky className="start"/>;
+        return <Start onLogin={()=>go("login")} onSignup={()=>go("signup")}/>;
+      case "login":case "signup":return <Sky className="auth-sky"><Auth key={page} mode={page} onSignedIn={signIn} onSwitch={()=>go(page==="login"?"signup":"login",false)}/></Sky>;
       case "withdraw":return <Withdraw onDone={()=>{setSession(null);clearAppData();location.hash="#/login?withdrawn";location.reload();}}/>;
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":if(showTodayLP)return dayLP(dayRecord,today);
@@ -1069,9 +1071,11 @@ export default function App(){
   const pendingMood=!restoring&&!recovery&&showsPendingLP(page,!!account)?readPendingLP():null;
   const banner=bannerFor(page);
   const isHome=page==="start"&&!!account&&!restoring;
+  const isGuestStart=page==="start"&&!isHome; // 로그인 전 첫 화면: 머리줄 없이 화면 전체가 그림
+  const isSky=isGuestStart||page==="login"||page==="signup"; // 보라 하늘 배경 화면(로그인·회원가입은 머리줄을 하늘 위에 띄움)
   const tabs=!restoring&&showsTabs(page,!!account),active=activeTab(page,replay?.origin);
   return <div className="layout">
-    <div className={`phone${page==="minihome"?" minihome-phone":""}${isHome?" home-phone":""}`}>
+    <div className={`phone${page==="minihome"?" minihome-phone":""}${isHome?" home-phone":""}${isGuestStart?" start-phone":""}${isSky?" sky-phone":""}`}>
       <AppHeader page={page} loggedIn={!!account&&!restoring} onBack={back} onHome={()=>{if(!pending.current)go("start");}}
         onMe={()=>{if(!pending.current){setRewriting(false);go("me");}}}/>
       <main ref={main} className={`screen page-${page}${isHome?" page-home":""}${tabs?" with-tabs":""}`} inert={busy?"":undefined} aria-busy={busy}>
