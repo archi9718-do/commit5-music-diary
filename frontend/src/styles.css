@@ -140,17 +140,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 곡 카드 */
 .cards{display:grid;gap:10px}
 .track-card,.history-row,.saved-track{width:100%;display:flex;align-items:center;gap:12px;background:var(--card);border:2px solid var(--line);border-radius:12px;color:var(--ink);padding:10px;text-align:left;min-width:0;box-shadow:0 3px 0 #ebe0f6}
-.cover{display:block;width:64px;height:64px;border-radius:6px;position:relative;overflow:hidden;flex:none;background:var(--sky);isolation:isolate;border:2px solid var(--line)}
-.cover:before,.cover:after{content:"";position:absolute;width:100%;height:57%;bottom:0;inset-inline:0;background:var(--hills);clip-path:polygon(0 30%,24% 13%,43% 48%,62% 22%,84% 39%,100% 18%,100% 100%,0 100%)}
-.cover:after{z-index:1;height:34%;opacity:.75;transform:scaleX(-1);background:var(--near)}
-.cover>span{position:absolute;top:13%;right:17%;width:22%;height:22%;background:var(--sun)}
-.cover .art{z-index:2}
-.cover.dusk{--sky:linear-gradient(#8f72c8,#f2a7c3);--hills:#7a5aa8;--near:#4f3a7a;--sun:#ffd7b8}
-.cover.stars{--sky:linear-gradient(#4a3a94,#8e6bc4);--hills:#a98bd8;--near:#5f46a0;--sun:#fff4e8}
-.cover.morning{--sky:linear-gradient(#f7c6a3,#f2a7c3);--hills:#9a7cc8;--near:#6f56a6;--sun:#fff1c8}
-.cover.peach{--sky:linear-gradient(#f2a7a0,#ffe2c6);--hills:#df93a6;--near:#a35a7c;--sun:#fff3c4}
-.cover.mist{--sky:linear-gradient(#b89ae0,#f6dcea);--hills:#f2a7c3;--near:#fff4e8;--sun:#ffffff}
-.cover.rose{--sky:linear-gradient(#6f58b0,#c995c8);--hills:#b4789f;--near:#7d4a82;--sun:#ffd8a8}
 .track-body{flex:1;min-width:0}
 .track-body strong,.saved-track strong{display:block;font-family:var(--pixel);font-size:15px;line-height:1.3;color:var(--ink)}
 .track-body small,.saved-track small{display:block;font-size:12px;color:var(--muted);line-height:1.4;margin-top:3px}
@@ -238,7 +227,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
   .screen.page-minihome{min-height:0;display:flex;flex-direction:column;overflow:clip}
   .minihome-frame{flex:1 1 0;height:auto;min-height:0}
 }
-@media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.track-card{padding:8px;gap:8px}.cover{width:52px;height:52px}.track-controls{min-width:44px}.heading h1{font-size:21px}}
+@media (max-width:350px){.screen{--pad:14px}.player-actions{gap:8px}.icon.step{width:44px}.track-card{padding:8px;gap:8px}.track-controls{min-width:44px}.heading h1{font-size:21px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}.lp-playing .lp-disc,.lp-vinyl.lp-playing .lp-disc{animation:none}}
 .account-id{font-size:1.25em;letter-spacing:.04em}
 /* 취향 유형 결과 카드 */
