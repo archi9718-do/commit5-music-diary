@@ -205,19 +205,22 @@ test("12문항은 표시 순서가 바뀌어도 원래 문항의 이미지 키�
   }
 });
 
-test("16가지 결과 모두 유형 코드에 이미지 매핑이 있고 미연결 상태는 공간도 남기지 않는다", () => {
+test("16가지 결과 카드는 내 캐릭터의 유형 그림을 보여 주고, 캐릭터마다 그림이 다르다", () => {
   const seen = new Set();
   for (let mask = 0; mask < 16; mask++) {
     const answers = QUESTIONS.map((_, index) => mask & (1 << Math.floor(index / 3)) ? "나" : "가");
     const taste = {sides: scoreTaste(answers)}, code = typeCode(taste.sides);
     seen.add(code);
-    assert.deepEqual(artwork.TYPE_ARTWORK[code], {src: null, alt: ""});
-    const markup = html(ui.TasteCard, {taste});
-    assert.ok(markup.includes(NICKNAMES[code]));
-    assert.ok(!markup.includes("당신은"));
-    assert.ok(!markup.includes('class="taste-artwork"'));
+    for (const pet of ["dog", "cat", "hamster"]) {
+      const markup = html(ui.TasteCard, {taste, pet});
+      assert.ok(markup.includes(NICKNAMES[code]));
+      assert.ok(!markup.includes("당신은"));
+      assert.ok(markup.includes(`src="/images/taste/${pet}/`), `${code} ${pet}`);
+      assert.ok(markup.includes('class="taste-artwork taste-type-art"'));
+    }
   }
   assert.equal(seen.size, 16);
+  assert.ok(html(ui.TasteCard, {taste: {sides: scoreTaste(QUESTIONS.map(() => "가"))}}).includes("/images/taste/dog/18.png"), "캐릭터가 없으면 강아지");
   assert.equal(html(artwork.TasteArtwork, {}), "");
   assert.equal(html(artwork.TasteArtwork, {artwork: {src: null}}), "");
 });
