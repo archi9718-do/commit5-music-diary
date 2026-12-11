@@ -242,6 +242,9 @@ def recommend_three(
 # 이 폴더 곡은 분류표에 없어(점수 없음) 밝기·에너지를 중간값으로 둡니다.
 RANDOM_FOLDER_EMOTIONS: dict[str, frozenset[str]] = {"예민함": frozenset({"분노", "불안", "분노,불안"})}
 UNSCORED_VALUE = 0.5
+# 무작위 추천은 밝기·에너지 흐름이 없으므로 취향 쪽(진정·발산)의 단계 이름 대신 이 이름을 씁니다.
+# 추천 이유 템플릿(ai/agent/rules.py TEMPLATES)에 같은 이름이 있어야 합니다.
+RANDOM_STEPS = ("예민한 분위기 1", "예민한 분위기 2", "예민한 분위기 3")
 
 
 def load_folder_candidates(con, emotion: str) -> list[ScoredSong]:
@@ -265,9 +268,10 @@ def recommend_random(
     candidates: list[ScoredSong],
     rng: random.Random | None = None,
 ) -> list[Song]:
-    """후보 중 3곡을 무작위로 고릅니다. 최근 추천곡은 새 곡이 모자랄 때만 고릅니다."""
-    if side is None:
-        side = SIDES[emotion][0]
+    """후보 중 3곡을 무작위로 고릅니다. 최근 추천곡은 새 곡이 모자랄 때만 고릅니다.
+
+    side는 recommend_three와 같은 모양으로 부르기 위해 받기만 하고 쓰지 않습니다(취향 쪽과 상관없이 무작위).
+    """
     rng = rng or random.Random()
     fresh = [song for song in candidates if song.song_id not in recent_song_ids]
     stale = [song for song in candidates if song.song_id in recent_song_ids]
@@ -278,7 +282,7 @@ def recommend_random(
         raise ScoreDataError("무작위로 추천할 곡이 3곡 미만입니다.")
     return [
         Song(song_id=song.song_id, brightness=song.valence, energy=song.arousal, step=step)
-        for song, (_, _, step) in zip(selected, SIDE_TARGETS[side], strict=True)
+        for song, step in zip(selected, RANDOM_STEPS, strict=True)
     ]
 
 

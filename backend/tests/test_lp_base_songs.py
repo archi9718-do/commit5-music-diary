@@ -11,6 +11,7 @@ from conftest import sign_in
 from fastapi.testclient import TestClient
 from test_login import emotion_lp, engrave, recommend_for_lp
 
+from ai.agent.rules import TEMPLATES
 from app import db, lp_base_songs, main, recommender
 from app.lp_base_songs import (
     CATALOG,
@@ -143,6 +144,13 @@ def test_tense_recommends_random_folder_songs_and_engraves_them(client, monkeypa
     ids = [song["song_id"] for song in songs]
     assert len(set(ids)) == 3 and all(song_id in {f"custom_{n}" for n in range(151, 156)} for song_id in ids)
     assert all(song["audio_url"] for song in songs)
+    # 취향 쪽(진정·발산)의 흐름 이름 대신 무작위 추천 이름, 이유도 그 이름의 문장
+    assert [song["step"] for song in songs] == list(recommender.RANDOM_STEPS)
+    reasons = client.post(f"/api/records/{record_id}/reasons", headers=owner)
+    assert reasons.status_code == 200
+    assert [reason["text"] for reason in reasons.json()["reasons"]] == [
+        TEMPLATES[("예민함", step)] for step in recommender.RANDOM_STEPS
+    ]
     with closing(db.connect()) as con:
         rows = con.execute(
             f"SELECT song_id, title, label_type FROM tb_song WHERE song_id IN ({', '.join('?' * 3)})", ids,

@@ -19,7 +19,7 @@ from ai.agent.rules import (
     template_reasons,
 )
 
-from app.recommender import SIDE_TARGETS, TARGETS
+from app.recommender import RANDOM_FOLDER_EMOTIONS, RANDOM_STEPS, SIDE_TARGETS, TARGETS
 from app.schemas import SIDES
 
 SIDE_EMOTION = {side: emotion for emotion, sides in SIDES.items() for side in sides}
@@ -101,7 +101,12 @@ def test_similar_claim_allows_actual_deam_spread():
 
 def test_template_claim_covers_every_comparing_step():
     later = {(SIDE_EMOTION[side], step) for side, stages in SIDE_TARGETS.items() for _, _, step in stages[1:]}
+    later |= {(emotion, step) for emotion in RANDOM_FOLDER_EMOTIONS for step in RANDOM_STEPS[1:]}
     assert set(TEMPLATE_CLAIMS) == later
+
+
+def test_random_steps_have_templates():
+    assert all((emotion, step) in TEMPLATES for emotion in RANDOM_FOLDER_EMOTIONS for step in RANDOM_STEPS)
 
 
 def test_generic_template_passes_checker_for_every_emotion():
