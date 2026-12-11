@@ -382,8 +382,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .brand-logo{display:block;width:calc(192*var(--pu));height:calc(48*var(--pu))}
 .screen.page-home{padding-top:0;padding-bottom:48px;position:relative}
 .home{display:flex;flex-direction:column;gap:16px;position:relative}
-/* 상단 그림: 첨부 원본(1670×941)의 비율을 유지해 화면 너비에 맞춤. 잘라내거나 늘리지 않음 */
-.home-hero{position:relative;width:calc(100% + 2*var(--pad));aspect-ratio:1670/941;margin:0 calc(var(--pad)*-1);overflow:hidden;background:#8b62d7}
+/* 상단 그림: 첨부 원본(1671×941)의 비율을 유지해 화면 너비에 맞춤. 잘라내거나 늘리지 않음 */
+.home-hero{position:relative;width:calc(100% + 2*var(--pad));aspect-ratio:1671/941;margin:0 calc(var(--pad)*-1);overflow:hidden;background:#8b62d7}
 .home-hero-art{display:block;width:100%;height:100%;object-fit:contain}
 .home-record-wrap{position:relative;margin-top:-6px;padding:0 14px}
 /* 기록하기 판 384×96칸. 모서리는 그대로, 가운데만 가로로 늘림. 너비는 줄의 약 66%로 가운데(글자·아이콘이 안 들어가면 그만큼만 넓힘) */
