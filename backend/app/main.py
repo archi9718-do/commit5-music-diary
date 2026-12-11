@@ -30,7 +30,7 @@ from .db import (
     save_today_record,
 )
 from .emotion_lp import apply_engraved_songs
-from .lp_base_songs import register_base_songs
+from .lp_base_songs import UNSCORED, register_base_songs
 from .minihome import ensure_catalog, grant_record_reward, register_catalog
 from .minihome import router as minihome_router
 from .owner import (
@@ -41,7 +41,14 @@ from .owner import (
 )
 from .post_listening import router as post_listening_router
 from .reasons import router as reasons_router
-from .recommender import ScoreDataError, load_recommendation_candidates, recommend_three
+from .recommender import (
+    RANDOM_EMOTIONS,
+    ScoreDataError,
+    load_random_candidates,
+    load_recommendation_candidates,
+    recommend_random,
+    recommend_three,
+)
 from .schemas import (
     MAX_RECORD_TEXT_LENGTH,
     DraftBaseline,
@@ -389,11 +396,35 @@ def create_recommendations(payload: RecommendationRequest, session: CurrentSessi
         with closing(connect()) as con, con:
             require_owner(con, payload.record_id, user_id)
             require_draft_version(con, payload.record_id, payload.draft_version)
-            candidates = load_recommendation_candidates()
-            available_audio = song_audio_urls(
-                con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"), session, verify_digest=False,
+            # 예민함은 random_songs.json의 곡을 무작위로 추천합니다. 들을 수 있는 곡이 3곡 미만이면 점수 추천.
+            random_songs: list = []
+            random_error = ""
+            try:
+                random_songs = load_random_candidates(con, payload.confirmed_emotion)
+            except ScoreDataError as exc:
+                random_error = f" ({exc})"
+            random_audio = song_audio_urls(
+                con, request, (song.song_id for song in random_songs), session, verify_digest=False,
             )
-            candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in available_audio]
+            random_songs = [song for song in random_songs if song.song_id in random_audio]
+            use_random = len(random_songs) >= 3
+            if not use_random and payload.confirmed_emotion in RANDOM_EMOTIONS:
+                # 목록 파일 오류나 MP3가 없는 PC에서 조용히 점수 추천으로 바뀌면 원인을 찾기 어려워 남깁니다.
+                logger.warning(
+                    "%s 무작위 추천 후보(random_songs.json 중 재생 가능한 곡)가 %d곡이라 점수 추천으로 대신합니다%s. "
+                    "목록 파일과 음원 등록(tb_audio)·음원 폴더(MOODWAVE_AUDIO_DIR)를 확인하세요.",
+                    payload.confirmed_emotion, len(random_songs), random_error,
+                )
+            if use_random:
+                candidates, available_audio, pick = random_songs, random_audio, recommend_random
+            else:
+                candidates = load_recommendation_candidates()
+                available_audio = song_audio_urls(
+                    con, request, (song.song_id for song in candidates if song.dataset == "CUSTOM"), session,
+                    verify_digest=False,
+                )
+                candidates = [song for song in candidates if song.dataset != "CUSTOM" or song.song_id in available_audio]
+                pick = recommend_three
             if len(candidates) < 3:
                 raise ScoreDataError("이 접속 환경에서 추천할 수 있는 음원이 3개 미만입니다.")
             con.execute("BEGIN IMMEDIATE")
@@ -418,7 +449,7 @@ def create_recommendations(payload: RecommendationRequest, session: CurrentSessi
             recent_ids = {row["song_id"] for row in recent_songs}
             urls: dict[str, str] = {}
             while True:
-                songs = recommend_three(
+                songs = pick(
                     payload.confirmed_emotion, recent_ids, side=side, candidates=candidates, rng=RECOMMEND_RNG,
                 )
                 selected_audio_ids = {song.song_id for song in songs if song.song_id in available_audio}
@@ -440,6 +471,16 @@ def create_recommendations(payload: RecommendationRequest, session: CurrentSessi
             con.execute("DELETE FROM tb_record_song WHERE record_id = ?", (payload.record_id,))
             for song in songs:
                 ensure_song(con, song.song_id, song.brightness, song.energy)
+            if use_random:
+                # 점수 없는 무작위 추천곡은 곡 정보가 비어 있으면 음원 목록의 제목·가수로 채웁니다.
+                con.executemany(
+                    """UPDATE tb_song SET
+                         title = COALESCE(title, (SELECT title FROM tb_audio WHERE audio_id = :id)),
+                         artist = COALESCE(artist, (SELECT artist FROM tb_audio WHERE audio_id = :id)),
+                         label_type = COALESCE(label_type, :label)
+                       WHERE song_id = :id""",
+                    [{"id": song.song_id, "label": UNSCORED} for song in songs],
+                )
             con.executemany(
                 """INSERT INTO tb_record_song
                    (record_id, recommend_order, song_id, step, valence_at_rec, arousal_at_rec)

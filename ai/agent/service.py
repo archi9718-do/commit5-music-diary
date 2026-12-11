@@ -30,6 +30,7 @@ SYSTEM_PROMPT = """당신은 음악 일기 앱에서 추천곡마다 이유 한 
 - 곡 제목, 가수, 악기, 장르를 언급하지 않습니다 (도구가 알려 주지 않습니다)
 - 확정된 감정과 다른 감정을 말하지 않습니다
 - 2·3번째 곡을 앞 곡과 비교할 때는 get_songs의 밝기·에너지가 실제로 오른 쪽, 내린 쪽만 말합니다 (예: 에너지가 올랐으면 "더 차분하게"라고 쓰지 않음)
+- 밝기·에너지가 null인 곡은 점수가 없는 곡입니다. 그 곡의 밝기·에너지와 앞뒤 곡과의 비교를 말하지 않고, 확정 감정과 닮은 분위기라는 것만 씁니다
 - 진단, 병명, 치료, 상담 권유, "괜찮아질 거예요" 같은 약속, "힘내", "~하세요"·"~보세요" 같은 명령을 쓰지 않습니다
 - 곡이 기분·마음·몸을 바꿔 준다고 쓰지 않습니다. 곡의 분위기만 말합니다 (쓰지 않는 예: "기분을 끌어올려요", "마음을 감싸 줘요", "숨을 고를 수 있어요")
 - 사용자의 하루나 주변 사람을 짐작해 말하지 않습니다
@@ -42,7 +43,7 @@ _NO_INPUT = {"type": "object", "properties": {}, "required": [], "additionalProp
 TOOLS = [
     {"name": "get_today", "description": "오늘 사용자가 확정한 감정과 취향 쪽(없으면 null)을 돌려줍니다.",
      "strict": True, "input_schema": _NO_INPUT},
-    {"name": "get_songs", "description": "추천된 3곡의 순서, 단계 이름, 밝기(0~1), 에너지(0~1)를 돌려줍니다.",
+    {"name": "get_songs", "description": "추천된 3곡의 순서, 단계 이름, 밝기(0~1), 에너지(0~1)를 돌려줍니다. 점수가 없는 곡은 밝기·에너지가 null입니다.",
      "strict": True, "input_schema": _NO_INPUT},
     {"name": "get_recent_moods", "description": "지난 7일(오늘 제외) 날짜별 확정 감정을 돌려줍니다. 없으면 빈 목록입니다.",
      "strict": True, "input_schema": _NO_INPUT},
@@ -96,6 +97,16 @@ def warm_up() -> None:
 
 # get_songs로 Claude에 보내는 항목. 바꾸면 화면(App.jsx claudeNotice)과 API_CONTRACT 3.8절 안내도 함께 바꿉니다.
 SONG_FIELDS = ("recommend_order", "step", "brightness", "energy")
+SCORE_FIELDS = ("brightness", "energy")
+
+
+def _song_for_claude(song: dict) -> dict:
+    """곡 하나를 Claude에 보낼 모양으로. scored=False인 곡(점수 없이 넣은 임시값)은 밝기·에너지를 null로 보냅니다.
+
+    검사기(check_reasons)에는 원래 값을 그대로 넘겨, 비교 표현은 지금처럼 실제 값으로 걸러집니다.
+    """
+    unscored = song.get("scored") is False
+    return {field: None if unscored and field in SCORE_FIELDS else song[field] for field in SONG_FIELDS}
 
 
 def _tool_results(blocks, facts: dict, called: list[str]) -> list[dict]:
@@ -110,7 +121,7 @@ def _tool_results(blocks, facts: dict, called: list[str]) -> list[dict]:
         else:
             data = facts[key]
             if key == "songs":
-                data = [{field: song[field] for field in SONG_FIELDS} for song in data]
+                data = [_song_for_claude(song) for song in data]
             results.append({"type": "tool_result", "tool_use_id": block.id,
                             "content": json.dumps(data, ensure_ascii=False)})
     return results

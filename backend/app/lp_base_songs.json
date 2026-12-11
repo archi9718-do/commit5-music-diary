@@ -37,15 +37,15 @@
     {"song_id": "custom_029", "title": "서른 즈음에", "artist": "김광석"}
   ],
   "예민함": [
-    {"song_id": "custom_156", "title": "TOMBOY", "artist": "(G)I-DLE"},
-    {"song_id": "custom_163", "title": "MIC Drop", "artist": "BTS"},
+    {"song_id": "custom_175", "title": "Numb", "artist": "Linkin Park"},
+    {"song_id": "custom_192", "title": "Stressed Out", "artist": "Twenty One Pilots"},
+    {"song_id": "custom_151", "title": "교실 이데아", "artist": "서태지와 아이들"},
+    {"song_id": "custom_161", "title": "bury a friend", "artist": "Billie Eilish"},
     {"song_id": "custom_170", "title": "삐딱하게", "artist": "G-DRAGON"},
-    {"song_id": "custom_181", "title": "good 4 u", "artist": "Olivia Rodrigo"},
-    {"song_id": "custom_193", "title": "삐삐", "artist": "아이유"},
-    {"song_id": "custom_165", "title": "Till I Collapse", "artist": "Eminem"},
-    {"song_id": "custom_195", "title": "BORN HATER", "artist": "에픽하이"},
-    {"song_id": "custom_162", "title": "DDU-DU DDU-DU", "artist": "BLACKPINK"},
-    {"song_id": "custom_160", "title": "뱅뱅뱅", "artist": "BIGBANG"},
-    {"song_id": "custom_158", "title": "Next Level", "artist": "aespa"}
+    {"song_id": "custom_172", "title": "Believer", "artist": "Imagine Dragons"},
+    {"song_id": "custom_153", "title": "일탈", "artist": "자우림"},
+    {"song_id": "custom_190", "title": "Seven Nation Army", "artist": "The White Stripes"},
+    {"song_id": "custom_167", "title": "Monster", "artist": "EXO"},
+    {"song_id": "custom_178", "title": "Hysteria", "artist": "Muse"}
   ]
 }

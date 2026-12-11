@@ -4,9 +4,11 @@
 """
 
 import csv
+import json
 import math
 import os
 import random
+import re
 from collections.abc import Set
 from contextlib import closing
 from dataclasses import dataclass
@@ -234,6 +236,74 @@ def recommend_three(
     return [
         Song(song_id=song.song_id, brightness=song.valence, energy=song.arousal, step=step)
         for song, (_, _, step) in zip(selected, SIDE_TARGETS[side], strict=True)
+    ]
+
+
+# 예민함은 모델 점수 대신 random_songs.json에 적은 분노·불안 곡 중에서 무작위로 3곡을 고릅니다.
+# 음원 폴더 구조(PC마다 다름)가 아니라 곡 ID 목록으로 고르므로 어느 PC·서버에서나 같게 동작합니다.
+# 이 곡들은 분류표에 없어(점수 없음) 밝기·에너지를 중간값으로 둡니다.
+RANDOM_EMOTIONS = frozenset({"예민함"})
+RANDOM_SONGS = Path(__file__).with_name("random_songs.json")
+UNSCORED_VALUE = 0.5
+# 무작위 추천은 밝기·에너지 흐름이 없으므로 취향 쪽(진정·발산)의 단계 이름 대신 이 이름을 씁니다.
+# 추천 이유 템플릿(ai/agent/rules.py TEMPLATES)에 같은 이름이 있어야 합니다.
+RANDOM_STEPS = ("예민한 분위기 1", "예민한 분위기 2", "예민한 분위기 3")
+
+
+def load_random_song_ids(emotion: str, path: Path | None = None) -> list[str]:
+    """무작위 추천 감정의 후보 곡 ID. 목록 파일이 없거나 잘못되면 ScoreDataError."""
+    path = path or RANDOM_SONGS
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))[emotion]
+        ids = [item["song_id"] for item in items]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ScoreDataError(f"{path.name}에서 {emotion} 곡 목록을 읽지 못했습니다.") from exc
+    if not all(isinstance(song_id, str) and re.fullmatch(r"custom_[0-9]+", song_id) for song_id in ids):
+        raise ScoreDataError(f"{path.name}의 {emotion} 곡 ID가 올바르지 않습니다.")
+    return list(dict.fromkeys(ids))
+
+
+def load_random_candidates(con, emotion: str) -> list[ScoredSong]:
+    """무작위 추천 감정이면 목록 파일의 곡 중 음원이 등록된 곡을 후보로 읽습니다. 아니면 빈 목록입니다."""
+    if emotion not in RANDOM_EMOTIONS:
+        return []
+    ids = load_random_song_ids(emotion)
+    registered = {
+        row["audio_id"]
+        for row in con.execute(
+            "SELECT audio_id FROM tb_audio WHERE audio_id IN (SELECT value FROM json_each(?))", (json.dumps(ids),),
+        )
+    }
+    return [
+        ScoredSong(song_id, "CUSTOM", UNSCORED_VALUE, UNSCORED_VALUE, MUSIC_EMOTIONS[emotion])
+        for song_id in ids
+        if song_id in registered
+    ]
+
+
+def recommend_random(
+    emotion: Emotion,
+    recent_song_ids: Set[str] = frozenset(),
+    *,
+    side: TasteSide | None = None,
+    candidates: list[ScoredSong],
+    rng: random.Random | None = None,
+) -> list[Song]:
+    """후보 중 3곡을 무작위로 고릅니다. 최근 추천곡은 새 곡이 모자랄 때만 고릅니다.
+
+    side는 recommend_three와 같은 모양으로 부르기 위해 받기만 하고 쓰지 않습니다(취향 쪽과 상관없이 무작위).
+    """
+    rng = rng or random.Random()
+    fresh = [song for song in candidates if song.song_id not in recent_song_ids]
+    stale = [song for song in candidates if song.song_id in recent_song_ids]
+    rng.shuffle(fresh)
+    rng.shuffle(stale)
+    selected = (fresh + stale)[:3]
+    if len(selected) != 3:
+        raise ScoreDataError("무작위로 추천할 곡이 3곡 미만입니다.")
+    return [
+        Song(song_id=song.song_id, brightness=song.valence, energy=song.arousal, step=step)
+        for song, step in zip(selected, RANDOM_STEPS, strict=True)
     ]
 
 
