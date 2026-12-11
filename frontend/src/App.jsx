@@ -4,7 +4,7 @@ import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import Home, {ArtChain} from "./Home.jsx";
 import {TasteArtwork, QUESTION_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
 import {getEmotionType} from "./tasteTypes.js";
-import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
+import {MOODS, moodInfo, classify, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
 import {createPetSaver} from "./pet.js";
 import {selectedHistoryDay, toggleHistoryDay, watchHistoryMonth} from "./historyLP.js";
@@ -54,7 +54,7 @@ function pageFromHash(hash){
   return Object.hasOwn(PAGES,key)?key:"start";
 }
 const route=()=>pageFromHash(location.hash);
-const fresh=()=>({input:"",mood:null,mode:"text",response:"",askMood:false,tracks:{},engrave:[],queue:[],recordId:null,demo:false,replacing:false,saved:false});
+const fresh=()=>({input:"",mood:null,mode:"text",response:"",askMood:false,tracks:{},engrave:[],queue:[],recordId:null,replacing:false,saved:false});
 const emptyResult={kind:"low",candidates:[]};
 const savedTrack=(record,id)=>record?.queue?.find(track=>track.id===id)??getTrack(id);
 
@@ -487,7 +487,7 @@ export default function App(){
   const [draft,setDraft]=useState(fresh),[result,setResult]=useState(emptyResult),[pick,setPick]=useState(null);
   const [quiz,setQuiz]=useState(null); // 취향 유형 검사 진행: {pos, answers(문항 번호 순), from: "flow"|"daytype"}
   const [index,setIndex]=useState(0),[autoStart,setAutoStart]=useState(false),[replay,setReplay]=useState(null),[lpMood,setLpMood]=useState(null),[rewriting,setRewriting]=useState(false),[agreed,setAgreed]=useState(false),[message,setMessage]=useState(""),[flash,setFlash]=useState("");
-  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState(""),[demo,setDemo]=useState(false);
+  const [month,setMonth]=useState(()=>localDay().slice(0,7)),[viewDay,setViewDay]=useState("");
   const pending=useRef(false), signingIn=useRef(false), reactions=useRef(Promise.resolve()), reactionStates=useRef({});
   const tasteSavePending=useRef(false);
   const petSaver=useRef(null);
@@ -636,22 +636,18 @@ export default function App(){
     const previous=reactionStates.current[id]??{};
     if(action==="finish"&&previous.completed)return;
     const next=nextTrackState(previous,action);
-    if(!draft.demo){
-      const body=action==="finish"?{is_skipped:false,is_completed:true}
-        :{is_liked:next.liked,is_skipped:next.skipped};
-      try{
-        const saved=await request(`/records/${draft.recordId}/songs/${track.order}`,"PATCH",{
-          ...body,draft_version:draft.draftVersion,
-        });
-        reactionStates.current={...reactionStates.current,[id]:songState(saved)};
-      }catch(error){
-        if(error.status!==409||isStaleDraft(error))throw error;
-        const lp=await request(`/records/${draft.recordId}/lp`);
-        if(lp.draft_version!==draft.draftVersion)throw error;
-        reactionStates.current=lpStates(lp.songs);
-      }
-    }else{
-      reactionStates.current={...reactionStates.current,[id]:next};
+    const body=action==="finish"?{is_skipped:false,is_completed:true}
+      :{is_liked:next.liked,is_skipped:next.skipped};
+    try{
+      const saved=await request(`/records/${draft.recordId}/songs/${track.order}`,"PATCH",{
+        ...body,draft_version:draft.draftVersion,
+      });
+      reactionStates.current={...reactionStates.current,[id]:songState(saved)};
+    }catch(error){
+      if(error.status!==409||isStaleDraft(error))throw error;
+      const lp=await request(`/records/${draft.recordId}/lp`);
+      if(lp.draft_version!==draft.draftVersion)throw error;
+      reactionStates.current=lpStates(lp.songs);
     }
     const tracks=reactionStates.current;
     setDraft(old=>old.queue===queue?{...old,tracks,engrave:old.engrave.filter(key=>tracks[key]?.liked)}:old);
@@ -667,17 +663,10 @@ export default function App(){
     reactions.current=reactions.current.then(()=>action==="finish"?saveCompletion(id):saveReaction(id,action))
       .catch(error=>setFlash(isStaleDraft(error)?error.message:action==="finish"?"완청 기록을 저장하지 못했어요. 아래 버튼을 누르면 다시 저장해요.":"곡 반응을 저장하지 못했어요. 다시 시도해주세요."));
   }
-  function analyze(words,kind,isDemo=false){
+  function analyze(words,kind){
     if(pending.current)return;
-    const localResult=classify(words);
     setPick(null);
-    if(localResult.kind==="risk"){go("risk");return;}
-    if(isDemo){
-      setDraft({...fresh(),input:words,mode:kind,demo:true});
-      setResult(localResult);
-      go(localResult.kind);
-      return;
-    }
+    if(classify(words).kind==="risk"){go("risk");return;}
     if(!confirmReplacement())return;
     setDraft({...fresh(),input:words,mode:kind,replacing:true});
     go("loading");
@@ -700,10 +689,10 @@ export default function App(){
     },failed);
   }
   function accept(id){
-    if(!draft.demo&&classify(draft.input).kind==="risk"){go("risk");return;}
-    if(pending.current||(!draft.demo&&!draft.recordId&&!confirmReplacement()))return;
-    // 유형 검사 권유는 한 번만 (건너뛰어도 다시 묻지 않음). 위험 표현·시연 모드에서는 권하지 않음
-    if(!draft.demo&&!parseTaste(read(TASTE_KEY,null))&&!account?.tasteOffered){
+    if(classify(draft.input).kind==="risk"){go("risk");return;}
+    if(pending.current||(!draft.recordId&&!confirmReplacement()))return;
+    // 유형 검사 권유는 한 번만 (건너뛰어도 다시 묻지 않음). 위험 표현에서는 권하지 않음
+    if(!parseTaste(read(TASTE_KEY,null))&&!account?.tasteOffered){
       // 서버가 이 계정의 처음 요청에만 claimed를 줌: 두 탭이 동시에 물어도 권유는 한 번 (#55 건호 리뷰)
       setAccount(old=>old&&{...old,tasteOffered:true});
       const isCurrent=activeView();
@@ -754,7 +743,7 @@ export default function App(){
     unsavedCompletions.current.clear();
     setCompletionSaveFailed(false);
     setRecommendationRecovery(null);
-    if(!draft.demo)writePendingLP(null);
+    writePendingLP(null);
     patch({...update,askMood:false,engrave:[]});
     setIndex(0);
     go("recommend");
@@ -778,35 +767,33 @@ export default function App(){
     const isCurrent=activeView();
     setRecommendationRecovery(null);
     return run(async()=>{
-      let recordId=draft.recordId, draftVersion=draft.draftVersion, tracks={}, songs=recommend(id);
-      if(!draft.demo){
-        if(!recordId||draft.saved){
-          const record=await request("/records","POST",{text:draft.input.trim()});
-          recordId=record.record_id;
-          draftVersion=record.draft_version;
-          patch({recordId,draftVersion,replacing:true,saved:false});
-        }
-        const label=moodInfo(id).label;
-        const side=tasteSideFor(taste,label);
-        try{
-          const recommended=await request("/recommendations","POST",{
-            record_id:recordId,draft_version:draftVersion,confirmed_emotion:label,...(side?{taste_side:side}:{}),
-          });
-          const lp=await request(`/records/${recordId}/lp`);
-          if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
-          draftVersion=lp.draft_version;
-          songs=lpTracks(lp.songs,id);
-          tracks=lpStates(lp.songs);
-        }catch(error){
-          if(isCurrent())setRecommendationRecovery({recordId,view});
-          throw error;
-        }
+      let recordId=draft.recordId, draftVersion=draft.draftVersion, tracks, songs;
+      if(!recordId||draft.saved){
+        const record=await request("/records","POST",{text:draft.input.trim()});
+        recordId=record.record_id;
+        draftVersion=record.draft_version;
+        patch({recordId,draftVersion,replacing:true,saved:false});
+      }
+      const label=moodInfo(id).label;
+      const side=tasteSideFor(taste,label);
+      try{
+        const recommended=await request("/recommendations","POST",{
+          record_id:recordId,draft_version:draftVersion,confirmed_emotion:label,...(side?{taste_side:side}:{}),
+        });
+        const lp=await request(`/records/${recordId}/lp`);
+        if(lp.draft_version!==recommended.draft_version)throw new Error("기록이 바뀌었어요. 다시 확인해 주세요.");
+        draftVersion=lp.draft_version;
+        songs=lpTracks(lp.songs,id);
+        tracks=lpStates(lp.songs);
+      }catch(error){
+        if(isCurrent())setRecommendationRecovery({recordId,view});
+        throw error;
       }
       if(!isCurrent())return;
       showRecommendation({mood:id,queue:songs,tracks,draftVersion,response:""});
       // 이유 한 줄은 기다리지 않음: 단계 이름이 먼저 보이고, 응답이 오면 그 칸만 바꿈
       const seq=++reasonSeq.current;
-      if(!draft.demo)request(`/records/${recordId}/reasons`,"POST").then(data=>{
+      request(`/records/${recordId}/reasons`,"POST").then(data=>{
         const action=reasonsAction(latestDraft.current,recordId,route(),data,seq,reasonSeq.current);
         if(action?.type==="risk")go("risk");
         else if(action)setDraft(old=>{const q=applyReasons(old.queue,recordId,old.recordId,data);return q?{...old,queue:q}:old;});
@@ -855,27 +842,18 @@ export default function App(){
   }
   function persist(ids,next){
     if(!draft.mood)return;
-    if(draft.demo&&todaysRecord&&!window.confirm("오늘 저장한 기록을 시연 내용으로 바꿀까요?"))return;
     return run(async()=>{
       const day=draft.day??today;
-      let tracks=reactionStates.current, input=draft.input, mood=draft.mood, songs=queue, response;
-      if(!draft.demo){
-        const path=`/records/${draft.recordId}`;
-        await request(`${path}/engrave`,"POST",{
-          draft_version:draft.draftVersion,
-          recommend_orders:queue.filter(t=>ids.includes(t.id)).map(t=>t.order),
-        });
-        const lp=await request(`${path}/lp?view=saved`);
-        input=lp.text;
-        mood=moodId(lp.confirmed_emotion);
-        response=lp.mood_after??"";
-        songs=lpTracks(lp.songs,mood);
-        tracks=lpStates(lp.songs);
-        ids=songs.filter(t=>tracks[t.id].engraved).map(t=>t.id);
-        reactionStates.current=tracks;
-      }
-      const record={...makeRecord({...draft,input,mood,day,queue:songs,tracks,engrave:ids}),queue:songs,recordId:draft.recordId};
-      if(!draft.demo)record.response=response;
+      const path=`/records/${draft.recordId}`;
+      await request(`${path}/engrave`,"POST",{
+        draft_version:draft.draftVersion,
+        recommend_orders:queue.filter(t=>ids.includes(t.id)).map(t=>t.order),
+      });
+      const lp=await request(`${path}/lp?view=saved`);
+      const input=lp.text, mood=moodId(lp.confirmed_emotion), songs=lpTracks(lp.songs,mood), tracks=lpStates(lp.songs);
+      ids=songs.filter(t=>tracks[t.id].engraved).map(t=>t.id);
+      reactionStates.current=tracks;
+      const record={...makeRecord({...draft,input,mood,day,queue:songs,tracks,engrave:ids}),queue:songs,recordId:draft.recordId,response:lp.mood_after??""};
       const nextRecords=[record,...records.filter(r=>r.day!==day)];
       setRecords(nextRecords);
       setRewriting(false);
@@ -896,7 +874,6 @@ export default function App(){
     const isCurrent=activeView();
     return run(async()=>{
       if(!isCurrent())return;
-      if(draft.demo){prepareLP(draft.response??"");return;}
       // run이 진행 중인 좋아요·완청 PATCH를 모두 기다립니다.
       if(!continueWithSaved){
         await retryCompletions(unsavedCompletions.current,saveCompletion,isCurrent);
@@ -917,7 +894,6 @@ export default function App(){
   }
   function submitMood(response){
     if(!draft.askMood||!response)return;
-    if(draft.demo){prepareLP(response);return;}
     const isCurrent=activeView();
     return run(async()=>{
       if(!isCurrent())return;
@@ -927,13 +903,6 @@ export default function App(){
       const saved=await saveMoodAnswer(request,path,response,draft.draftVersion);
       if(isCurrent())prepareLP(saved.mood_after);
     },message=>{if(isCurrent())setFlash(message);});
-  }
-  function demoCase(kind){
-    const map={high:"오늘은 행복하고 뿌듯하고 즐거웠어요.",medium:"오늘은 뿌듯했지만 한편으로 외롭고 속상했어요.",low:"오늘 하루가 지났어요."};
-    if(kind==="risk"){go("risk");return;}
-    if(kind==="failure"){failed("시연용 분석 실패 상태예요. 실제 서버에는 연결되어 있지 않아요.");return;}
-    if(kind==="error"){setMessage("시연용 오류 상태예요. 실제 서버에는 연결되어 있지 않아요.");go("error");return;}
-    analyze(map[kind],"text",true);
   }
   useEffect(()=>{
     if(recovery)return;
@@ -1001,11 +970,6 @@ export default function App(){
     location.hash=expired?"#/login?expired":"#/login";
     location.reload();
   }
-  const clearAll=()=>{
-    if(!window.confirm("이 브라우저에 저장한 MoodWave의 모든 기록을 지울까요?"))return;
-    if(!write(STORE,[])){setFlash("기록을 지우지 못했어요.");return;}
-    setRecords([]);setDraft(fresh());setFlash("이 브라우저의 기록을 지웠어요.");
-  };
   const optionalVoice=()=>{patch({mode:"voice"});go(agreed?"voice":"consent");};
 
   const rewardCard=account&&dayRecord?.recordId&&(page==="today"||page==="engraved"||showTodayLP)
@@ -1033,7 +997,7 @@ export default function App(){
         :<p role="status">서버에서 LP 기록을 확인하고 있어요.</p>}
     </>;
     // 감정을 고르는 순간 이유 요청이 나가므로, 고르는 버튼 위에서 보여 줌 (건호 리뷰 #27)
-    const claudeNotice=!draft.demo&&<Notice>감정을 고르면 곡마다 이유 한 줄을 Claude API(Anthropic)가 만들어요. 고른 감정, 추천곡의 순서·단계·밝기·에너지, 최근 7일의 날짜별 감정만 보내고 일기 글은 보내지 않아요.</Notice>;
+    const claudeNotice=<Notice>감정을 고르면 곡마다 이유 한 줄을 Claude API(Anthropic)가 만들어요. 고른 감정, 추천곡의 순서·단계·밝기·에너지, 최근 7일의 날짜별 감정만 보내고 일기 글은 보내지 않아요.</Notice>;
     switch(page){
       case "minihome":return <><Heading title="미니홈피" desc="기록으로 받은 아이템으로 나만의 방을 꾸며보세요."/><Minihome/></>;
       case "audio-library":return <AudioLibrary/>;
@@ -1044,7 +1008,7 @@ export default function App(){
       case "survey":return <Survey hasTaste={!!parseTaste(read(TASTE_KEY,null))} onFlash={setFlash}/>;
       case "record":if(showTodayLP)return dayLP(dayRecord,today);
         return <><Heading title={rewriting?"오늘 다시 기록하기":"오늘의 기록"} desc={rewriting?"새로 기록을 마치면 오늘의 LP판이 이 기록으로 바뀌어요.":undefined}/>
-          <RecordComposer value={draft.input} busy={busy} onChange={value=>patch({input:value,mode:"text",recordId:null,demo:false})}
+          <RecordComposer value={draft.input} busy={busy} onChange={value=>patch({input:value,mode:"text",recordId:null})}
             onComplete={value=>analyze(value,"text")} onVoice={optionalVoice}>
             {rewriting&&records.some(record=>record.day===today)&&<button type="button" className="link" onClick={()=>{setRewriting(false);setDraft(fresh());}}>오늘의 LP판으로 돌아가기</button>}
           </RecordComposer></>;
@@ -1062,7 +1026,7 @@ export default function App(){
         </div></>;
       case "replay":return replay&&<Player key={`${replay.day}:${replay.queue[0]?.id}`} replay desc={replay.desc} queue={replay.queue} index={replay.index} onIndex={i=>setReplay(r=>({...r,index:i}))} onAction={()=>{}} onRecommend={()=>{}} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
       case "player":return <Player queue={queue} index={index} onIndex={setIndex} onAction={setReaction} onRecommend={()=>go("recommend")} states={draft.tracks} autoStart={autoStart} onAutoStarted={()=>setAutoStart(false)}/>;
-      case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{if(!draft.demo)rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
+      case "complete":return draft.askMood&&<><Heading title="감상 완료"/><LP done/><p className="counter">{count}곡 감상 완료</p><div className="heading compact"><h2>음악을 듣고 난 지금 기분은 어떤가요?</h2></div><div className="actions">{RESPONSES.map(x=><Btn key={x} disabled={busy} variant={draft.response===x?"primary":"secondary"} aria-pressed={draft.response===x} onClick={()=>{rememberMood(x);patch({response:x});}}>{x}</Btn>)}<Btn disabled={busy||!draft.response} onClick={()=>submitMood(draft.response)}>계속하기</Btn><button className="link" disabled={busy} onClick={()=>submitMood(NO_MOOD_RESPONSE)}>건너뛰기</button></div></>;
       case "engrave":return <><Heading title={liked.length?"LP에 담을 곡 고르기":"오늘 기록 저장하기"} desc={liked.length?"좋아요한 곡 중 LP판에 남길 곡을 골라주세요.":"좋아요한 곡이 없어요. 감정과 기록만 남길 수 있어요."}/><LP/>{liked.length>0&&<div className="surface mini-list">{liked.map(t=><label className="checkline" key={t.id}><input type="checkbox" checked={draft.engrave.includes(t.id)} onChange={e=>setDraft(d=>({...d,engrave:e.target.checked?[...d.engrave,t.id]:d.engrave.filter(id=>id!==t.id)}))}/>{t.title}</label>)}</div>}<div className="actions"><Btn disabled={!draft.engrave.length} onClick={()=>persist(draft.engrave,"today")}>고른 곡 LP에 담기</Btn><Btn variant="secondary" onClick={()=>persist([],"today")}>기록만 저장하기</Btn></div></>;
       case "engraved":return <><Heading title="LP에 담기 완료" desc={`${Object.values(viewRecord?.tracks??{}).filter(t=>t.engraved).length}곡을 LP판에 담았어요.`}/>{rewardCard}<LP done/><div className="surface mini-list">{(viewRecord?.trackIds??[]).filter(id=>viewRecord?.tracks[id]?.engraved).map(id=><p key={id}><Icon name="check" size={16}/>{savedTrack(viewRecord,id)?.title}</p>)}</div><div className="actions"><Btn onClick={()=>goToday(viewDay||today)}>LP판 보기</Btn></div></>;
       case "today":return dayLP(viewRecord,viewDay||today);
@@ -1072,7 +1036,7 @@ export default function App(){
         onMonthChange={setMonth} onSelect={day=>{if(day)revealCalendarDay();}} onPlay={replayTracks}
         onRewrite={startRewrite} onStart={startNew} onDelete={deleteRecord} busy={busy}
         rewardFor={record=><MinihomeReward key={`${account.loginId}:${record.day}`} day={record.day}/>}/>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><PetFace pet={p.id} mood="good"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div><div className="surface"><h2>이 브라우저의 기록</h2><p className="small">여기서 지우면 이 브라우저의 목록만 삭제돼요. 서버에 저장된 기록은 별도로 남아요.</p><button className="link danger" onClick={clearAll}>로컬 기록 모두 지우기</button></div><div className="actions"><Btn variant="secondary" onClick={()=>setDemo(!demo)}>{demo?"시연 메뉴 닫기":"시연 메뉴 보기"}</Btn></div>{demo&&<div className="surface demo-cases"><h2>테스트 시나리오</h2>{[["high","높은 확신"],["medium","중간 확신"],["low","낮은 확신"],["failure","분석 실패"],["risk","도움 안내"],["error","오류"]].map(([id,label])=><Btn key={id} variant="secondary" onClick={()=>demoCase(id)}>{label}</Btn>)}</div>}</>;
+      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><PetFace pet={p.id} mood="good"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div></>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;
@@ -1102,7 +1066,7 @@ export default function App(){
       default:return null;
     }
   }
-  const pendingMood=!restoring&&!draft.demo&&!recovery&&showsPendingLP(page,!!account)?readPendingLP():null;
+  const pendingMood=!restoring&&!recovery&&showsPendingLP(page,!!account)?readPendingLP():null;
   const banner=bannerFor(page);
   const isHome=page==="start"&&!!account&&!restoring;
   const tabs=!restoring&&showsTabs(page,!!account),active=activeTab(page,replay?.origin);
