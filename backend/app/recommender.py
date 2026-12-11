@@ -4,6 +4,7 @@
 """
 
 import csv
+import json
 import math
 import os
 import random
@@ -238,25 +239,45 @@ def recommend_three(
     ]
 
 
-# 예민함은 모델 점수 대신 분노·불안 폴더 곡 중에서 무작위로 3곡을 고릅니다.
-# 이 폴더 곡은 분류표에 없어(점수 없음) 밝기·에너지를 중간값으로 둡니다.
-RANDOM_FOLDER_EMOTIONS: dict[str, frozenset[str]] = {"예민함": frozenset({"분노", "불안", "분노,불안"})}
+# 예민함은 모델 점수 대신 random_songs.json에 적은 분노·불안 곡 중에서 무작위로 3곡을 고릅니다.
+# 음원 폴더 구조(PC마다 다름)가 아니라 곡 ID 목록으로 고르므로 어느 PC·서버에서나 같게 동작합니다.
+# 이 곡들은 분류표에 없어(점수 없음) 밝기·에너지를 중간값으로 둡니다.
+RANDOM_EMOTIONS = frozenset({"예민함"})
+RANDOM_SONGS = Path(__file__).with_name("random_songs.json")
 UNSCORED_VALUE = 0.5
 # 무작위 추천은 밝기·에너지 흐름이 없으므로 취향 쪽(진정·발산)의 단계 이름 대신 이 이름을 씁니다.
 # 추천 이유 템플릿(ai/agent/rules.py TEMPLATES)에 같은 이름이 있어야 합니다.
 RANDOM_STEPS = ("예민한 분위기 1", "예민한 분위기 2", "예민한 분위기 3")
 
 
-def load_folder_candidates(con, emotion: str) -> list[ScoredSong]:
-    """감정에 정해진 음원 폴더의 등록곡을 후보로 읽습니다. 정해진 폴더가 없으면 빈 목록입니다."""
-    folders = RANDOM_FOLDER_EMOTIONS.get(emotion)
-    if not folders:
+def load_random_song_ids(emotion: str, path: Path | None = None) -> list[str]:
+    """무작위 추천 감정의 후보 곡 ID. 목록 파일이 없거나 잘못되면 ScoreDataError."""
+    path = path or RANDOM_SONGS
+    try:
+        items = json.loads(path.read_text(encoding="utf-8"))[emotion]
+        ids = [item["song_id"] for item in items]
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise ScoreDataError(f"{path.name}에서 {emotion} 곡 목록을 읽지 못했습니다.") from exc
+    if not all(isinstance(song_id, str) and re.fullmatch(r"custom_[0-9]+", song_id) for song_id in ids):
+        raise ScoreDataError(f"{path.name}의 {emotion} 곡 ID가 올바르지 않습니다.")
+    return list(dict.fromkeys(ids))
+
+
+def load_random_candidates(con, emotion: str) -> list[ScoredSong]:
+    """무작위 추천 감정이면 목록 파일의 곡 중 음원이 등록된 곡을 후보로 읽습니다. 아니면 빈 목록입니다."""
+    if emotion not in RANDOM_EMOTIONS:
         return []
-    rows = con.execute("SELECT audio_id, relative_path FROM tb_audio ORDER BY audio_id")
+    ids = load_random_song_ids(emotion)
+    registered = {
+        row["audio_id"]
+        for row in con.execute(
+            "SELECT audio_id FROM tb_audio WHERE audio_id IN (SELECT value FROM json_each(?))", (json.dumps(ids),),
+        )
+    }
     return [
-        ScoredSong(row["audio_id"], "CUSTOM", UNSCORED_VALUE, UNSCORED_VALUE, MUSIC_EMOTIONS[emotion])
-        for row in rows
-        if re.sub(r"\s+", "", re.split(r"[\\/]", row["relative_path"], maxsplit=1)[0]) in folders
+        ScoredSong(song_id, "CUSTOM", UNSCORED_VALUE, UNSCORED_VALUE, MUSIC_EMOTIONS[emotion])
+        for song_id in ids
+        if song_id in registered
     ]
 
 

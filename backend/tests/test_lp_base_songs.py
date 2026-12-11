@@ -117,18 +117,21 @@ def test_server_start_registers_base_songs(monkeypatch, tmp_path):
     assert {row[0]: row[1] for row in rows} == dict.fromkeys(EMOTIONS, 10)
 
 
-def test_tense_recommends_random_folder_songs_and_engraves_them(client, monkeypatch, tmp_path):
-    """예민함은 분노·불안 폴더 곡 중 무작위 3곡. 곡 정보를 채우고, 새기면 예민함 LP에 들어감."""
+def test_tense_recommends_random_listed_songs_and_engraves_them(client, monkeypatch, tmp_path):
+    """예민함은 random_songs.json 곡 중 무작위 3곡. 곡 정보를 채우고, 새기면 예민함 LP에 들어감.
+
+    시연 PC처럼 음원이 하위 폴더 없이 한곳에 있어도 곡 ID로 고릅니다. 목록에 없는 곡(custom_114)은 고르지 않습니다.
+    """
     music = tmp_path / "music"
-    (music / "분노,불안").mkdir(parents=True)
+    music.mkdir()
     with closing(db.connect()) as con, con:
-        for number in range(151, 156):
-            data = f"angry {number}".encode()
-            (music / "분노,불안" / f"{number}.mp3").write_bytes(data)
+        for number in (*range(151, 156), 114):
+            data = f"song {number}".encode()
+            (music / f"{number}.mp3").write_bytes(data)
             con.execute(
                 """INSERT INTO tb_audio (audio_id, title, artist, relative_path, is_public_demo, audio_sha256)
                    VALUES (?, ?, '가수', ?, 1, ?)""",
-                (f"custom_{number}", f"곡 {number}", f"분노,불안/{number}.mp3", sha256(data).hexdigest()),
+                (f"custom_{number}", f"곡 {number}", f"{number}.mp3", sha256(data).hexdigest()),
             )
     monkeypatch.setenv("MOODWAVE_AUDIO_DIR", str(music))
     monkeypatch.setattr(main, "RECOMMEND_RNG", random.Random(1))
@@ -192,3 +195,19 @@ def test_tense_without_folder_songs_falls_back_to_scores_with_a_warning(client, 
         record_id, _ = recommend_for_lp(client, monkeypatch, owner, "예민함", ["deam_200", "deam_201", "deam_202"])
     assert record_id
     assert any("점수 추천으로 대신합니다" in message for message in caplog.messages)
+
+
+def test_random_song_list_covers_the_tense_folder_and_its_lp():
+    ids = recommender.load_random_song_ids("예민함")
+    assert ids == [f"custom_{number}" for number in range(151, 197)]  # 분노·불안 폴더 46곡
+    assert {item["song_id"] for item in load_base_songs()["예민함"]} <= set(ids)  # 대표곡도 같은 분위기
+
+
+def test_broken_random_song_list_falls_back_to_scores_with_a_warning(client, monkeypatch, tmp_path, caplog):
+    broken = tmp_path / "random_songs.json"
+    broken.write_text('{"예민함": "목록 아님"}', encoding="utf-8")
+    monkeypatch.setattr(recommender, "RANDOM_SONGS", broken)
+    owner = sign_in(client, "eval01")
+    with caplog.at_level("WARNING", logger="moodwave"):
+        recommend_for_lp(client, monkeypatch, owner, "예민함", ["deam_200", "deam_201", "deam_202"])
+    assert any("random_songs.json에서 예민함 곡 목록을 읽지 못했습니다" in message for message in caplog.messages)

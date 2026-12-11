@@ -16,7 +16,8 @@ from .emotion_lp import LP_SIZE
 EMOTIONS = ("좋음", "무난함", "가라앉음", "예민함")
 CATALOG = Path(__file__).with_name("lp_base_songs.json")
 # 모델 점수가 없는 곡(예: 분노·불안 폴더 곡)은 곡 정보만 쓰려고 중간값으로 넣고 이 표시를 남깁니다.
-# 추천 후보는 분류 결과(tb_registered_song_profile)가 있는 곡만이라 이 값은 추천에 쓰이지 않습니다.
+# 이 0.5는 점수가 아니라 임시값입니다. 점수 추천 후보는 분류 결과(tb_registered_song_profile)가 있는 곡만이라
+# 점수 추천에는 쓰이지 않지만, 예민함 무작위 추천(recommender.py RANDOM_EMOTIONS)에서는 추천 기록에 0.5가 그대로 저장됩니다.
 UNSCORED = "lp_base_unscored"
 
 logger = logging.getLogger(__name__)
