@@ -78,6 +78,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .page-player .lp{width:min(54%,190px);margin:2px auto 12px}
 .page-player .lp:before,.page-player .lp:after{content:"";position:absolute;width:calc(16*var(--pu));height:calc(16*var(--pu));background:var(--sparkle) center/contain no-repeat;image-rendering:pixelated}
 .page-player .lp:before{left:-16%;top:6%}.page-player .lp:after{right:-14%;bottom:16%;width:14px;height:14px}
+/* 낮은 화면(iPhone SE 375×667 등): 레코드판을 줄여 '1 / 3'과 안내 문구 한 줄까지 스크롤 없이 보이게 */
+@media (max-height:700px){.page-player .lp{width:min(54%,140px)}.page-player .seek{margin-bottom:8px}.page-player .counter{margin-top:6px}}
 .page-complete .lp,.page-engraved .lp{width:150px;margin-bottom:4px}
 .lp-small{width:56px;height:56px;margin:0;flex:0 0 auto}
 .dots{display:flex;justify-content:center;gap:9px;margin:22px 0 19px}
