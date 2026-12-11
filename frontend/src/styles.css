@@ -197,8 +197,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .empty p{margin:0;font-size:12px}
 .menu-list button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;background:none;border:0;border-top:2px solid var(--line);min-height:44px;padding:7px 2px;font-size:13.5px;text-align:left}
 .settings .checkline{padding:6px 0}.small{font-size:12px!important}
-.demo-cases{margin-top:12px;display:grid;gap:8px;grid-template-columns:1fr 1fr}
-.demo-cases h2{grid-column:1/-1}.demo-cases .btn{min-height:44px;font-size:12px;padding:5px}
 .month-character{text-align:center;margin:0 0 14px}.month-character>span{display:grid;place-items:center;width:54px;height:54px;border-radius:10px;margin:auto;color:#4e3461;font-size:28px}.month-character>p{font-size:12px;margin-bottom:2px}
 .stats{display:grid;grid-template-columns:85px 1fr 25px;gap:8px;align-items:center;margin:9px 0;font-size:12px}.stats>div{background:#f2eaf8;border-radius:2px;height:8px;overflow:hidden}.stats i{display:block;height:100%}
 

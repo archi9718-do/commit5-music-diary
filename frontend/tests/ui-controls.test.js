@@ -221,6 +221,11 @@ test("내역의 추천 음악은 좋아요한 곡만 가수 옆 하트로 표시
   assert.deepEqual(played, [[record.queue[0]], 0]);
 });
 
+test("마이페이지에는 '이 브라우저의 기록'·'시연 메뉴 보기' 칸이 없다", () => {
+  const source = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  for (const text of ["<h2>이 브라우저의 기록</h2>", "로컬 기록 모두 지우기", "시연 메뉴 보기", "테스트 시나리오"]) assert.ok(!source.includes(text), text);
+});
+
 test("앨범 커버 부품은 없다(추천 카드·월간 음악 취향 모두 커버 없이)", () => {
   assert.equal(ui.Cover, undefined);
   const source = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
