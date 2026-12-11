@@ -280,6 +280,8 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 /* 실제 취향 이미지가 연결된 경우에만 이 요소가 생깁니다. */
 .taste-artwork{display:block;width:min(100%,220px);aspect-ratio:1;object-fit:contain;margin:16px auto;image-rendering:pixelated}
 .taste-card .taste-artwork{margin-top:0}
+/* 취향 유형 결과 그림: 원본 비율 그대로, 크기만 CSS로 조절(픽셀 그림이 아니라 부드럽게 확대·축소) */
+.taste-type-art{width:min(100%,240px);height:auto;aspect-ratio:auto;object-fit:initial;image-rendering:auto;border-radius:16px}
 
 /* 기록: 입력 영역 안의 녹음과 입력 영역 아래의 전송 버튼 */
 .record-composer{margin-bottom:0}

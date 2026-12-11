@@ -2,7 +2,8 @@ import React, {useEffect, useRef, useState} from "react";
 import AudioLibrary from "./AudioLibrary.jsx";
 import Minihome, {MinihomeReward} from "./Minihome.jsx";
 import Home, {ArtChain} from "./Home.jsx";
-import {TasteArtwork, QUESTION_ARTWORK, TYPE_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
+import {TasteArtwork, QUESTION_ARTWORK, questionArtworkKey} from "./tasteArtwork.jsx";
+import {getEmotionType} from "./tasteTypes.js";
 import {MOODS, moodInfo, classify, recommend, getTrack, RESPONSES, NO_MOOD_RESPONSE, hasCompletedPlayback, nextTrackState, localDay, shiftMonth, monthLabel, dateLabel, forMonth, calendarWeeks, PETS, petOf, monthlyMood, monthlyMusic, makeRecord, dayType} from "./domain.js";
 import {request, moodId, analysisResult, lpTracks, lpStates, songState, applyReasons, reasonsAction, uncertainTranscript, isRiskError, loadDraftRecommendation, setSession, savedSession, logout, historyRecords, tasteFromServer, trackAudioSource, checkSessionAfterAudioError, emotionLPTracks} from "./api.js";
 import {createPetSaver} from "./pet.js";
@@ -40,8 +41,10 @@ const activeTab=(page,replayOrigin)=>page==="my-lp"||page==="emotion-lp"||(page=
 const STORE="moodwave.mvp.records.v1";
 const MAX_RECORDING_SECONDS=10;
 const DAY_NAMES={"가라앉음":"가라앉은 날","예민함":"예민한 날","좋음":"좋은 날","무난함":"무난한 날"};
-function TasteCard({taste}){
-  return <div className="surface center taste-card"><TasteArtwork key={typeCode(taste.sides)} artwork={TYPE_ARTWORK[typeCode(taste.sides)]}/><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
+// 결과 그림은 내 캐릭터(강아지·고양이·햄스터)마다 다름. 유형↔그림 매핑은 tasteTypes.js
+function TasteCard({taste,pet="dog"}){
+  const type=getEmotionType(typeCode(taste.sides),pet);
+  return <div className="surface center taste-card"><TasteArtwork key={type.image} artwork={{src:type.image,alt:type.alt}} className="taste-artwork taste-type-art"/><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {SIDE_COPY[side]}</span></li>)}</ul></div>;
 }
 function pageFromHash(hash){
@@ -1085,7 +1088,7 @@ export default function App(){
         const taste=quiz?.taste??parseTaste(read(TASTE_KEY,null));
         if(!taste)return null;
         const toFlow=!["daytype","welcome"].includes(quiz?.from)&&draft.mood;
-        return <><Heading title="나의 취향 유형"/><TasteCard taste={taste}/>
+        return <><Heading title="나의 취향 유형"/><TasteCard taste={taste} pet={pet}/>
           {quiz?.serverSaved===false&&<><Notice kind="warn">검사 결과를 계정에 저장하지 못했어요. 이 기기에서는 이번 결과로 추천하지만, 다시 로그인하면 사라져요.</Notice>
             <div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}
           {quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}
@@ -1094,7 +1097,7 @@ export default function App(){
             :quiz?.from==="welcome"?<Btn disabled={savingTaste} onClick={()=>go("record")}>기록 시작하기</Btn>
             :<Btn disabled={savingTaste} onClick={()=>go("daytype")}>확인</Btn>}</div></>;
       }
-      case "daytype":{const summary=dayType(todaysRecord?.mood),taste=parseTaste(read(TASTE_KEY,null));return <><Heading title="Day Type" desc="오늘 남긴 기록으로 하루를 돌아봐요."/>{quiz?.serverSaved===false&&<><Notice kind="warn">검사 결과를 계정에 저장하지 못했어요. 다시 로그인하면 사라져요.</Notice><div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}{quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}{taste?<><TasteCard taste={taste}/><div className="actions"><Btn disabled={savingTaste} variant="secondary" onClick={()=>startQuiz("daytype")}>다시 검사하기</Btn></div></>:<div className="actions"><Btn disabled={savingTaste} variant="secondary" onClick={()=>startQuiz("daytype")}>유형 검사하기</Btn></div>}<LP/>{summary?<div className="surface center"><h2>{summary.title}</h2><Mood id={todaysRecord.mood}/><p>{summary.copy}</p><small>내가 고른 오늘의 감정에 맞춘 시연용 문구예요.</small></div>:<div className="empty"><SpotArt name="empty-crate"/><p>오늘의 LP판을 저장하면 이곳에서 볼 수 있어요.</p></div>}<div className="actions"><Btn variant="secondary" onClick={()=>goToday(today)}>오늘의 LP판 보기</Btn></div></>;}
+      case "daytype":{const summary=dayType(todaysRecord?.mood),taste=parseTaste(read(TASTE_KEY,null));return <><Heading title="Day Type" desc="오늘 남긴 기록으로 하루를 돌아봐요."/>{quiz?.serverSaved===false&&<><Notice kind="warn">검사 결과를 계정에 저장하지 못했어요. 다시 로그인하면 사라져요.</Notice><div className="actions"><Btn variant="secondary" onClick={()=>saveTaste(quiz.answers)}>다시 저장하기</Btn></div></>}{quiz?.serverSaved==="saving"&&<p className="notice" role="status">결과를 계정에 저장하고 있어요.</p>}{taste?<><TasteCard taste={taste} pet={pet}/><div className="actions"><Btn disabled={savingTaste} variant="secondary" onClick={()=>startQuiz("daytype")}>다시 검사하기</Btn></div></>:<div className="actions"><Btn disabled={savingTaste} variant="secondary" onClick={()=>startQuiz("daytype")}>유형 검사하기</Btn></div>}<LP/>{summary?<div className="surface center"><h2>{summary.title}</h2><Mood id={todaysRecord.mood}/><p>{summary.copy}</p><small>내가 고른 오늘의 감정에 맞춘 시연용 문구예요.</small></div>:<div className="empty"><SpotArt name="empty-crate"/><p>오늘의 LP판을 저장하면 이곳에서 볼 수 있어요.</p></div>}<div className="actions"><Btn variant="secondary" onClick={()=>goToday(today)}>오늘의 LP판 보기</Btn></div></>;}
       case "heard":return <><Heading title="이렇게 들었어요" desc="소리가 짧거나 주변 소리일 수 있어서 아직 저장하지 않았어요."/><div className="surface center"><h2>“{draft.input}”</h2></div><div className="actions"><Btn onClick={manual}>이대로 기록하기</Btn><Btn variant="secondary" onClick={()=>go("voice")}>다시 녹음하기</Btn><button className="link" onClick={()=>go("record")}>글로 기록하기</button></div><Notice>이대로 기록하면 감정을 직접 골라 주세요. 다시 녹음하거나 나가면 오늘 기록은 그대로예요.</Notice></>;
       case "failure":return <><Heading title={PAGES.failure[0]} desc={message||"지금 마음은 직접 고를 수 있어요."}/><SpotArt name="pause-turntable" className="status-art"/><div className="actions"><Btn onClick={manual}>감정 직접 선택</Btn><Btn variant="secondary" onClick={()=>go("record")}>글로 다시 기록하기</Btn></div></>;
       case "risk":return <><Heading title="도움을 받을 수 있어요" desc="지금 힘들다면 혼자 감당하지 않아도 돼요."/><div className="surface"><h2>한국 자살예방상담전화</h2><p>109에서 24시간 상담을 받을 수 있어요. 지금 바로 안전을 지키기 어렵다면 119에 연락하세요.</p><div className="actions"><a className="btn primary" href="tel:109">109에 전화하기</a><a className="btn secondary" href="https://www.129.go.kr/109" target="_blank" rel="noreferrer">공식 상담 안내 보기</a></div></div><Notice>이 화면은 일부 문구를 확인하는 안내 시연이에요. 앱이 위기 여부를 진단하거나 상담을 연결해주지는 않아요.</Notice><div className="actions"><Btn variant="secondary" onClick={startNew}>기록 화면으로</Btn></div></>;
