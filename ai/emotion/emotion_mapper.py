@@ -7,6 +7,11 @@ import time
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+if __package__:
+    from .text_rules import comfort_is_good, steady_first
+else:
+    from text_rules import comfort_is_good, steady_first
+
 # 모델 폴더: 환경 변수 MOODWAVE_MODEL_DIR가 있으면 그 값을, 없으면 기본 폴더를 씁니다.
 DEFAULT_MODEL_DIR = r"C:\work\moodwave_data\models\klue-bert-base-sentiment"
 
@@ -21,6 +26,7 @@ GROUPS = {
     "예민함": list(range(0, 10)) + [20, 21, 22, 23, 26, 27, 28, 29, 31, 37, 47],
 }
 EXCLUDED = [24, 25, 34, 40, 41, 42, 46, 49]  # 당황·놀람처럼 애매해서 뺀 감정
+COMFORT_ID = 53  # 편안한: 긍정 표현이 있는 글에서는 좋음으로 셈 (text_rules.comfort_is_good)
 
 # 확신도 기준값. HIGH는 11/16 짧은 구어체 80문장 검증으로 0.6 → 0.7 (상현·건호 합의)
 # 0.7: "높음" 비율 82.5% → 63.8%, "높음" 정확도 81.8% → 98.0%
@@ -89,14 +95,20 @@ def predict_emotion(text: str, record_id=None) -> dict:
     with torch.no_grad():
         probs60 = torch.softmax(model(**inputs).logits, dim=-1)[0].cpu()  # 60가지 감정 확률
 
+    groups = GROUPS
+    if comfort_is_good(text):  # "친구 만나서 좋았다"처럼 담담한 긍정이 편안한(무난함)으로 가는 것을 막음
+        groups = {**GROUPS, "좋음": GROUPS["좋음"] + [COMFORT_ID],
+                  "무난함": [i for i in GROUPS["무난함"] if i != COMFORT_ID]}
+
     # 묶음마다 확률 더하기
-    sums = {name: probs60[ids].sum().item() for name, ids in GROUPS.items()}
+    sums = {name: probs60[ids].sum().item() for name, ids in groups.items()}
     total = sum(sums.values())  # 제외한 감정을 뺀 나머지 합
 
     if total < 1e-6:  # 거의 모든 확률이 제외 감정에 몰린 경우: 판단 보류
         probs4 = {name: 0.25 for name in EMOTIONS}
     else:
         probs4 = {name: v / total for name, v in sums.items()}  # 4종 합이 1이 되도록 나누기
+        probs4 = steady_first(text, probs4)  # "그냥 보통이었어" → 무난함
 
     emotion = max(probs4, key=probs4.get)        # 확률이 가장 높은 감정 (반올림 전 값 기준)
     probs_out = fix_probs_sum(probs4, emotion)   # 반올림 + 합 1로 보정
