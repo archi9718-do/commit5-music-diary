@@ -8,12 +8,14 @@ import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 if __package__:
-    from .text_rules import comfort_is_good, steady_first
+    from .text_rules import blend, comfort_is_good, steady_first
 else:
-    from text_rules import comfort_is_good, steady_first
+    from text_rules import blend, comfort_is_good, steady_first
 
 # 모델 폴더: 환경 변수 MOODWAVE_MODEL_DIR가 있으면 그 값을, 없으면 기본 폴더를 씁니다.
 DEFAULT_MODEL_DIR = r"C:\work\moodwave_data\models\klue-bert-base-sentiment"
+# 두 번째 모델(KcELECTRA 4종 미세조정): 폴더가 있을 때만 씁니다. 없으면 공개 모델 하나로 동작합니다.
+DEFAULT_KC_MODEL_DIR = r"C:\work\moodwave_data\models\kcelectra-moodwave4"
 
 # 서버(schemas.py)와 같은 4종 감정 이름
 EMOTIONS = ("좋음", "무난함", "가라앉음", "예민함")
@@ -45,6 +47,8 @@ assert set(GROUPS) == set(EMOTIONS), "묶음 이름이 서버 감정 이름과 �
 _tokenizer = None
 _model = None
 _device = None
+_kc_tokenizer = None
+_kc_model = None
 
 
 def get_model_dir() -> str:
@@ -52,9 +56,14 @@ def get_model_dir() -> str:
     return os.environ.get("MOODWAVE_MODEL_DIR", DEFAULT_MODEL_DIR)
 
 
+def get_kc_model_dir() -> str:
+    """두 번째 모델 폴더 위치. 환경 변수 MOODWAVE_KC_MODEL_DIR가 우선입니다."""
+    return os.environ.get("MOODWAVE_KC_MODEL_DIR", DEFAULT_KC_MODEL_DIR)
+
+
 def load_model():
     """모델을 한 번만 불러오고, 이미 불러왔으면 그대로 돌려줍니다."""
-    global _tokenizer, _model, _device
+    global _tokenizer, _model, _device, _kc_tokenizer, _kc_model
     if _model is None:  # 아직 안 불러온 경우에만 읽기
         model_dir = get_model_dir()
         if not os.path.isdir(model_dir):
@@ -67,7 +76,22 @@ def load_model():
         _model = AutoModelForSequenceClassification.from_pretrained(
             model_dir, local_files_only=True,
         ).to(_device).eval()
+        kc_dir = get_kc_model_dir()
+        if os.path.isdir(kc_dir):
+            _kc_tokenizer = AutoTokenizer.from_pretrained(kc_dir, local_files_only=True)
+            _kc_model = AutoModelForSequenceClassification.from_pretrained(
+                kc_dir, local_files_only=True,
+            ).to(_device).eval()
+            assert set(_kc_model.config.id2label.values()) == set(EMOTIONS), "두 번째 모델 감정 이름이 4종과 다릅니다"
     return _tokenizer, _model, _device
+
+
+def kc_probs(text: str) -> dict:
+    """두 번째 모델(KcELECTRA)의 4종 확률."""
+    inputs = _kc_tokenizer(text, return_tensors="pt", truncation=True, max_length=128).to(_device)
+    with torch.no_grad():
+        probs = torch.softmax(_kc_model(**inputs).logits, dim=-1)[0].cpu()
+    return {_kc_model.config.id2label[i]: p.item() for i, p in enumerate(probs)}
 
 
 def get_confidence(top_prob: float) -> str:
@@ -109,6 +133,11 @@ def predict_emotion(text: str, record_id=None) -> dict:
     else:
         probs4 = {name: v / total for name, v in sums.items()}  # 4종 합이 1이 되도록 나누기
         probs4 = steady_first(text, probs4)  # "그냥 보통이었어" → 무난함
+
+    # 확신도가 "높음"이 아닐 때만 두 번째 모델과 평균 → 이미 "높음"인 결과는 그대로
+    # (12/13 evaluate_f1: 일기 97문장 macro F1 0.824→0.928, AI Hub holdout 1600문장 0.441→0.501)
+    if _kc_model is not None and round(max(probs4.values()), DIGITS) < HIGH:
+        probs4 = blend(text, probs4, kc_probs(text))
 
     emotion = max(probs4, key=probs4.get)        # 확률이 가장 높은 감정 (반올림 전 값 기준)
     probs_out = fix_probs_sum(probs4, emotion)   # 반올림 + 합 1로 보정

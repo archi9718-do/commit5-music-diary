@@ -321,6 +321,7 @@
 - `ai/requirements.txt`를 모두 설치하려면 파이썬 **3.12 이상**이 필요합니다(`av` 조건). 실제로 확인한 버전은 3.14.7입니다(상현 GPU 컴퓨터).
 - 감정 분석까지 쓰려면 `torch`·`transformers`가 설치된 가상환경에서 서버를 실행해야 합니다. 설치 방법은 `ai/requirements.txt` 맨 위 설명을 따릅니다.
 - 모델 폴더는 환경 변수 `MOODWAVE_MODEL_DIR`로 지정합니다. 없으면 `C:\work\moodwave_data\models\klue-bert-base-sentiment`를 씁니다.
+- 두 번째 모델(KcELECTRA 4종 미세조정) 폴더는 `MOODWAVE_KC_MODEL_DIR`로 지정합니다. 없으면 `C:\work\moodwave_data\models\kcelectra-moodwave4`를 씁니다. 폴더가 있으면 확신도가 "높음"이 아닐 때만 두 모델의 확률을 평균합니다. 폴더가 없으면 공개 모델 하나로 동작합니다(결과 양식은 같음).
 - 모델은 서버가 켜질 때 한 번만 불러옵니다(약 2초). 이후 글 한 줄 분석은 수 ms입니다(상현 GPU 컴퓨터 기준).
 - 패키지나 모델이 없어도 서버와 감정 분석 이외의 API, pytest는 정상 동작합니다. 이때 서버 터미널에 `감정 분석 꺼짐: ...` 경고가 한 줄 나옵니다.
 

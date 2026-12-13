@@ -8,7 +8,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from ai.emotion.text_rules import comfort_is_good, steady_first
+from ai.emotion.text_rules import blend, comfort_is_good, steady_first
 
 PROBS = {"좋음": 0.09, "무난함": 0.11, "가라앉음": 0.56, "예민함": 0.24}
 
@@ -42,3 +42,11 @@ def test_steady_first_keeps_probs(text):
 def test_steady_first_when_steady_already_top():
     probs = {"좋음": 0.1, "무난함": 0.6, "가라앉음": 0.2, "예민함": 0.1}
     assert steady_first("별일 없었어", probs) == probs
+
+
+def test_blend_averages_then_applies_steady_rule():
+    other = {"좋음": 0.1, "무난함": 0.2, "가라앉음": 0.3, "예민함": 0.4}
+    out = blend("학교 갔다가 집에 왔다", PROBS, other)
+    assert out == pytest.approx({"좋음": 0.095, "무난함": 0.155, "가라앉음": 0.43, "예민함": 0.32})
+    steady = blend("그냥 보통이었어", PROBS, other)
+    assert steady["무난함"] == pytest.approx(0.43)  # 평균 1위(가라앉음)와 무난함을 맞바꿈
