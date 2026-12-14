@@ -49,7 +49,8 @@ function TasteCard({taste,pet="dog"}){
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {sideCopy(emotion,side)}</span></li>)}</ul></div>;
 }
 // 마이페이지 "나를 돌아보기": 이달의 마음(감정 막대) · 이달의 음악 · 나의 감성 유형(감정별 듣는 음악)
-const REVIEW_MOOD_SHORT={good:"좋음",steady:"무난",low:"가라앉음",tender:"예민"};
+// "가라앉음"은 좁은 칸에서만 가운데(가라/앉음)에서 두 줄로 나눔
+const REVIEW_MOOD_SHORT={good:"좋음",steady:"무난",low:<>가라<wbr/>앉음</>,tender:"예민"};
 const REVIEW_WHEN={"좋음":"좋을 때","무난함":"무난할 때","가라앉음":"가라앉을 때","예민함":"예민할 때"};
 const REVIEW_SIDE_MUSIC={"위로":"밝아지는 음악","머무름":"잔잔한 음악","진정":"차분한 음악","발산":"강렬한 음악","유지":"밝은 음악","증폭":"신나는 음악","잔잔":"편안한 음악","전환":"활기찬 음악"};
 // 예민함은 쪽과 상관없이 분노·불안 곡을 골고루 추천하므로(taste.js EMOTION_COPY) 쪽 이름 대신 이 문구
