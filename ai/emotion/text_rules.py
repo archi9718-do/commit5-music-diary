@@ -31,3 +31,8 @@ def steady_first(text: str, probs: dict) -> dict:
     out = dict(probs)
     out[top], out["무난함"] = probs["무난함"], probs[top]
     return out
+
+
+def blend(text: str, probs: dict, other: dict) -> dict:
+    """두 모델의 4종 확률을 평균한 뒤 무난함 규칙을 다시 적용합니다."""
+    return steady_first(text, {k: (probs[k] + other[k]) / 2 for k in probs})
