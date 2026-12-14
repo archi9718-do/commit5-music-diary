@@ -202,15 +202,16 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .review-mood{background:#f1e4f8}
 .review-music{background:#f8e6f0}
 .review-card-title{font-family:var(--pixel);font-size:15px;color:#3b1a5c}
-.review-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:end;height:calc(96*var(--pu));margin-top:4px}
-.review-bar{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;min-width:0}
-.review-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+/* 막대 줄·이름 줄을 격자 두 줄로 나눠, "가라앉음"이 두 줄이 돼도 막대 바닥이 같은 선에 놓이게 함 */
+.review-bars{display:grid;grid-template-rows:minmax(0,1fr) auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px 6px;height:calc(96*var(--pu));margin-top:4px}
+.review-bar{display:contents}
+.review-bar-track{grid-row:1;min-height:0;width:100%;display:flex;align-items:flex-end;justify-content:center}
 .review-bar i{display:block;width:min(100%,calc(28*var(--pu)));border-radius:2px;background:var(--bar)}
 .review-bar i.is-empty{opacity:.35}
-.review-bar small{font-size:11px;line-height:1.2;white-space:nowrap;letter-spacing:-.04em;color:#4a3478}
+.review-bar small{grid-row:2;align-self:start;justify-self:center;max-width:100%;font-size:12px;line-height:1.2;text-align:center;word-break:keep-all;letter-spacing:-.04em;color:#4a3478}
 .review-bar.is-good{--bar:#e9c46e}.review-bar.is-steady{--bar:#bea4dc}.review-bar.is-low{--bar:#9fb8dc}.review-bar.is-tender{--bar:#e0a4c0}
 .review-music-art{display:block;width:calc(103*var(--pu));height:calc(70*var(--pu));max-width:100%;object-fit:contain;margin:auto;image-rendering:pixelated}
-.review-note{font-size:11.5px;line-height:1.35;color:var(--muted);word-break:keep-all}
+.review-note{font-size:12px;line-height:1.35;color:var(--muted);word-break:keep-all}
 .review-link{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;font-size:13px;font-weight:700;color:#3b1a5c}
 .review-link .px-icon,.review-type-more .px-icon{flex:none}
 .review-type{margin-top:10px;padding:12px;border-radius:14px;background:#fbecd8;display:grid;gap:10px}
@@ -219,7 +220,7 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .review-avatar img{display:block;width:100%;height:100%;object-fit:cover}
 .review-avatar img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
 .review-type-head>div{display:grid;gap:2px;min-width:0}
-.review-type-head small{font-size:11px;color:var(--muted)}
+.review-type-head small{font-size:12px;color:var(--muted)}
 .review-type-head strong{font-family:var(--pixel);font-size:16px;color:#3b1a5c;word-break:keep-all}
 .review-type-head p{margin:0;font-size:12px;color:var(--muted);word-break:keep-all}
 .review-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
