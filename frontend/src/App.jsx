@@ -48,6 +48,44 @@ function TasteCard({taste,pet="dog"}){
   return <div className="surface center taste-card"><TasteArtwork key={type.image} artwork={{src:type.image,alt:type.alt}} className="taste-artwork taste-type-art"/><h2>"{NICKNAMES[typeCode(taste.sides)]}"</h2>
     <ul className="taste-lines">{Object.entries(taste.sides).map(([emotion,side])=><li key={emotion}><span><MoodIcon id={MOODS.find(m=>m.label===emotion)?.id} size={20}/>{DAY_NAMES[emotion]}</span><span>▸ {sideCopy(emotion,side)}</span></li>)}</ul></div>;
 }
+// 마이페이지 "나를 돌아보기": 이달의 마음(감정 막대) · 이달의 음악 · 나의 감성 유형(감정별 듣는 음악)
+const REVIEW_MOOD_SHORT={good:"좋음",steady:"무난",low:"가라앉음",tender:"예민"};
+const REVIEW_WHEN={"좋음":"좋을 때","무난함":"무난할 때","가라앉음":"가라앉을 때","예민함":"예민할 때"};
+const REVIEW_SIDE_MUSIC={"위로":"밝아지는 음악","머무름":"잔잔한 음악","진정":"차분한 음악","발산":"강렬한 음악","유지":"밝은 음악","증폭":"신나는 음악","잔잔":"편안한 음악","전환":"활기찬 음악"};
+// 예민함은 쪽과 상관없이 분노·불안 곡을 골고루 추천하므로(taste.js EMOTION_COPY) 쪽 이름 대신 이 문구
+const reviewMusicFor=(emotion,side)=>emotion==="예민함"?"골고루 듣는 음악":REVIEW_SIDE_MUSIC[side];
+function ReviewMe({records,month,pet,onOpen}){
+  const stats=monthlyMood(forMonth(records,month)),max=Math.max(1,...stats.map(s=>s.count)),total=stats.reduce((n,s)=>n+s.count,0);
+  const taste=parseTaste(read(TASTE_KEY,null)),code=taste&&typeCode(taste.sides),type=code&&getEmotionType(code,pet);
+  return <section className="surface review" aria-labelledby="review-title">
+    <div className="review-head"><h2 id="review-title">나를 돌아보기</h2><span>{monthLabel(month)}</span></div>
+    <div className="review-cards">
+      <button type="button" className="review-card review-mood" onClick={()=>onOpen("monthly-mood")}>
+        <strong className="review-card-title">이달의 마음</strong>
+        <span className="review-bars" role="img" aria-label={total?stats.map(s=>`${s.label} ${s.count}일`).join(", "):"이번 달 감정 기록 없음"}>
+          {stats.map(s=><span key={s.id} className={`review-bar is-${s.id}`}><span className="review-bar-track"><i className={s.count?"":"is-empty"} style={{height:`${s.count?Math.max(8,s.count/max*100):8}%`}}/></span><small>{REVIEW_MOOD_SHORT[s.id]}</small></span>)}
+        </span>
+        {!total&&<small className="review-note">이번 달 기록이 아직 없어요</small>}
+        <span className="review-link">감정 돌아보기<Icon name="next" size={20}/></span>
+      </button>
+      <button type="button" className="review-card review-music" onClick={()=>onOpen("monthly-music")}>
+        <strong className="review-card-title">이달의 음악</strong>
+        <img className="review-music-art" src={`${IMG}me-music-art.webp`} width="103" height="70" alt="" aria-hidden="true" draggable="false"/>
+        <span className="review-link">음악 돌아보기<Icon name="next" size={20}/></span>
+      </button>
+    </div>
+    <div className="review-type">
+      <div className="review-type-head">
+        <span className="review-avatar">{type?.image?<img src={type.image} alt="" aria-hidden="true" draggable="false"/>:<PetFace pet={pet} mood="good"/>}</span>
+        <div><small>나의 감성 유형</small><strong>{code?NICKNAMES[code]:"아직 검사 전이에요"}</strong>{!taste&&<p>검사하면 기분별 음악 취향을 알려 줘요</p>}</div>
+      </div>
+      {taste&&<ul className="review-tiles">{MOODS.map(m=><li key={m.id} className={`is-${m.id}`}>
+        <span><img src={`${IMG}me-mood-${m.id}.webp`} width="26" height="26" alt="" aria-hidden="true" draggable="false"/>{REVIEW_WHEN[m.label]}</span>
+        <strong>{reviewMusicFor(m.label,taste.sides[m.label])}</strong></li>)}</ul>}
+      <button type="button" className="review-type-more" onClick={()=>onOpen("daytype")}>{taste?"나의 감성 유형 자세히 보기":"감성 유형 검사하러 가기"}<Icon name="next" size={20}/></button>
+    </div>
+  </section>;
+}
 function pageFromHash(hash){
   const key=hash.replace(/^#\/?/,"").split("?")[0];
   // 이전 링크는 추천 화면으로 넘기되, 삭제한 화면은 등록하지 않습니다.
@@ -1044,7 +1082,7 @@ export default function App(){
         onMonthChange={setMonth} onSelect={day=>{if(day)revealCalendarDay();}} onPlay={replayTracks}
         onRewrite={startRewrite} onStart={startNew} onDelete={deleteRecord} busy={busy}
         rewardFor={record=><MinihomeReward key={`${account.loginId}:${record.day}`} day={record.day}/>}/>;
-      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><div className="surface"><h2>기록 보기</h2><div className="menu-list">{[["monthly-mood","월간 감정 분석"],["monthly-music","월간 음악 취향"],["daytype","Day Type"],["history","날짜별 기록"]].map(([to,label])=><button key={to} onClick={()=>go(to)}>{label}<Icon name="next" size={16}/></button>)}</div></div><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><PetFace pet={p.id} mood="good"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div></>;
+      case "me":return <><Heading title="마이페이지" desc="기록과 내 계정을 관리해요."/><ReviewMe records={records} month={today.slice(0,7)} pet={pet} onOpen={to=>{if(to!=="daytype")setMonth(today.slice(0,7));go(to);}}/><div className="surface"><h2>내 캐릭터</h2><p className="small">홈의 이번 주의 기록과 날짜별 기록 달력에 기록한 날마다 이 캐릭터가 그날의 감정 얼굴로 나와요. 다른 기기에서도 같아요.</p><div className="pet-picker">{PETS.map(p=><button key={p.id} type="button" className="pet-option" aria-pressed={pet===p.id} disabled={!account} onClick={()=>choosePet(p.id)}><PetFace pet={p.id} mood="good"/><span>{p.label}</span></button>)}</div></div><div className="surface"><h2>내 계정</h2><p>로그인 아이디 <strong className="account-id">{account?.loginId}</strong></p><div className="actions"><Btn onClick={()=>go("survey")}>평가 설문하기</Btn><Btn variant="secondary" onClick={()=>endSession()}>로그아웃</Btn></div><p className="small">로그아웃하면 이 기기에 남은 기록 사본을 지워요. 서버에 저장한 기록은 다시 로그인하면 볼 수 있어요.</p><button className="link danger" onClick={()=>go("withdraw")}>회원 탈퇴</button></div></>;
       case "monthly-mood":{
         const stats=monthlyMood(thisMonth),max=Math.max(1,...stats.map(x=>x.count)),mainMood=[...stats].sort((a,b)=>b.count-a.count)[0];
         return <><Heading title="월간 감정 분석" desc="저장한 기록의 감정을 모았어요."/><MonthSelect month={month} onChange={setMonth}/>{thisMonth.length?<div className="surface"><div className="month-character"><span style={{background:mainMood.color}}><MoodIcon id={mainMood.id} size={38}/></span><p>가장 많이 기록한 감정</p><strong>{mainMood.label}</strong></div>{stats.map(m=><div key={m.id} className="stats"><Mood id={m.id}/><div><i style={{width:`${m.count/max*100}%`,background:m.hue}}/></div><span>{m.count}일</span></div>)}</div>:<div className="empty"><SpotArt name="empty-crate"/><p>이 달에는 감정 기록이 없어요.</p></div>}<Notice>감정 분포를 보여주는 요약이에요. 성격이나 건강 상태를 판단하지 않아요.</Notice></>;

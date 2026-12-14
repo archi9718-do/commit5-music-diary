@@ -192,7 +192,45 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .empty{min-height:111px;border-radius:12px;display:grid;place-items:center;align-content:center;padding:17px;gap:5px;text-align:center;border:2px dashed var(--line);background:var(--card);color:var(--muted);font-size:13px}
 .empty strong{font-family:var(--pixel);color:var(--ink)}
 .empty p{margin:0;font-size:12px}
-.menu-list button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;background:none;border:0;border-top:2px solid var(--line);min-height:44px;padding:7px 2px;font-size:13.5px;text-align:left}
+/* 마이페이지 "나를 돌아보기": 감정 막대는 CSS, 그림(me-music-art 103×70칸, me-mood-<감정> 26×26칸)은 1배(--pu)로 또렷하게 */
+.review{padding:14px;background:#fcf7f0;border-color:#eadcf3}
+.review-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 2px 12px}
+.review-head h2{margin:0;font-family:var(--pixel);font-size:18px;color:#3b1a5c}
+.review-head span{font-size:12px;color:var(--muted)}
+.review-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.review-card{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0;padding:14px 12px 12px;border:0;border-radius:14px;text-align:left;color:var(--ink)}
+.review-mood{background:#f1e4f8}
+.review-music{background:#f8e6f0}
+.review-card-title{font-family:var(--pixel);font-size:15px;color:#3b1a5c}
+.review-bars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;align-items:end;height:calc(96*var(--pu));margin-top:4px}
+.review-bar{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;min-width:0}
+.review-bar-track{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.review-bar i{display:block;width:min(100%,calc(28*var(--pu)));border-radius:2px;background:var(--bar)}
+.review-bar i.is-empty{opacity:.35}
+.review-bar small{font-size:11px;line-height:1.2;white-space:nowrap;letter-spacing:-.04em;color:#4a3478}
+.review-bar.is-good{--bar:#e9c46e}.review-bar.is-steady{--bar:#bea4dc}.review-bar.is-low{--bar:#9fb8dc}.review-bar.is-tender{--bar:#e0a4c0}
+.review-music-art{display:block;width:calc(103*var(--pu));height:calc(70*var(--pu));max-width:100%;object-fit:contain;margin:auto;image-rendering:pixelated}
+.review-note{font-size:11.5px;line-height:1.35;color:var(--muted);word-break:keep-all}
+.review-link{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:auto;font-size:13px;font-weight:700;color:#3b1a5c}
+.review-link .px-icon,.review-type-more .px-icon{flex:none}
+.review-type{margin-top:10px;padding:12px;border-radius:14px;background:#fbecd8;display:grid;gap:10px}
+.review-type-head{display:flex;align-items:center;gap:12px;min-width:0}
+.review-avatar{flex:none;width:72px;height:72px;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#fffaf3;border:2px solid #f0dfc6}
+.review-avatar img{display:block;width:100%;height:100%;object-fit:cover}
+.review-avatar img.pet-px{width:auto;height:calc(48*var(--pu));object-fit:fill;image-rendering:pixelated}
+.review-type-head>div{display:grid;gap:2px;min-width:0}
+.review-type-head small{font-size:11px;color:var(--muted)}
+.review-type-head strong{font-family:var(--pixel);font-size:16px;color:#3b1a5c;word-break:keep-all}
+.review-type-head p{margin:0;font-size:12px;color:var(--muted);word-break:keep-all}
+.review-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.review-tiles li{display:grid;gap:2px;min-width:0;padding:8px 10px;border-radius:10px}
+.review-tiles span{display:flex;align-items:center;gap:4px;font-size:12px;color:#5a4478}
+.review-tiles img{flex:none;width:calc(26*var(--pu));height:calc(26*var(--pu));image-rendering:pixelated}
+.review-tiles strong{font-size:14px;color:#3b1a5c;word-break:keep-all}
+.review-tiles .is-good{background:#fbe0a0}.review-tiles .is-steady{background:#e8dcf4}.review-tiles .is-low{background:#e1e7f6}.review-tiles .is-tender{background:#f6dfe8}
+.review-type-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;border:0;border-radius:10px;background:#e8d6f2;color:#3b1a5c;font-size:13.5px;font-weight:700}
+.review-card:hover,.review-type-more:hover{filter:brightness(.98)}
+@media (max-width:350px){.review-cards{grid-template-columns:1fr}.review-tiles{grid-template-columns:1fr}}
 .settings .checkline{padding:6px 0}.small{font-size:12px!important}
 .month-character{text-align:center;margin:0 0 14px}.month-character>span{display:grid;place-items:center;width:54px;height:54px;border-radius:10px;margin:auto;color:#4e3461;font-size:28px}.month-character>p{font-size:12px;margin-bottom:2px}
 .stats{display:grid;grid-template-columns:85px 1fr 25px;gap:8px;align-items:center;margin:9px 0;font-size:12px}.stats>div{background:#f2eaf8;border-radius:2px;height:8px;overflow:hidden}.stats i{display:block;height:100%}
@@ -447,7 +485,6 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .with-tabs .calendar-day img{height:26px}
 
 /* 마이페이지: 세로로 길던 메뉴 4개를 2열로 */
-.with-tabs .menu-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:10px}
 /* 미니홈피: 방 화면이 하단바 위까지 남은 높이를 채움 */
 .with-tabs.page-minihome{display:flex;flex-direction:column}
 .with-tabs .minihome-frame{flex:1 1 0;height:auto;min-height:280px}
