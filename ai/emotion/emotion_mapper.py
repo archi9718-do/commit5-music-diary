@@ -1,6 +1,7 @@
 # emotion_mapper.py
 # 공개 감정 모델(60가지)의 결과를 MoodWave 4종 감정과 확신도로 바꿔, 건호와 약속한 양식으로 내보냅니다.
 import json
+import logging
 import os
 import time
 
@@ -11,6 +12,8 @@ if __package__:
     from .text_rules import blend, comfort_is_good, steady_first
 else:
     from text_rules import blend, comfort_is_good, steady_first
+
+logger = logging.getLogger(__name__)
 
 # 모델 폴더: 환경 변수 MOODWAVE_MODEL_DIR가 있으면 그 값을, 없으면 기본 폴더를 씁니다.
 DEFAULT_MODEL_DIR = r"C:\work\moodwave_data\models\klue-bert-base-sentiment"
@@ -76,14 +79,24 @@ def load_model():
         _model = AutoModelForSequenceClassification.from_pretrained(
             model_dir, local_files_only=True,
         ).to(_device).eval()
-        kc_dir = get_kc_model_dir()
-        if os.path.isdir(kc_dir):
-            _kc_tokenizer = AutoTokenizer.from_pretrained(kc_dir, local_files_only=True)
-            _kc_model = AutoModelForSequenceClassification.from_pretrained(
-                kc_dir, local_files_only=True,
-            ).to(_device).eval()
-            assert set(_kc_model.config.id2label.values()) == set(EMOTIONS), "두 번째 모델 감정 이름이 4종과 다릅니다"
+        _kc_tokenizer, _kc_model = load_kc_model(_device)
     return _tokenizer, _model, _device
+
+
+def load_kc_model(device: str):
+    """두 번째 모델을 읽습니다. 폴더가 없거나 읽기에 실패하면 (None, None) → 공개 모델 하나로 동작."""
+    kc_dir = get_kc_model_dir()
+    if not os.path.isdir(kc_dir):
+        return None, None
+    try:
+        tokenizer = AutoTokenizer.from_pretrained(kc_dir, local_files_only=True)
+        model = AutoModelForSequenceClassification.from_pretrained(kc_dir, local_files_only=True).to(device).eval()
+        if set(model.config.id2label.values()) != set(EMOTIONS):
+            raise ValueError(f"감정 이름이 4종과 다릅니다: {model.config.id2label}")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("두 번째 감정 모델 꺼짐 (%s): %s: %s", kc_dir, type(exc).__name__, exc)
+        return None, None
+    return tokenizer, model
 
 
 def kc_probs(text: str) -> dict:
@@ -111,6 +124,12 @@ def fix_probs_sum(probs: dict, top: str, digits: int = DIGITS) -> dict:
     return rounded
 
 
+def confidence_of(probs: dict) -> str:
+    """결과 양식과 같은 방법(반올림·합 1 보정 뒤 1위 값)으로 확신도를 정합니다."""
+    top = max(probs, key=probs.get)
+    return get_confidence(fix_probs_sum(probs, top)[top])
+
+
 def predict_emotion(text: str, record_id=None) -> dict:
     """문장 하나를 받아 건호와 약속한 결과 양식(dict)으로 돌려줍니다."""
     tokenizer, model, device = load_model()  # 처음 한 번만 실제로 읽고, 이후는 바로 돌려받음
@@ -134,10 +153,12 @@ def predict_emotion(text: str, record_id=None) -> dict:
         probs4 = {name: v / total for name, v in sums.items()}  # 4종 합이 1이 되도록 나누기
         probs4 = steady_first(text, probs4)  # "그냥 보통이었어" → 무난함
 
-    # 확신도가 "높음"이 아닐 때만 두 번째 모델과 평균 → 이미 "높음"인 결과는 그대로
-    # (12/13 evaluate_f1: 일기 97문장 macro F1 0.824→0.928, AI Hub holdout 1600문장 0.441→0.501)
-    if _kc_model is not None and round(max(probs4.values()), DIGITS) < HIGH:
-        probs4 = blend(text, probs4, kc_probs(text))
+    # 확신도가 "높음"이 아닐 때만 두 번째 모델과 평균 → 이미 "높음"인 결과는 그대로 (docs/EMOTION_KCELECTRA.md)
+    if _kc_model is not None and confidence_of(probs4) != "높음":
+        try:
+            probs4 = blend(text, probs4, kc_probs(text))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("두 번째 감정 모델 실행 실패, 공개 모델 결과만 씀: %s: %s", type(exc).__name__, exc)
 
     emotion = max(probs4, key=probs4.get)        # 확률이 가장 높은 감정 (반올림 전 값 기준)
     probs_out = fix_probs_sum(probs4, emotion)   # 반올림 + 합 1로 보정
@@ -147,7 +168,7 @@ def predict_emotion(text: str, record_id=None) -> dict:
         "text": text,
         "probs": probs_out,
         "emotion": emotion,
-        "confidence": get_confidence(probs_out[emotion]),  # 화면에 보이는 숫자와 같은 값으로 판단
+        "confidence": confidence_of(probs4),  # 화면에 보이는 숫자와 같은 값으로 판단 (앙상블 판단과 같은 함수)
     }
 
 
