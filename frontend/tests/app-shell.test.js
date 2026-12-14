@@ -26,12 +26,21 @@ test("감상 후 기록 이어서 하기는 로그인 직후 도착하는 홈에
   for (const page of ["me", "minihome", "recommend"]) assert.ok(!ui.showsPendingLP(page, true), page);
 });
 
+test("하단바 아이콘은 칸마다 17×17칸 픽셀 그림(tab-<칸 id>.webp)을 2배 34px로", () => {
+  for (const id of ["record", "my-lp", "history", "minihome"]) {
+    const html = renderToStaticMarkup(React.createElement(ui.TabIcon, {id, name: "disc"}));
+    assert.ok(html.includes(`tab-${id}.webp`) && html.includes('class="tab-icon"') && html.includes('width="34"'), id);
+  }
+  const css = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  assert.match(css, /\.tab-icon\{[^}]*width:calc\(34\*var\(--pu\)\)[^}]*image-rendering:pixelated/);
+});
+
 test("헤더: 홈은 로고 판 그림과 마이페이지 버튼, 다른 화면은 뒤로 버튼도, 마이페이지와 로그인 전에는 마이 버튼 없음", () => {
   const home = header({page: "start", loggedIn: true});
   assert.ok(home.includes("home-logo.webp") && home.includes('aria-label="마이페이지"') && !home.includes("이전 화면"));
   const record = header({page: "record", loggedIn: true});
   assert.ok(record.includes("이전 화면") && record.includes('aria-label="마이페이지"') && !record.includes("home-logo.webp"));
-  assert.ok(record.includes("nav-back.webp") && record.includes("icon-user-ring.webp"), "뒤로 가기·마이 버튼은 픽셀 격자 그림");
+  assert.ok(record.includes("nav-back.webp") && record.includes("icon-mypage.webp"), "뒤로 가기·마이 버튼은 픽셀 격자 그림");
   assert.ok(!header({page: "me", loggedIn: true}).includes('aria-label="마이페이지"'));
   const guest = header({page: "start", loggedIn: false});
   assert.ok(!guest.includes('aria-label="마이페이지"') && !guest.includes("home-logo.webp"));

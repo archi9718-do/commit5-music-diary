@@ -205,9 +205,11 @@ html:has(.minihome-phone)::-webkit-scrollbar{display:none}
 .bottom-nav .px-icon{width:26px;height:26px}
 /* 하단바·뒤로 가기 픽셀 아이콘(nav-*.webp, 13×13칸 → 2배) */
 .nav-icon{display:block;width:calc(26*var(--pu));height:calc(26*var(--pu));image-rendering:pixelated}
-/* 마이페이지 버튼: 흰 동그라미 + 원형 테두리 안에 선 사람(icon-user-ring.webp, 21×21칸 → 2배, 선 색 #4a3478). 버튼 상자는 투명 */
+/* 하단바 칸 아이콘(tab-*.webp: 기록 연필·나의 LP 판·내역 달력·미니홈피 집, 연보라 속·남보라 선, 17×17칸 → 2배) */
+.tab-icon{display:block;width:calc(34*var(--pu));height:calc(34*var(--pu));image-rendering:pixelated}
+/* 마이페이지 버튼: 흰 동그라미 안에 보라 사람(icon-mypage.webp, 34×34칸 → 1배, 선 색 #451764). 버튼 상자는 투명 */
 .header-me{width:auto;height:auto;background:transparent;border-color:transparent}
-.header-me-art{display:block;width:calc(42*var(--pu));height:calc(42*var(--pu));image-rendering:pixelated}
+.header-me-art{display:block;width:calc(34*var(--pu));height:calc(34*var(--pu));image-rendering:pixelated}
 .toast{position:fixed;z-index:5;bottom:calc(24px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);font-family:var(--pixel);background:#3b2a5c;color:#fff;border-radius:8px;padding:10px 15px;width:max-content;max-width:85vw;text-align:center;font-size:12px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .audio-library{display:grid;gap:16px}
