@@ -87,6 +87,12 @@ function NavIcon({name}){
   if(failed)return <Icon name={name} size={26}/>;
   return <img className="nav-icon" src={`${IMG}nav-${name}.webp`} width="26" height="26" alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;
 }
+// 하단바 칸 아이콘: 17×17칸 픽셀 그림(tab-<칸 id>.webp)을 2배(34px, --pu 단위)로. 그림이 없으면 이전 13칸 아이콘
+function TabIcon({id,name}){
+  const [failed,setFailed]=useState(false);
+  if(failed)return <NavIcon name={name}/>;
+  return <img className="tab-icon" src={`${IMG}tab-${id}.webp`} width="34" height="34" alt="" aria-hidden="true" draggable="false" onError={()=>setFailed(true)}/>;
+}
 // 픽셀아트 이미지는 public/images/에 넣으면 바로 쓰이고, 파일이 없으면 CSS·SVG로 만든 임시 그림을 보여 줌
 const IMG=`${import.meta.env?.BASE_URL??"/"}images/`;
 function Art({src,children}){
@@ -468,7 +474,7 @@ function AppHeader({page,loggedIn,onBack,onHome,onMe}){
   const isHome=page==="start"&&loggedIn;
   return <header className="header"><div className="header-side">{page!=="start"&&<button className="icon back" aria-label="이전 화면" onClick={onBack}><NavIcon name="back"/></button>}</div>
     <button className="brand" onClick={onHome} aria-label="MoodWave 시작 화면">{isHome?<ArtChain names={["home-logo"]} className="brand-logo">MoodWave</ArtChain>:"MoodWave"}</button>
-    <div className="header-side right">{loggedIn&&page!=="me"&&<button className="icon header-me" aria-label="마이페이지" title="마이페이지" onClick={onMe}><img className="header-me-art" src={`${IMG}icon-user-ring.webp`} width="42" height="42" alt="" aria-hidden="true" draggable="false"/></button>}</div></header>;
+    <div className="header-side right">{loggedIn&&page!=="me"&&<button className="icon header-me" aria-label="마이페이지" title="마이페이지" onClick={onMe}><img className="header-me-art" src={`${IMG}icon-mypage.webp`} width="34" height="34" alt="" aria-hidden="true" draggable="false"/></button>}</div></header>;
 }
 export default function App(){
   const [requestedPage,setPage]=useState(route),[navStack,setNavStack]=useState([]);
@@ -1085,11 +1091,11 @@ export default function App(){
         {recommendationRecovery?.view===navigation.current&&recommendationRecovery.recordId===draft.recordId&&
           <div className="actions"><Btn variant="secondary" disabled={busy} onClick={resumeRecommendation}>현재 초안의 추천 이어보기</Btn></div>}
       </main>
-      {tabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(pending.current)return;setRewriting(false);go(id);}}><NavIcon name={ico}/><span>{label}</span></button>)}</nav>}
+      {tabs&&<nav className="bottom-nav" aria-label="주 메뉴">{TABS.map(([id,label,ico])=><button key={id} aria-current={active===id?"page":undefined} onClick={()=>{if(pending.current)return;setRewriting(false);go(id);}}><TabIcon id={id} name={ico}/><span>{label}</span></button>)}</nav>}
       {flash&&<div className="toast" role="status">{flash}</div>}
     </div>
   </div>;
 }
 
 // UI 검증에서도 실제 화면과 같은 컴포넌트를 사용합니다.
-export {AppHeader, Player, EmotionTrack, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
+export {AppHeader, TabIcon, Player, EmotionTrack, pageAfterSignIn, showsPendingLP, showsTabs, activeTab, DailyLP, HistoryCalendar, HistoryLPContent, HistoryLPView, EmotionShelf, MyLPPage, pageFromHash, EmotionConfirmation, Auth, TasteCard, TasteQuestion, RecordComposer, RecommendationCards, SavedTracks, LikeButton, IconAction};
