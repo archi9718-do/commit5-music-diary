@@ -91,6 +91,19 @@ def test_second_model_runs_when_shown_confidence_is_not_high(monkeypatch):
     assert calls == [TEXT]
 
 
+def test_withheld_skips_second_model(monkeypatch):
+    # 공개 모델이 제외 감정(24번)에만 확률을 주면 판단 보류 → 두 번째 모델 혼자 감정을 정하지 않음
+    model = FakeModel({"좋음": 0.0})
+    p = torch.full((60,), 1e-12)
+    p[24] = 1.0
+    model.logits = torch.log(p).unsqueeze(0)
+    monkeypatch.setattr(em, "load_model", lambda: (lambda *a, **k: FakeInputs(), model, "cpu"))
+    calls = use_second(monkeypatch, SAD)
+    out = em.predict_emotion(TEXT)
+    assert calls == []
+    assert out["probs"] == {name: 0.25 for name in em.EMOTIONS} and out["confidence"] == "낮음"
+
+
 def test_second_model_failure_falls_back_to_base(monkeypatch, caplog):
     use_base(monkeypatch, MID)
     use_second(monkeypatch, RuntimeError("CUDA out of memory"))

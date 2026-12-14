@@ -153,12 +153,13 @@ def predict_emotion(text: str, record_id=None) -> dict:
         probs4 = {name: v / total for name, v in sums.items()}  # 4종 합이 1이 되도록 나누기
         probs4 = steady_first(text, probs4)  # "그냥 보통이었어" → 무난함
 
-    # 확신도가 "높음"이 아닐 때만 두 번째 모델과 평균 → 이미 "높음"인 결과는 그대로 (docs/EMOTION_KCELECTRA.md)
-    if _kc_model is not None and confidence_of(probs4) != "높음":
-        try:
-            probs4 = blend(text, probs4, kc_probs(text))
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("두 번째 감정 모델 실행 실패, 공개 모델 결과만 씀: %s: %s", type(exc).__name__, exc)
+        # 확신도가 "높음"이 아닐 때만 두 번째 모델과 평균 → 이미 "높음"인 결과는 그대로 (docs/EMOTION_KCELECTRA.md)
+        # 판단 보류(위 if)는 섞지 않음: 0.25 넷과 평균하면 두 번째 모델 혼자 감정을 정하게 됨
+        if _kc_model is not None and confidence_of(probs4) != "높음":
+            try:
+                probs4 = blend(text, probs4, kc_probs(text))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("두 번째 감정 모델 실행 실패, 공개 모델 결과만 씀: %s: %s", type(exc).__name__, exc)
 
     emotion = max(probs4, key=probs4.get)        # 확률이 가장 높은 감정 (반올림 전 값 기준)
     probs_out = fix_probs_sum(probs4, emotion)   # 반올림 + 합 1로 보정
