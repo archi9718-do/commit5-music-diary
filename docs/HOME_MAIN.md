@@ -60,6 +60,8 @@ LP 곡 선택 화면과 회원 탈퇴 화면의 하단에는 별도 뒤로가기
 | `icon-px-<이름>.webp` (18개: arrow·back·next·check·play·pause·forward·rewind·heart·heart-filled·home·list·disc·user·mic·note·shield·pencil) | 일반 아이콘. 보라 테두리(#582d80)·크림색 속(#fef4e5), 채운 하트는 분홍 | 10×10 | 2배 20px·3배 30px·4배 40px | `icon-<이름>.webp` |
 | `mood-px-<감정>.webp` (good·steady·low·tender) | 감정 아이콘(작은 자리: 감정 직접 고르기 버튼, 취향 결과 목록): 웃는 해·평온한 초록 언덕·잠든 초승달과 구름·찡그린 별 | 20×20 | 1배 20px | `mood-<감정>.webp` |
 | `mood-px-lg-<감정>.webp` (good·steady·low·tender) | 감정 아이콘(큰 자리: 감정 확인 화면, 월간 감정 분석 대표 감정). 원화에서 40칸으로 뽑아 햇살·눈·덤불이 살아 있고, 별의 화난 눈썹·입만 다시 찍음 | 40×40 | 1배 40px | `mood-px-<감정>.webp` 2배 |
+| `me-music-art.webp` | 마이페이지 "나를 돌아보기" 이달의 음악: 노을 바다 앨범 표지 + 옆으로 빠진 LP(12/14 받은 AI 그림을 칸 크기 추정해 격자로 되돌림) | 103×70 | 1배 103px | 없음 |
+| `me-mood-<감정>.webp` (good·steady·low·tender) | 나를 돌아보기 감성 유형 칸 아이콘: 해·구름·초승달·별(반짝이). 그림마다 크기가 달라 26칸 판 가운데에 둠 | 26×26 | 1배 26px | 없음 |
 | `pet-<캐릭터>-px-<감정>.webp` | 캐릭터 감정 얼굴(홈 이번 주의 기록·내역 달력 1배, 마이페이지 캐릭터 고르기 2배) | 강아지 36×24, 고양이 30×24, 햄스터 33×24 | 24px·48px | `pet-<캐릭터>-face-<감정>.webp` |
 
 - 감정별 LP판(`lp-record-*.png`)과 감정별 LP 표지는 일러스트라 부드럽게 줄여 보여 줍니다.
